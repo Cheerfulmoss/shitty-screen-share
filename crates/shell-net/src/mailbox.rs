@@ -12,10 +12,7 @@ pub struct Mailbox {
 
 impl Default for Mailbox {
     fn default() -> Mailbox {
-        Mailbox {
-            statuses: Vec::new(),
-            picture: Newest::empty(),
-        }
+        Mailbox { statuses: Vec::new(), picture: Newest::empty() }
     }
 }
 

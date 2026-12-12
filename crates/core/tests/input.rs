@@ -3,28 +3,16 @@
 use sss_core::input::{BadInput, InputEvent, Point, Share, read};
 
 fn point(x: u16, y: u16) -> Point {
-    Point {
-        x: Share::new(x).unwrap(),
-        y: Share::new(y).unwrap(),
-    }
+    Point { x: Share::new(x).unwrap(), y: Share::new(y).unwrap() }
 }
 
 // Row E3. 0x1388 is 5000 and 0x09C4 is 2500.
 // BREAK: x and y are read the wrong way round, or little-endian.
 #[test]
 fn the_three_kinds_are_read_with_their_position() {
-    assert_eq!(
-        read(&[1, 0x13, 0x88, 0x09, 0xC4]),
-        Ok(InputEvent::MoveTo(point(5000, 2500)))
-    );
-    assert_eq!(
-        read(&[2, 0x00, 0x00, 0x27, 0x10]),
-        Ok(InputEvent::Press(point(0, 10_000)))
-    );
-    assert_eq!(
-        read(&[3, 0x27, 0x10, 0x00, 0x00]),
-        Ok(InputEvent::Release(point(10_000, 0)))
-    );
+    assert_eq!(read(&[1, 0x13, 0x88, 0x09, 0xC4]), Ok(InputEvent::MoveTo(point(5000, 2500))));
+    assert_eq!(read(&[2, 0x00, 0x00, 0x27, 0x10]), Ok(InputEvent::Press(point(0, 10_000))));
+    assert_eq!(read(&[3, 0x27, 0x10, 0x00, 0x00]), Ok(InputEvent::Release(point(10_000, 0))));
 }
 
 // Row E3.
@@ -53,10 +41,7 @@ fn a_position_outside_the_screen_cannot_be_made() {
     assert!(Share::new(10_000).is_some());
     assert_eq!(read(&[1, 0x27, 0x11, 0, 0]), Err(BadInput::OutsideScreen));
     assert_eq!(read(&[1, 0, 0, 0x27, 0x11]), Err(BadInput::OutsideScreen));
-    assert_eq!(
-        read(&[1, 0xFF, 0xFF, 0xFF, 0xFF]),
-        Err(BadInput::OutsideScreen)
-    );
+    assert_eq!(read(&[1, 0xFF, 0xFF, 0xFF, 0xFF]), Err(BadInput::OutsideScreen));
 }
 
 // Row E4: where a share lands. Along 1920 pixels the last pixel is 1919.

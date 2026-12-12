@@ -1,0 +1,568 @@
+# One break per block: the file, the text to find (it must occur exactly once),
+# the text to put in its place, and the test that must go red: package, test
+# file, test name. \n in find or put stands for a line break. Run: ./x prove
+
+file: crates/core/src/peer.rs
+find: if !nets.iter().any(|net| net.holds(addr)) {
+put: if nets.iter().any(|net| net.holds(addr)) {
+test: sss-core peer a_private_address_on_our_network_is_admitted
+
+file: crates/core/src/peer.rs
+find: if !nets.iter().any(|net| net.holds(addr)) {
+put: if false {
+test: sss-core peer a_private_address_on_another_network_is_turned_away
+
+file: crates/core/src/peer.rs
+find: return Err(TurnedAway::NotPrivate);
+put: let _ = TurnedAway::NotPrivate;
+test: sss-core peer an_address_that_is_not_private_is_turned_away_whatever_the_networks
+
+file: crates/core/src/peer.rs
+find: addr.is_private() || (cfg!(feature = "test-peers") && addr.is_loopback())
+put: addr.is_private() || addr.is_loopback()
+test: sss-core peer this_computer_itself_is_turned_away
+
+file: crates/core/src/peer.rs
+find: let IpAddr::V4(addr) = peer else {
+put: let IpAddr::V4(addr) = peer.to_canonical() else {
+test: sss-core peer ipv6_is_turned_away_even_when_it_wraps_a_home_address
+
+file: crates/core/src/peer.rs
+find: return Err(NotHome::NotPrivate);
+put: let _ = NotHome::NotPrivate;
+test: sss-core peer a_network_must_be_private
+
+file: crates/core/src/peer.rs
+find: p => u32::MAX << (32 - u32::from(p)),
+put: p => u32::MAX >> (32 - u32::from(p)),
+test: sss-core peer a_network_holds_exactly_its_own_addresses
+
+file: crates/core/src/peer.rs
+find: Net::new(addr.parse().ok()?, prefix.parse().ok()?).ok()
+put: Net::new(addr.parse().ok()?, prefix.parse::<u8>().ok()?.min(16)).ok()
+test: sss-core peer home_networks_are_read_from_ip_output
+
+file: crates/core/src/input.rs
+find: Share::new(u16::from_be_bytes([x0, x1]))
+put: Share::new(u16::from_le_bytes([x0, x1]))
+test: sss-core input the_three_kinds_are_read_with_their_position
+
+file: crates/core/src/input.rs
+find: let &[kind, x0, x1, y0, y1] = bytes else {
+put: let &[kind, x0, x1, y0, y1, ..] = bytes else {
+test: sss-core input any_other_length_is_refused
+
+file: crates/core/src/input.rs
+find: _ => Err(BadInput::Kind),
+put: _ => Ok(InputEvent::MoveTo(point)),
+test: sss-core input any_other_kind_is_refused
+
+file: crates/core/src/input.rs
+find: (ten_thousandths <= Share::WHOLE)
+put: (ten_thousandths <= Share::WHOLE + 1)
+test: sss-core input a_position_outside_the_screen_cannot_be_made
+
+file: crates/core/src/input.rs
+find: let last = u64::from(length.saturating_sub(1));
+put: let last = u64::from(length);
+test: sss-core input a_share_lands_on_the_nearest_pixel_inside_the_screen
+
+file: crates/core/src/channel.rs
+find: out.push(if chunk.len() > 1 { letter(6) } else { '=' });
+put: out.push(if chunk.len() > 1 { letter(6) } else { 'A' });
+test: sss-core channel base64_matches_the_standard_vectors
+
+file: crates/core/src/channel.rs
+find: 258EAFA5-E914-47DA-95CA-C5AB0DC85B11
+put: 258EAFA5-E914-47DA-95CA-C5AB0DC85B12
+test: sss-core channel the_handshake_matches_the_standard_example
+
+file: crates/core/src/channel.rs
+find: .map(|(b, m)| b ^ m).collect()
+put: .map(|(b, _)| *b).collect()
+test: sss-core channel a_masked_message_is_unmasked
+
+file: crates/core/src/channel.rs
+find: let Some(rest) = buf.get(2..6 + length) else {
+put: let Some(rest) = buf.get(2..6 + length.min(buf.len().saturating_sub(6))) else {
+test: sss-core channel a_frame_that_has_not_all_arrived_waits
+
+file: crates/core/src/channel.rs
+find: Ok(Some((frame, 6 + length)))
+put: Ok(Some((frame, 5 + length)))
+test: sss-core channel two_frames_are_taken_one_after_the_other
+
+file: crates/core/src/channel.rs
+find: if second & 0x80 == 0 {
+put: if false {
+test: sss-core channel frames_of_any_other_shape_are_refused
+
+file: crates/core/src/channel.rs
+find: 0x1 => return Err(Violation::Text),
+put: 0x1 => FromPhone::Message(payload),
+test: sss-core channel frames_of_any_other_shape_are_refused
+
+file: crates/core/src/channel.rs
+find: if first & 0x70 != 0 {
+put: if false {
+test: sss-core channel frames_of_any_other_shape_are_refused
+
+file: crates/core/src/channel.rs
+find: if first & 0x80 == 0 || kind == 0 {
+put: if kind == 0 {
+test: sss-core channel frames_of_any_other_shape_are_refused
+
+file: crates/core/src/channel.rs
+find: if length > FROM_PHONE_MAX {
+put: if false {
+test: sss-core channel frames_of_any_other_shape_are_refused
+
+file: crates/core/src/channel.rs
+find: 0x8 => FromPhone::Close,
+put: 0x8 => FromPhone::Message(payload),
+test: sss-core channel close_and_pong_are_told_apart_from_messages
+
+file: crates/core/src/channel.rs
+find: n @ 126..=65_535 => {
+put: n @ 126..=65_536 => {
+test: sss-core channel frames_to_the_phone_carry_their_length_in_the_right_form
+
+file: crates/core/src/frame.rs
+find: if pixels.len() as u64 != u64::from(width) * u64::from(height) * 4 {
+put: if false {
+test: sss-core small a_frame_must_match_its_size
+
+file: crates/core/src/frame.rs
+find: if side <= longest || longest == 0 {
+put: if longest == 0 {
+test: sss-core small a_frame_is_fitted_within_the_longest_side
+
+file: crates/core/src/frame.rs
+find: let from_x = (u64::from(x) * u64::from(self.width) / u64::from(width)) as usize;
+put: let from_x = x as usize;
+test: sss-core small a_shrunk_frame_takes_the_nearest_pixels
+
+file: crates/core/src/frame.rs
+find: write!(f, "Frame({}x{})", self.width, self.height)
+put: write!(f, "Frame({}x{} {:?})", self.width, self.height, self.pixels)
+test: sss-core small printing_a_frame_never_prints_the_picture
+
+file: crates/core/src/frame.rs
+find: bytes.starts_with(&[0xFF, 0xD8]).then_some(Jpeg(bytes))
+put: Some(Jpeg(bytes))
+test: sss-core small a_jpeg_must_start_as_a_jpeg_does
+
+file: crates/core/src/newest.rs
+find: self.0 = Some(value);
+put: self.0.get_or_insert(value);
+test: sss-core small only_the_newest_is_kept
+
+file: crates/core/src/record.rs
+find: u64::from(month <= 2);
+put: u64::from(month <= 1);
+test: sss-core small a_record_time_is_the_right_date
+
+file: crates/core/src/record.rs
+find: inputs over the limit: {dropped_inputs})
+put: inputs over the limit: {early_inputs})
+test: sss-core small record_lines_say_who_and_what
+
+file: crates/core/src/console.rs
+find: "allow" => Word::Allow,
+put: word if word.contains("allow") => Word::Allow,
+test: sss-core small only_the_exact_words_are_understood
+
+file: crates/core/src/outgoing.rs
+find: Ending::Denied => 10,
+put: Ending::Denied => 19,
+test: sss-core small the_page_has_words_for_every_status_the_desk_sends
+
+file: crates/core/src/request.rs
+find: "/" => Ok(Target::Page),
+put: "/" => Ok(Target::Channel),
+test: sss-core request the_page_is_asked_for_plainly
+
+file: crates/core/src/request.rs
+find: .then(|| ChannelKey(text.to_owned()))
+put: .then(|| ChannelKey(text.to_lowercase()))
+test: sss-core request the_channel_is_asked_for_with_its_key
+
+file: crates/core/src/request.rs
+find: _ => Err(Bad::Target),
+put: _ => Ok(Target::Page),
+test: sss-core request any_other_request_line_is_refused
+
+file: crates/core/src/request.rs
+find: if method != "GET" {
+put: if false {
+test: sss-core request any_other_request_line_is_refused
+
+file: crates/core/src/request.rs
+find: if version != "HTTP/1.1" {
+put: if false {
+test: sss-core request any_other_request_line_is_refused
+
+file: crates/core/src/request.rs
+find: if head.len() > HEAD_MAX {
+put: if head.len() >= HEAD_MAX {
+test: sss-core request a_head_over_its_limit_is_refused
+
+file: crates/core/src/request.rs
+find: if line.len() > REQUEST_LINE_MAX {
+put: if false {
+test: sss-core request a_request_line_over_its_limit_is_refused
+
+file: crates/core/src/request.rs
+find: matches!(b, 0x20..=0x7E | b'\r' | b'\n')
+put: matches!(b, 0x00..=0x7E)
+test: sss-core request a_malformed_head_is_refused
+
+file: crates/core/src/request.rs
+find: if name.is_empty() || !name.chars().all(is_name) {
+put: if false {
+test: sss-core request a_malformed_head_is_refused
+
+file: crates/core/src/request.rs
+find: let text = text.strip_suffix("\r\n\r\n").ok_or(Bad::Header)?;
+put: let text = text.trim_end();
+test: sss-core request a_malformed_head_is_refused
+
+file: crates/core/src/request.rs
+find: if find(&headers, &name).is_some() {
+put: if false {
+test: sss-core request a_repeated_header_or_a_body_is_refused
+
+file: crates/core/src/request.rs
+find: if name == "content-length" || name == "transfer-encoding" {
+put: if false {
+test: sss-core request a_repeated_header_or_a_body_is_refused
+
+file: crates/core/src/request.rs
+find: if find(&headers, "host") != Some(host) {
+put: if false {
+test: sss-core request a_request_for_any_other_host_is_refused
+
+file: crates/core/src/request.rs
+find: if get("origin") != format!("https://{host}") {
+put: if false {
+test: sss-core request the_channel_is_refused_to_any_other_page
+
+file: crates/core/src/request.rs
+find: if !asks_upgrade || !to_channel || get("sec-websocket-version") != "13" {
+put: if false {
+test: sss-core request a_channel_request_that_is_not_a_proper_upgrade_is_refused
+
+file: crates/core/src/request.rs
+find: script-src 'sha256-{script_hash}'
+put: script-src 'unsafe-inline'
+test: sss-core request the_page_answer_carries_the_page_and_its_limits
+
+file: crates/core/src/request.rs
+find: Bad::Target => "404 Not Found",
+put: Bad::Target => "200 OK",
+test: sss-core request the_other_answers_say_what_they_are
+
+file: crates/core/src/desk.rs
+find: Action::Show(Shown::Question(peer)),
+put: Action::Show(Shown::Words),
+test: sss-core desk_stages a_request_puts_the_question_on_the_computer
+
+file: crates/core/src/desk.rs
+find: (Word::Unknown, _) => vec![Action::Show(Shown::Words)],
+put: (Word::Unknown, _) => self.approve(now),
+test: sss-core desk_stages nothing_but_allow_on_the_computer_approves
+
+file: crates/core/src/desk.rs
+find: sitting.step = Step::Approved;
+put: sitting.step = Step::Live;
+test: sss-core desk_stages only_the_desktops_yes_makes_it_live
+
+file: crates/core/src/desk.rs
+find: sitting.early_inputs = sitting.early_inputs.saturating_add(1);
+put: sitting.early_inputs = 0;
+test: sss-core desk_stages input_before_live_is_dropped_and_counted
+
+file: crates/core/src/desk.rs
+find: (Word::Deny, Some(Step::Asked)) => self.end(Ending::Denied),
+put: (Word::Deny, Some(Step::Asked)) => Vec::new(),
+test: sss-core desk_stages deny_ends_the_request
+
+file: crates/core/src/desk.rs
+find: now.0.saturating_sub(s.since.0) >= ANSWER_WAIT
+put: now.0.saturating_sub(s.since.0) > ANSWER_WAIT
+test: sss-core desk_stages a_request_nobody_answers_runs_out
+
+file: crates/core/src/desk.rs
+find: sitting.since = now;
+put: sitting.since = Moment(sitting.since.0);
+test: sss-core desk_stages an_approval_the_desktop_never_answers_runs_out
+
+file: crates/core/src/desk.rs
+find: self.end_if(session, Step::Approved, Ending::DesktopDeclined)
+put: self.end_if(session, Step::Live, Ending::DesktopDeclined)
+test: sss-core desk_stages the_desktops_no_ends_the_session
+
+file: crates/core/src/desk.rs
+find: if self.sitting.is_some() {
+put: if false {
+test: sss-core desk_stages a_second_request_is_refused_and_never_reaches_the_prompt
+
+file: crates/core/src/desk.rs
+find: Some(s) if s.session == session && s.step == Step::Approved => {
+put: Some(s) if s.step == Step::Approved => {
+test: sss-core desk_stages a_new_request_asks_again_and_an_old_yes_does_not_count
+
+file: crates/core/src/desk.rs
+find: Action::Show(Shown::Stage { peer, stage: Stage::Live }),
+put: Action::Show(Shown::Stage { peer, stage: Stage::Approved }),
+test: sss-core desk_stages every_stage_is_shown_on_the_computer
+
+file: crates/core/src/desk.rs
+find: Event::PhoneGone { conn } => self.end_if_conn(conn, Ending::PhoneLeft),
+put: Event::PhoneGone { .. } => Vec::new(),
+test: sss-core desk_stages a_live_session_ends_in_each_of_the_ways
+
+file: crates/core/src/desk.rs
+find: actions.extend([Action::Record(Line::Stopping), Action::Quit]);
+put: actions.extend([Action::Record(Line::Stopping)]);
+test: sss-core desk_stages quit_stops_the_program_after_ending_the_session
+
+file: crates/core/src/desk.rs
+find: let mut actions = Vec::new();
+put: let mut actions = vec![Action::HangUp { conn: s.conn }];
+test: sss-core desk_stages ending_closes_the_desktop_first
+
+file: crates/core/src/desk.rs
+find: let Some(s) = self.sitting.take() else {
+put: let Some(s) = self.sitting.as_ref() else {
+test: sss-core desk_stages after_the_end_nothing_is_sent_or_applied
+
+file: crates/core/src/desk.rs
+find: return self.end(Ending::BadMessage);
+put: return Vec::new();
+test: sss-core desk_limits a_message_of_the_wrong_shape_ends_the_session
+
+file: crates/core/src/desk.rs
+find: vec![Action::Apply(PassedInput { event, session: sitting.session })]
+put: vec![Action::Apply(PassedInput { event, session: SessionNo(0) })]
+test: sss-core desk_limits a_good_input_in_a_live_session_is_applied
+
+file: crates/core/src/desk.rs
+find: if sitting.inputs_this_second >= INPUTS_PER_SECOND {
+put: if false {
+test: sss-core desk_limits inputs_over_the_limit_are_dropped_not_queued
+
+file: crates/core/src/desk.rs
+find: sitting.second_began = now;\n            sitting.inputs_this_second = 0;
+put: sitting.second_began = now;
+test: sss-core desk_limits inputs_over_the_limit_are_dropped_not_queued
+
+file: crates/core/src/desk.rs
+find: Some(s) if s.session == session && s.step == Step::Live => {
+put: Some(s) if s.step == Step::Live => {
+test: sss-core desk_limits a_picture_goes_only_to_the_live_session
+
+file: crates/core/src/desk.rs
+find: self.sitting.as_mut().filter(|s| s.conn == conn)
+put: self.sitting.as_mut().filter(|_| true)
+test: sss-core desk_limits another_connection_cannot_touch_the_session
+
+file: crates/core/src/desk.rs
+find: (Word::Stop, None) => vec![Action::Show(Shown::NothingToStop)],
+put: (Word::Stop, None) => vec![Action::Quit],
+test: sss-core desk_limits words_that_do_not_apply_only_get_a_hint
+
+file: crates/core/src/desk.rs
+find: Event::PageServed { peer } => vec![Action::Record(Line::PageServed { peer })],
+put: Event::PageServed { .. } => Vec::new(),
+test: sss-core desk_limits what_happens_at_the_door_is_recorded
+
+file: crates/shell-jpeg/src/lib.rs
+find: frame.width() as u16, frame.height() as u16, colour
+put: frame.height() as u16, frame.width() as u16, colour
+test: sss-shell-jpeg encode the_jpeg_has_the_frames_size
+
+file: crates/shell-jpeg/src/lib.rs
+find: Layout::Bgrx => ColorType::Bgra,
+put: Layout::Bgrx => ColorType::Rgba,
+test: sss-shell-jpeg encode the_layout_decides_which_byte_is_red
+
+file: crates/shell-jpeg/src/lib.rs
+find: Encoder::new(&mut bytes, quality);
+put: Encoder::new(&mut bytes, quality.min(20));
+test: sss-shell-jpeg encode a_higher_quality_gives_a_larger_picture
+
+file: crates/practice/src/lib.rs
+find: y: point.y.of(HEIGHT), down }
+put: y: point.y.of(WIDTH), down }
+test: sss-practice card the_dot_follows_the_input
+
+file: crates/practice/src/lib.rs
+find: return if dot.down { [60, 200, 90, 255] } else { [240, 140, 40, 255] };
+put: return [240, 140, 40, 255];
+test: sss-practice card the_card_shows_where_the_dot_is_and_whether_it_is_down
+
+file: crates/practice/src/lib.rs
+find: *shared = None;
+put: *shared = *shared;
+test: sss-practice card a_closed_practice_desktop_gives_no_more_frames
+
+file: crates/shell-console/src/wording.rs
+find: asks to see and control this screen.
+put: would like to come in.
+test: sss-shell-console console the_question_names_the_phone
+
+file: crates/shell-console/src/wording.rs
+find: Stage::Ended(Ending::NoAnswer) => "ended. Nobody answered in time.",
+put: Stage::Ended(Ending::NoAnswer) => "denied.",
+test: sss-shell-console console each_stage_has_its_own_words
+
+file: crates/shell-console/src/prompt.rs
+find: if !tell(Word::typed(&line)) {
+put: if tell(Word::typed(&line)) {
+test: sss-shell-console console typed_lines_arrive_as_words
+
+file: crates/shell-console/src/files.rs
+find: from_mode(0o600))\n}
+put: from_mode(0o644))\n}
+test: sss-shell-console console the_own_folder_holds_three_files_and_a_private_key
+
+file: crates/shell-console/src/files.rs
+find: let wanted = format!("IP Address:{addr}");
+put: let wanted = format!("IP Address:{addr}x");
+test: sss-shell-console console the_certificate_is_kept_until_the_address_changes
+
+file: crates/shell-console/src/files.rs
+find: output.status.success() && names_addr
+put: output.status.success()
+test: sss-shell-console console the_certificate_is_kept_until_the_address_changes
+
+file: crates/shell-console/src/files.rs
+find: .any(|name| name == wanted)
+put: .any(|name| name.starts_with(&wanted))
+test: sss-shell-console console the_certificate_is_kept_until_the_address_changes
+
+file: crates/shell-console/src/files.rs
+find: .append(true)
+put: .write(true).truncate(true)
+test: sss-shell-console console record_lines_are_added_with_their_time
+
+file: crates/shell-net/src/lib.rs
+find: LanPeer::admit(addr.ip(), &shared.nets)?;
+put: LanPeer::admit(addr.ip(), &[Net::new(std::net::Ipv4Addr::LOCALHOST, 8).unwrap()])?;
+test: sss-shell-net door a_stranger_is_closed_without_an_answer
+
+file: crates/shell-net/src/lib.rs
+find: script_hash: base64(script.as_ref()),
+put: script_hash: base64(&script.as_ref()[1..]),
+test: sss-shell-net door the_page_is_served_with_its_scripts_fingerprint
+
+file: crates/shell-net/src/conn.rs
+find: (shared.report)(Event::BadRequest { peer, why });
+put: let _ = (peer, why, shared);
+test: sss-shell-net door other_requests_are_refused_and_reported
+
+file: crates/shell-net/src/conn.rs
+find: if got.len() > HEAD_MAX {
+put: if false {
+test: sss-shell-net door an_endless_head_is_cut_off
+
+file: crates/shell-net/src/conn.rs
+find: Err(e) if waiting(&e) && Instant::now() < give_up => {}
+put: Err(e) if waiting(&e) && give_up.elapsed().is_zero() => {}
+test: sss-shell-net door a_silent_connection_is_let_go
+
+file: crates/shell-net/src/lib.rs
+find: Ok(peer) => start(stream, peer, shared),
+put: Ok(peer) => {\n                use std::io::Write;\n                let _ = (&stream).write_all(b"HTTP/1.1 200 OK\\r\\n\\r\\n");\n                start(stream, peer, shared)\n            }
+test: sss-shell-net door a_request_without_https_gets_no_page
+
+file: crates/shell-net/src/conn.rs
+find: let hanging_up = phone.hang_up.load(Ordering::SeqCst);\n        send_waiting(tls, &phone.mailbox)?;
+put: send_waiting(tls, &phone.mailbox)?;\n        std::thread::sleep(Duration::from_millis(40));\n        let hanging_up = phone.hang_up.load(Ordering::SeqCst);
+test: sss-shell-net door the_channel_carries_messages_both_ways_and_ends_cleanly
+
+file: crates/shell-net/src/conn.rs
+find: (shared.report)(Event::ChannelBroken { conn });
+put: let _ = (conn, shared);
+test: sss-shell-net door a_frame_of_the_wrong_shape_breaks_the_channel
+
+file: crates/shell-net/src/conn.rs
+find: (shared.report)(Event::PhoneGone { conn });
+put: let _ = conn;
+test: sss-shell-net door a_phone_that_leaves_is_reported_gone
+
+file: crates/shell-net/src/lib.rs
+find: if shared.open_connections.load(Ordering::SeqCst) >= CONNECTIONS_MAX {
+put: if false {
+test: sss-shell-net door connections_over_the_limit_are_turned_away
+
+file: crates/shell-net/src/mailbox.rs
+find: self.picture.put(message);
+put: self.statuses.push(message);
+test: sss-shell-net mailbox every_status_waits_but_only_the_newest_picture
+
+file: crates/app/src/lib.rs
+find: hands.apply(input);
+put: let _ = (hands, input);
+test: shitty-screen-share whole a_whole_session_from_request_to_stop
+
+file: crates/app/src/lib.rs
+find: Action::Record(line) => self.folder.record(&line)?,
+put: Action::Record(_) => {}
+test: shitty-screen-share whole a_whole_session_from_request_to_stop
+
+file: crates/app/src/lib.rs
+find: Action::HangUp { conn } => self.door.hang_up(conn),
+put: Action::HangUp { .. } => {}
+test: shitty-screen-share whole deny_busy_and_asking_again
+
+file: crates/core/src/lib.rs
+find: pub mod channel;
+put: pub use std::time::Instant;\npub mod channel;
+test: sss-walls walls w1_the_core_depends_on_nothing_and_touches_nothing
+
+file: crates/shell-jpeg/Cargo.toml
+find: jpeg-encoder = "0.7.1"
+put: jpeg-encoder = "0.7.1"\nsss-practice = { path = "../practice" }
+test: sss-walls walls w2_no_shell_depends_on_another
+
+file: crates/shell-net/src/mailbox.rs
+find: use sss_core::newest::Newest;
+put: use sss_core::newest::Newest;\npub use std::fs::read as slurp;
+test: sss-walls walls w3_only_the_file_module_touches_files
+
+file: crates/practice/src/lib.rs
+find: use std::sync::{Arc, Mutex};
+put: use std::sync::{Arc, Mutex};\npub use std::net::UdpSocket;
+test: sss-walls walls w4_nothing_shipped_opens_an_outgoing_connection
+
+file: docs/DEPENDENCIES.md
+find: | `jpeg-encoder` | `shell-jpeg` |
+put: | `jpeg-codec` | `shell-jpeg` |
+test: sss-walls walls w5_every_library_has_its_row
+
+file: crates/core/src/newest.rs
+find: //! A place that holds only the newest thing put in it (rows F1, F2).
+put: //! A place that holds only the newest thing put in it (rows F1, F2), and this line runs on far too long.
+test: sss-walls walls w6_the_size_limits_hold
+
+file: crates/core/src/console.rs
+find: //! What can be typed on the computer.
+put: //! What can be typed on the computer.\n// let old = Word::typed("x");
+test: sss-walls walls w7_no_leftovers
+
+file: crates/app/Cargo.toml
+find: test-peers = ["sss-core/test-peers"]
+put: test-peers = ["sss-core/test-peers"]\ndefault = ["test-peers"]
+test: sss-walls walls w8_test_peers_is_never_on_by_default
+
+file: crates/core/src/record.rs
+find: /// How a session ended.
+put: pub fn forged() -> crate::outgoing::Outgoing {\n    crate::outgoing::Outgoing::status(3)\n}\n\n/// How a session ended.
+test: sss-walls walls w9_only_the_desk_mints_messages_and_inputs
+
+file: crates/practice/Cargo.toml
+find: [lints]\nworkspace = true
+put: [lints]
+test: sss-walls walls w10_unsafe_code_is_forbidden_everywhere

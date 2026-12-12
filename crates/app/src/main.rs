@@ -63,10 +63,7 @@ fn first_network() -> io::Result<Net> {
         return Err(io::Error::other("this computer is on no home network"));
     };
     for other in &all[1..] {
-        println!(
-            "Also on {}: pass --network to serve that one instead.",
-            other.addr()
-        );
+        println!("Also on {}: pass --network to serve that one instead.", other.addr());
     }
     Ok(first)
 }

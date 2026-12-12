@@ -29,11 +29,7 @@ pub struct PracticeDesktop;
 impl Desktop for PracticeDesktop {
     /// Always says yes at once: there is nobody to ask.
     fn open(&mut self) -> Result<Opened, Declined> {
-        let dot = Dot {
-            x: WIDTH / 2,
-            y: HEIGHT / 2,
-            down: false,
-        };
+        let dot = Dot { x: WIDTH / 2, y: HEIGHT / 2, down: false };
         let shared: Shared = Arc::new(Mutex::new(Some(dot)));
         Ok(Opened {
             screen: Box::new(PracticeScreen(shared.clone())),
@@ -76,11 +72,7 @@ pub fn moved(dot: Dot, event: InputEvent) -> Dot {
         InputEvent::Press(point) => (point, true),
         InputEvent::Release(point) => (point, false),
     };
-    Dot {
-        x: point.x.of(WIDTH),
-        y: point.y.of(HEIGHT),
-        down,
-    }
+    Dot { x: point.x.of(WIDTH), y: point.y.of(HEIGHT), down }
 }
 
 /// The test card with the dot on it. Pure. A grid every 60 pixels, a white
@@ -100,16 +92,12 @@ pub fn draw(dot: Dot) -> Frame {
 pub fn colour_at(x: u32, y: u32, dot: Dot) -> [u8; 4] {
     let near = |a: u32, b: u32, reach: u32| a.abs_diff(b) <= reach;
     if near(x, dot.x, 9) && near(y, dot.y, 9) {
-        return if dot.down {
-            [60, 200, 90, 255]
-        } else {
-            [240, 140, 40, 255]
-        };
+        return if dot.down { [60, 200, 90, 255] } else { [240, 140, 40, 255] };
     }
     if x == dot.x || y == dot.y {
         return [255, 255, 255, 255];
     }
-    if x % 60 == 0 || y % 60 == 0 {
+    if x.is_multiple_of(60) || y.is_multiple_of(60) {
         return [90, 80, 110, 255];
     }
     [30, 26, 46, 255]

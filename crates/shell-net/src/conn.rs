@@ -87,23 +87,15 @@ fn read_head(tls: &mut Tls, peer: LanPeer, shared: &Shared) -> Option<(Vec<u8>, 
 
 fn run_channel(tls: &mut Tls, rest: Vec<u8>, key: &ChannelKey, peer: LanPeer, shared: &Shared) {
     let source = channel::accept_source(key);
-    let sum = aws_lc_rs::digest::digest(
-        &aws_lc_rs::digest::SHA1_FOR_LEGACY_USE_ONLY,
-        source.as_bytes(),
-    );
+    let sum =
+        aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA1_FOR_LEGACY_USE_ONLY, source.as_bytes());
     let mut sha1 = [0u8; 20];
     sha1.copy_from_slice(sum.as_ref());
-    if tls
-        .write_all(&request::upgrade_answer(&channel::accept_value(sha1)))
-        .is_err()
-    {
+    if tls.write_all(&request::upgrade_answer(&channel::accept_value(sha1))).is_err() {
         return;
     }
     let conn = ConnId(shared.next_conn.fetch_add(1, Ordering::SeqCst));
-    let phone = Arc::new(Phone {
-        mailbox: Default::default(),
-        hang_up: AtomicBool::new(false),
-    });
+    let phone = Arc::new(Phone { mailbox: Default::default(), hang_up: AtomicBool::new(false) });
     lock(&shared.phones).insert(conn, phone.clone());
     (shared.report)(Event::Ask { conn, peer });
     let _ = talk(tls, rest, conn, &phone, shared);
@@ -151,19 +143,13 @@ fn send_waiting(tls: &mut Tls, mailbox: &std::sync::Mutex<Mailbox>) -> io::Resul
     for message in &waiting {
         tls.write_all(&channel::message(message.bytes()))?;
     }
-    if waiting.is_empty() {
-        Ok(())
-    } else {
-        tls.flush()
-    }
+    if waiting.is_empty() { Ok(()) } else { tls.flush() }
 }
 
 /// The next whole frame, or an error once the phone breaks the framing.
 fn take(got: &[u8], conn: ConnId, shared: &Shared) -> io::Result<Option<(FromPhone, usize)>> {
     channel::take(got).map_err(|violation| {
         (shared.report)(Event::ChannelBroken { conn });
-        io::Error::other(format!(
-            "the phone broke the channel's framing: {violation:?}"
-        ))
+        io::Error::other(format!("the phone broke the channel's framing: {violation:?}"))
     })
 }

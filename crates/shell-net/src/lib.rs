@@ -114,9 +114,7 @@ impl Shared {
 /// A lock that a panicked thread held is still good enough to use: the
 /// things locked here are whole after every step.
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 fn accept_all(listener: &TcpListener, shared: &Arc<Shared>) {
@@ -128,10 +126,7 @@ fn accept_all(listener: &TcpListener, shared: &Arc<Shared>) {
         match admit(addr, shared) {
             Ok(peer) => start(stream, peer, shared),
             // Dropping the stream closes it. Not one byte of it was read.
-            Err(why) => (shared.report)(Event::TurnedAway {
-                addr: addr.ip(),
-                why,
-            }),
+            Err(why) => (shared.report)(Event::TurnedAway { addr: addr.ip(), why }),
         }
     }
 }
@@ -147,12 +142,10 @@ fn admit(addr: SocketAddr, shared: &Shared) -> Result<LanPeer, TurnedAway> {
 fn start(stream: TcpStream, peer: LanPeer, shared: &Arc<Shared>) {
     shared.open_connections.fetch_add(1, Ordering::SeqCst);
     let for_thread = shared.clone();
-    let spawned = thread::Builder::new()
-        .name("connection".into())
-        .spawn(move || {
-            conn::serve(stream, peer, &for_thread);
-            for_thread.open_connections.fetch_sub(1, Ordering::SeqCst);
-        });
+    let spawned = thread::Builder::new().name("connection".into()).spawn(move || {
+        conn::serve(stream, peer, &for_thread);
+        for_thread.open_connections.fetch_sub(1, Ordering::SeqCst);
+    });
     if spawned.is_err() {
         shared.open_connections.fetch_sub(1, Ordering::SeqCst);
     }

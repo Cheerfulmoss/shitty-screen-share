@@ -28,10 +28,8 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 fn names_in(dir: &PathBuf) -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(dir)
-        .unwrap()
-        .map(|e| e.unwrap().file_name().into_string().unwrap())
-        .collect();
+    let mut names: Vec<String> =
+        fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
     names.sort();
     names
 }
@@ -41,10 +39,7 @@ fn names_in(dir: &PathBuf) -> Vec<String> {
 #[test]
 fn the_question_names_the_phone() {
     let text = wording(Shown::Question(peer()));
-    assert!(
-        text.contains("192.168.20.198 asks to see and control this screen"),
-        "{text}"
-    );
+    assert!(text.contains("192.168.20.198 asks to see and control this screen"), "{text}");
     assert!(text.contains("allow or deny"), "{text}");
 }
 
@@ -64,15 +59,8 @@ fn each_stage_has_its_own_words() {
     ];
     let mut stages = vec![Stage::Approved, Stage::Live];
     stages.extend(endings.map(Stage::Ended));
-    let mut said: Vec<String> = stages
-        .iter()
-        .map(|&stage| {
-            wording(Shown::Stage {
-                peer: peer(),
-                stage,
-            })
-        })
-        .collect();
+    let mut said: Vec<String> =
+        stages.iter().map(|&stage| wording(Shown::Stage { peer: peer(), stage })).collect();
     assert!(said.iter().all(|text| text.starts_with("192.168.20.198: ")));
     assert!(said[1].contains("LIVE") && said[1].contains("stop"));
     said.sort();
@@ -86,9 +74,7 @@ fn each_stage_has_its_own_words() {
 fn typed_lines_arrive_as_words() {
     let (send, receive) = mpsc::channel();
     let typed = Cursor::new("allow\nnonsense\nstop\n");
-    read_words(typed, move |word| send.send(word).is_ok())
-        .join()
-        .unwrap();
+    read_words(typed, move |word| send.send(word).is_ok()).join().unwrap();
     let words: Vec<Word> = receive.iter().collect();
     assert_eq!(words, [Word::Allow, Word::Unknown, Word::Stop]);
 }
@@ -100,18 +86,13 @@ fn typed_lines_arrive_as_words() {
 fn the_own_folder_holds_three_files_and_a_private_key() {
     let dir = scratch("three");
     let folder = OwnFolder::at(dir.clone()).unwrap();
-    folder
-        .certificate(Ipv4Addr::new(192, 168, 20, 180))
-        .unwrap();
+    folder.certificate(Ipv4Addr::new(192, 168, 20, 180)).unwrap();
     folder.record(&Line::Stopping).unwrap();
     assert_eq!(names_in(&dir), ["certificate.pem", "key.pem", "record.log"]);
     let mode = |name: &str| fs::metadata(dir.join(name)).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode("key.pem"), 0o600);
     assert_eq!(mode("record.log"), 0o600);
-    assert_eq!(
-        fs::metadata(&dir).unwrap().permissions().mode() & 0o777,
-        0o700
-    );
+    assert_eq!(fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -121,39 +102,20 @@ fn the_own_folder_holds_three_files_and_a_private_key() {
 fn the_certificate_is_kept_until_the_address_changes() {
     let dir = scratch("cert");
     let folder = OwnFolder::at(dir.clone()).unwrap();
-    let first = folder
-        .certificate(Ipv4Addr::new(192, 168, 20, 180))
-        .unwrap();
-    let same = folder
-        .certificate(Ipv4Addr::new(192, 168, 20, 180))
-        .unwrap();
+    let first = folder.certificate(Ipv4Addr::new(192, 168, 20, 180)).unwrap();
+    let same = folder.certificate(Ipv4Addr::new(192, 168, 20, 180)).unwrap();
     let moved = folder.certificate(Ipv4Addr::new(192, 168, 1, 9)).unwrap();
-    assert!(
-        first
-            .certificate
-            .starts_with(b"-----BEGIN CERTIFICATE-----")
-    );
+    assert!(first.certificate.starts_with(b"-----BEGIN CERTIFICATE-----"));
     assert!(first.key.starts_with(b"-----BEGIN PRIVATE KEY-----"));
-    assert!(
-        first.certificate == same.certificate,
-        "a good certificate was made again"
-    );
+    assert!(first.certificate == same.certificate, "a good certificate was made again");
     assert!(first.key == same.key, "a good key was made again");
-    assert!(
-        first.certificate != moved.certificate,
-        "the old certificate was reused"
-    );
+    assert!(first.certificate != moved.certificate, "the old certificate was reused");
     assert!(first.key != moved.key, "the old key was reused");
     // 192.168.20.18 is the start of 192.168.20.180 but is another address.
     let folder = OwnFolder::at(scratch("cert-prefix")).unwrap();
-    let long = folder
-        .certificate(Ipv4Addr::new(192, 168, 20, 180))
-        .unwrap();
+    let long = folder.certificate(Ipv4Addr::new(192, 168, 20, 180)).unwrap();
     let short = folder.certificate(Ipv4Addr::new(192, 168, 20, 18)).unwrap();
-    assert!(
-        long.certificate != short.certificate,
-        "an address that only starts alike matched"
-    );
+    assert!(long.certificate != short.certificate, "an address that only starts alike matched");
     fs::remove_dir_all(folder.path()).unwrap();
     fs::remove_dir_all(dir).unwrap();
 }
@@ -170,11 +132,7 @@ fn record_lines_are_added_with_their_time() {
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines.len(), 2);
     assert!(lines[0].ends_with("Z ASKED 192.168.20.198"), "{}", lines[0]);
-    assert!(
-        lines[1].ends_with("Z ALLOWED 192.168.20.198"),
-        "{}",
-        lines[1]
-    );
+    assert!(lines[1].ends_with("Z ALLOWED 192.168.20.198"), "{}", lines[1]);
     assert!(
         lines[0].starts_with("20")
             && lines[0].len() == "2026-12-12 01:38:07Z ASKED 192.168.20.198".len()

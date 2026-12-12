@@ -29,10 +29,7 @@ fn base64_matches_the_standard_vectors() {
 #[test]
 fn the_handshake_matches_the_standard_example() {
     let key = ChannelKey::new("dGhlIHNhbXBsZSBub25jZQ==").unwrap();
-    assert_eq!(
-        accept_source(&key),
-        "dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-    );
+    assert_eq!(accept_source(&key), "dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11");
     let sha1 = [
         0xb3, 0x7a, 0x4f, 0x2c, 0xc0, 0x62, 0x4f, 0x16, 0x90, 0xf6, 0x46, 0x06, 0xcf, 0x38, 0x59,
         0x45, 0xb2, 0xbe, 0xc4, 0xea,
@@ -40,18 +37,13 @@ fn the_handshake_matches_the_standard_example() {
     assert_eq!(accept_value(sha1), "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=");
 }
 
-const HELLO: [u8; 11] = [
-    0x82, 0x85, 0x37, 0xfa, 0x21, 0x3d, 0x7f, 0x9f, 0x4d, 0x51, 0x58,
-];
+const HELLO: [u8; 11] = [0x82, 0x85, 0x37, 0xfa, 0x21, 0x3d, 0x7f, 0x9f, 0x4d, 0x51, 0x58];
 
 // RFC 6455, section 5.7: a masked "Hello", here as a binary message.
 // BREAK: the payload is not unmasked, or the mask is applied from the wrong byte.
 #[test]
 fn a_masked_message_is_unmasked() {
-    assert_eq!(
-        take(&HELLO),
-        Ok(Some((FromPhone::Message(b"Hello".to_vec()), 11)))
-    );
+    assert_eq!(take(&HELLO), Ok(Some((FromPhone::Message(b"Hello".to_vec()), 11))));
 }
 
 // BREAK: a frame is handed over before all of it has arrived.
@@ -69,10 +61,7 @@ fn two_frames_are_taken_one_after_the_other() {
     both.extend_from_slice(&[0x89, 0x81, 1, 2, 3, 4, b'p' ^ 1]);
     let (first, used) = take(&both).unwrap().unwrap();
     assert_eq!(first, FromPhone::Message(b"Hello".to_vec()));
-    assert_eq!(
-        take(&both[used..]),
-        Ok(Some((FromPhone::Ping(b"p".to_vec()), 7)))
-    );
+    assert_eq!(take(&both[used..]), Ok(Some((FromPhone::Ping(b"p".to_vec()), 7))));
 }
 
 // Row E3: anything but the one shape is refused.
@@ -80,10 +69,7 @@ fn two_frames_are_taken_one_after_the_other() {
 #[test]
 fn frames_of_any_other_shape_are_refused() {
     let masked_empty = |first: u8| [first, 0x80, 0, 0, 0, 0];
-    assert_eq!(
-        take(&[0x82, 0x05, b'H', b'e', b'l', b'l', b'o']),
-        Err(Violation::NotMasked)
-    );
+    assert_eq!(take(&[0x82, 0x05, b'H', b'e', b'l', b'l', b'o']), Err(Violation::NotMasked));
     assert_eq!(take(&masked_empty(0x02)), Err(Violation::Fragmented));
     assert_eq!(take(&masked_empty(0x80)), Err(Violation::Fragmented));
     assert_eq!(take(&masked_empty(0x81)), Err(Violation::Text));
@@ -96,14 +82,8 @@ fn frames_of_any_other_shape_are_refused() {
 // BREAK: close and pong frames from the phone are taken for messages.
 #[test]
 fn close_and_pong_are_told_apart_from_messages() {
-    assert_eq!(
-        take(&[0x88, 0x80, 0, 0, 0, 0]),
-        Ok(Some((FromPhone::Close, 6)))
-    );
-    assert_eq!(
-        take(&[0x8A, 0x80, 0, 0, 0, 0]),
-        Ok(Some((FromPhone::Pong, 6)))
-    );
+    assert_eq!(take(&[0x88, 0x80, 0, 0, 0, 0]), Ok(Some((FromPhone::Close, 6))));
+    assert_eq!(take(&[0x8A, 0x80, 0, 0, 0, 0]), Ok(Some((FromPhone::Pong, 6))));
 }
 
 // RFC 6455, section 5.2: lengths up to 125 fit in one byte; up to 65535 take

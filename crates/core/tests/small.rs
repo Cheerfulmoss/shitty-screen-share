@@ -13,15 +13,9 @@ use sss_core::record::{Ending, Line, stamp};
 #[test]
 fn a_frame_must_match_its_size() {
     assert!(Frame::new(2, 2, Layout::Rgbx, vec![0; 16]).is_ok());
-    assert_eq!(
-        Frame::new(2, 2, Layout::Rgbx, vec![0; 15]),
-        Err(BadFrame::WrongLength)
-    );
+    assert_eq!(Frame::new(2, 2, Layout::Rgbx, vec![0; 15]), Err(BadFrame::WrongLength));
     assert_eq!(Frame::new(0, 2, Layout::Rgbx, vec![]), Err(BadFrame::Empty));
-    assert_eq!(
-        Frame::new(65_536, 1, Layout::Rgbx, vec![0; 262_144]),
-        Err(BadFrame::TooLarge)
-    );
+    assert_eq!(Frame::new(65_536, 1, Layout::Rgbx, vec![0; 262_144]), Err(BadFrame::TooLarge));
 }
 
 // "Numbers": the longest side sent. 1920 x 1080 into 1600:
@@ -44,10 +38,7 @@ fn a_frame_is_fitted_within_the_longest_side() {
 fn a_shrunk_frame_takes_the_nearest_pixels() {
     let pixels: Vec<u8> = (0..8u8).flat_map(|n| [n, n, n, 255]).collect();
     let small = Frame::new(4, 2, Layout::Bgrx, pixels).unwrap().shrunk_to(2);
-    assert_eq!(
-        (small.width(), small.height(), small.layout()),
-        (2, 1, Layout::Bgrx)
-    );
+    assert_eq!((small.width(), small.height(), small.layout()), (2, 1, Layout::Bgrx));
     assert_eq!(small.pixels(), [0, 0, 0, 255, 2, 2, 2, 255]);
 }
 
@@ -102,12 +93,7 @@ fn record_lines_say_who_and_what() {
     let nets = [Net::new(Ipv4Addr::new(192, 168, 20, 180), 24).unwrap()];
     let peer = LanPeer::admit("192.168.20.198".parse().unwrap(), &nets).unwrap();
     assert_eq!(Line::Asked { peer }.to_string(), "ASKED 192.168.20.198");
-    let ended = Line::Ended {
-        peer,
-        why: Ending::Denied,
-        early_inputs: 3,
-        dropped_inputs: 4,
-    };
+    let ended = Line::Ended { peer, why: Ending::Denied, early_inputs: 3, dropped_inputs: 4 };
     assert_eq!(
         ended.to_string(),
         "ENDED 192.168.20.198 (Denied; inputs before live: 3; inputs over the limit: 4)"
@@ -125,5 +111,30 @@ fn only_the_exact_words_are_understood() {
     assert_eq!(Word::typed("quit"), Word::Quit);
     for other in ["", "allow all", "do not allow", "y", "yes", "allowed"] {
         assert_eq!(Word::typed(other), Word::Unknown, "{other:?}");
+    }
+}
+
+// "Page": the page's table of status codes mirrors the desk's.
+// BREAK: the desk sends a status code the page has no words for.
+#[test]
+fn the_page_has_words_for_every_status_the_desk_sends() {
+    use sss_core::outgoing::{STATUS_APPROVED, STATUS_ASKED, STATUS_BUSY, STATUS_LIVE, status_of};
+    let endings = [
+        Ending::Denied,
+        Ending::NoAnswer,
+        Ending::StoppedOnComputer,
+        Ending::DesktopDeclined,
+        Ending::DesktopEnded,
+        Ending::PhoneLeft,
+        Ending::BadMessage,
+        Ending::Quit,
+    ];
+    let mut codes = vec![STATUS_ASKED, STATUS_APPROVED, STATUS_LIVE, STATUS_BUSY];
+    codes.extend(endings.map(status_of));
+    for code in codes {
+        let entry = format!("\n  {code}: \"");
+        assert!(sss_core::page::SCRIPT.contains(&entry), "the page has no words for {code}");
+        // Every ending is 10 or more: that is how the page knows it is over.
+        assert!(code <= 3 || code >= 10);
     }
 }

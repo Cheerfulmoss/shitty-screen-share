@@ -24,10 +24,7 @@ pub fn start(mut screen: Box<dyn Screen>, session: SessionNo, inbox: Sender<Mess
             let Some(jpeg) = encode(&frame.shrunk_to(FRAME_LONGEST_SIDE), JPEG_QUALITY) else {
                 break;
             };
-            if inbox
-                .send(Message::Core(Event::Picture { session, jpeg }))
-                .is_err()
-            {
+            if inbox.send(Message::Core(Event::Picture { session, jpeg })).is_err() {
                 return;
             }
             thread::sleep(between.saturating_sub(began.elapsed()));

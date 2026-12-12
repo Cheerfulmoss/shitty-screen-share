@@ -18,11 +18,7 @@ pub fn base64(bytes: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
-        let b = [
-            chunk[0],
-            *chunk.get(1).unwrap_or(&0),
-            *chunk.get(2).unwrap_or(&0),
-        ];
+        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
         let n = u32::from(b[0]) << 16 | u32::from(b[1]) << 8 | u32::from(b[2]);
         let letter = |shift: u32| ALPHABET[(n >> shift & 63) as usize] as char;
         out.push(letter(18));
@@ -80,11 +76,7 @@ pub fn take(buf: &[u8]) -> Result<Option<(FromPhone, usize)>, Violation> {
         return Ok(None);
     };
     let (mask, hidden) = rest.split_at(4);
-    let payload = hidden
-        .iter()
-        .zip(mask.iter().cycle())
-        .map(|(b, m)| b ^ m)
-        .collect();
+    let payload = hidden.iter().zip(mask.iter().cycle()).map(|(b, m)| b ^ m).collect();
     let frame = match kind {
         0x1 => return Err(Violation::Text),
         0x2 => FromPhone::Message(payload),

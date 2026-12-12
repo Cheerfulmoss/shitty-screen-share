@@ -15,7 +15,5 @@ pub fn networks() -> io::Result<Vec<Net>> {
         let said = String::from_utf8_lossy(&output.stderr);
         return Err(io::Error::other(format!("the ip command failed: {said}")));
     }
-    Ok(nets_from_ip_output(&String::from_utf8_lossy(
-        &output.stdout,
-    )))
+    Ok(nets_from_ip_output(&String::from_utf8_lossy(&output.stdout)))
 }

@@ -24,38 +24,15 @@ pub enum Ending {
 /// One line of the record.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Line {
-    Listening {
-        host: String,
-    },
-    TurnedAway {
-        addr: IpAddr,
-        why: TurnedAway,
-    },
-    BadRequest {
-        peer: LanPeer,
-        why: Bad,
-    },
-    PageServed {
-        peer: LanPeer,
-    },
-    Asked {
-        peer: LanPeer,
-    },
-    Busy {
-        peer: LanPeer,
-    },
-    Allowed {
-        peer: LanPeer,
-    },
-    Live {
-        peer: LanPeer,
-    },
-    Ended {
-        peer: LanPeer,
-        why: Ending,
-        early_inputs: u32,
-        dropped_inputs: u32,
-    },
+    Listening { host: String },
+    TurnedAway { addr: IpAddr, why: TurnedAway },
+    BadRequest { peer: LanPeer, why: Bad },
+    PageServed { peer: LanPeer },
+    Asked { peer: LanPeer },
+    Busy { peer: LanPeer },
+    Allowed { peer: LanPeer },
+    Live { peer: LanPeer },
+    Ended { peer: LanPeer, why: Ending, early_inputs: u32, dropped_inputs: u32 },
     Stopping,
 }
 
@@ -70,12 +47,7 @@ impl fmt::Display for Line {
             Line::Busy { peer } => write!(f, "BUSY {} (another session is open)", peer.addr()),
             Line::Allowed { peer } => write!(f, "ALLOWED {}", peer.addr()),
             Line::Live { peer } => write!(f, "LIVE {}", peer.addr()),
-            Line::Ended {
-                peer,
-                why,
-                early_inputs,
-                dropped_inputs,
-            } => write!(
+            Line::Ended { peer, why, early_inputs, dropped_inputs } => write!(
                 f,
                 "ENDED {} ({why:?}; inputs before live: {early_inputs}; \
                  inputs over the limit: {dropped_inputs})",
@@ -110,11 +82,7 @@ fn civil_from_days(days: u64) -> (u64, u64, u64) {
     let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
     let shifted_month = (5 * day_of_year + 2) / 153;
     let day = day_of_year - (153 * shifted_month + 2) / 5 + 1;
-    let month = if shifted_month < 10 {
-        shifted_month + 3
-    } else {
-        shifted_month - 9
-    };
+    let month = if shifted_month < 10 { shifted_month + 3 } else { shifted_month - 9 };
     let year = year_of_era + era * 400 + u64::from(month <= 2);
     (year, month, day)
 }

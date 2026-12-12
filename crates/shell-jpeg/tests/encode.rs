@@ -5,10 +5,7 @@ use sss_shell_jpeg::encode;
 
 /// Reads the size a JPEG says it has, from its start-of-frame marker.
 fn size_in(jpeg: &[u8]) -> (u16, u16) {
-    let at = jpeg
-        .windows(2)
-        .position(|w| w == [0xFF, 0xC0])
-        .expect("no frame marker");
+    let at = jpeg.windows(2).position(|w| w == [0xFF, 0xC0]).expect("no frame marker");
     let be = |i: usize| u16::from_be_bytes([jpeg[at + i], jpeg[at + i + 1]]);
     (be(7), be(5))
 }
@@ -29,14 +26,8 @@ fn the_jpeg_has_the_frames_size() {
 #[test]
 fn the_layout_decides_which_byte_is_red() {
     let red_first: Vec<u8> = [255, 0, 0, 0].repeat(64);
-    let as_rgbx = encode(
-        &Frame::new(8, 8, Layout::Rgbx, red_first.clone()).unwrap(),
-        70,
-    );
-    let as_bgrx = encode(
-        &Frame::new(8, 8, Layout::Bgrx, red_first.clone()).unwrap(),
-        70,
-    );
+    let as_rgbx = encode(&Frame::new(8, 8, Layout::Rgbx, red_first.clone()).unwrap(), 70);
+    let as_bgrx = encode(&Frame::new(8, 8, Layout::Bgrx, red_first.clone()).unwrap(), 70);
     let again = encode(&Frame::new(8, 8, Layout::Rgbx, red_first).unwrap(), 70);
     assert_ne!(as_rgbx, as_bgrx);
     assert_eq!(as_rgbx, again);
@@ -46,14 +37,10 @@ fn the_layout_decides_which_byte_is_red() {
 // BREAK: the quality asked for is not passed to the encoder.
 #[test]
 fn a_higher_quality_gives_a_larger_picture() {
-    let noisy: Vec<u8> = (0..64u32 * 64 * 4)
-        .map(|n| (n.wrapping_mul(2_654_435_761) >> 13) as u8)
-        .collect();
+    let noisy: Vec<u8> =
+        (0..64u32 * 64 * 4).map(|n| (n.wrapping_mul(2_654_435_761) >> 13) as u8).collect();
     let frame = Frame::new(64, 64, Layout::Rgbx, noisy).unwrap();
     let low = encode(&frame, 20).unwrap().bytes().len();
     let high = encode(&frame, 95).unwrap().bytes().len();
-    assert!(
-        high > low,
-        "quality 95 gave {high} bytes, quality 20 gave {low}"
-    );
+    assert!(high > low, "quality 95 gave {high} bytes, quality 20 gave {low}");
 }

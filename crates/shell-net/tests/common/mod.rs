@@ -32,14 +32,7 @@ fn certificate_and_key() -> &'static (Vec<u8>, Vec<u8>) {
         std::fs::create_dir_all(&dir).unwrap();
         let (certificate, key) = (dir.join("certificate.pem"), dir.join("key.pem"));
         let made = Command::new("openssl")
-            .args([
-                "req",
-                "-x509",
-                "-newkey",
-                "ec",
-                "-pkeyopt",
-                "ec_paramgen_curve:prime256v1",
-            ])
+            .args(["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1"])
             .args(["-nodes", "-days", "2", "-subj", "/CN=test"])
             .args(["-addext", "subjectAltName=IP:127.0.0.1", "-keyout"])
             .arg(&key)
@@ -48,10 +41,7 @@ fn certificate_and_key() -> &'static (Vec<u8>, Vec<u8>) {
             .output()
             .unwrap();
         assert!(made.status.success(), "openssl failed");
-        let pair = (
-            std::fs::read(certificate).unwrap(),
-            std::fs::read(key).unwrap(),
-        );
+        let pair = (std::fs::read(certificate).unwrap(), std::fs::read(key).unwrap());
         std::fs::remove_dir_all(dir).unwrap();
         pair
     })
@@ -60,27 +50,16 @@ fn certificate_and_key() -> &'static (Vec<u8>, Vec<u8>) {
 /// Opens a door on a free loopback port, admitting peers inside `nets`.
 pub fn open(nets: Vec<Net>) -> Fixture {
     let (certificate, key) = certificate_and_key().clone();
-    let opening = Opening {
-        listen_on: loopback(),
-        nets,
-        port: 0,
-        certificate: certificate.clone(),
-        key,
-    };
+    let opening =
+        Opening { listen_on: loopback(), nets, port: 0, certificate: certificate.clone(), key };
     let (send, events) = mpsc::channel();
     let door = Door::open(opening, move |event| drop(send.send(event))).unwrap();
-    Fixture {
-        door,
-        events,
-        certificate,
-    }
+    Fixture { door, events, certificate }
 }
 
 impl Fixture {
     pub fn next_event(&self) -> Event {
-        self.events
-            .recv_timeout(Duration::from_secs(8))
-            .expect("no event came")
+        self.events.recv_timeout(Duration::from_secs(8)).expect("no event came")
     }
 
     pub fn no_event_for(&self, wait: Duration) {

@@ -24,18 +24,9 @@ fn a_private_address_on_our_network_is_admitted() {
 // BREAK: admit stops checking that the address is inside one of our networks.
 #[test]
 fn a_private_address_on_another_network_is_turned_away() {
-    assert_eq!(
-        LanPeer::admit(v4(192, 168, 21, 5), &home()),
-        Err(TurnedAway::NotOnOurNetworks)
-    );
-    assert_eq!(
-        LanPeer::admit(v4(10, 0, 0, 5), &home()),
-        Err(TurnedAway::NotOnOurNetworks)
-    );
-    assert_eq!(
-        LanPeer::admit(v4(192, 168, 20, 198), &[]),
-        Err(TurnedAway::NotOnOurNetworks)
-    );
+    assert_eq!(LanPeer::admit(v4(192, 168, 21, 5), &home()), Err(TurnedAway::NotOnOurNetworks));
+    assert_eq!(LanPeer::admit(v4(10, 0, 0, 5), &home()), Err(TurnedAway::NotOnOurNetworks));
+    assert_eq!(LanPeer::admit(v4(192, 168, 20, 198), &[]), Err(TurnedAway::NotOnOurNetworks));
 }
 
 // Row A1.
@@ -45,17 +36,8 @@ fn an_address_that_is_not_private_is_turned_away_whatever_the_networks() {
     // 10.0.0.1/0 is a private address whose network, by its prefix, holds
     // every address there is. The peer's own address must still be private.
     let everything = [Net::new(Ipv4Addr::new(10, 0, 0, 1), 0).unwrap()];
-    for peer in [
-        v4(8, 8, 8, 8),
-        v4(100, 64, 0, 1),
-        v4(169, 254, 1, 1),
-        v4(172, 32, 0, 1),
-    ] {
-        assert_eq!(
-            LanPeer::admit(peer, &everything),
-            Err(TurnedAway::NotPrivate),
-            "{peer}"
-        );
+    for peer in [v4(8, 8, 8, 8), v4(100, 64, 0, 1), v4(169, 254, 1, 1), v4(172, 32, 0, 1)] {
+        assert_eq!(LanPeer::admit(peer, &everything), Err(TurnedAway::NotPrivate), "{peer}");
     }
 }
 
@@ -65,10 +47,7 @@ fn an_address_that_is_not_private_is_turned_away_whatever_the_networks() {
 #[test]
 fn this_computer_itself_is_turned_away() {
     let everything = [Net::new(Ipv4Addr::new(10, 0, 0, 1), 0).unwrap()];
-    assert_eq!(
-        LanPeer::admit(v4(127, 0, 0, 1), &everything),
-        Err(TurnedAway::NotPrivate)
-    );
+    assert_eq!(LanPeer::admit(v4(127, 0, 0, 1), &everything), Err(TurnedAway::NotPrivate));
     assert_eq!(Net::new(Ipv4Addr::LOCALHOST, 8), Err(NotHome::NotPrivate));
 }
 
@@ -78,24 +57,15 @@ fn this_computer_itself_is_turned_away() {
 fn ipv6_is_turned_away_even_when_it_wraps_a_home_address() {
     let wrapped = IpAddr::V6(Ipv4Addr::new(192, 168, 20, 198).to_ipv6_mapped());
     assert_eq!(LanPeer::admit(wrapped, &home()), Err(TurnedAway::NotIpv4));
-    assert_eq!(
-        LanPeer::admit("fe80::1".parse().unwrap(), &home()),
-        Err(TurnedAway::NotIpv4)
-    );
+    assert_eq!(LanPeer::admit("fe80::1".parse().unwrap(), &home()), Err(TurnedAway::NotIpv4));
 }
 
 // Row A1: what counts as one of our networks.
 // BREAK: a public address is accepted as a home network.
 #[test]
 fn a_network_must_be_private() {
-    assert_eq!(
-        Net::new(Ipv4Addr::new(8, 8, 8, 8), 24),
-        Err(NotHome::NotPrivate)
-    );
-    assert_eq!(
-        Net::new(Ipv4Addr::new(192, 168, 1, 1), 33),
-        Err(NotHome::BadPrefix)
-    );
+    assert_eq!(Net::new(Ipv4Addr::new(8, 8, 8, 8), 24), Err(NotHome::NotPrivate));
+    assert_eq!(Net::new(Ipv4Addr::new(192, 168, 1, 1), 33), Err(NotHome::BadPrefix));
 }
 
 // Row A1: the network sum. 192.168.20.180/24 covers 192.168.20.0 to .255.

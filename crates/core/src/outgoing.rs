@@ -35,9 +35,7 @@ pub fn status_of(ending: Ending) -> u8 {
 
 impl Outgoing {
     pub(crate) fn status(code: u8) -> Outgoing {
-        Outgoing {
-            bytes: vec![KIND_STATUS, code],
-        }
+        Outgoing { bytes: vec![KIND_STATUS, code] }
     }
 
     pub(crate) fn picture(jpeg: &Jpeg) -> Outgoing {

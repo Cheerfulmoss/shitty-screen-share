@@ -78,7 +78,7 @@ impl Desk {
             Event::BadRequest { peer, why } => vec![Action::Record(Line::BadRequest { peer, why })],
             Event::PageServed { peer } => vec![Action::Record(Line::PageServed { peer })],
             Event::Ask { conn, peer } => self.ask(conn, peer, now),
-            Event::FromPhone { conn, bytes } => self.from_phone(conn, &bytes, now),
+            Event::FromPhone { conn, bytes } => self.phone_sent(conn, &bytes, now),
             Event::ChannelBroken { conn } => self.end_if_conn(conn, Ending::BadMessage),
             Event::PhoneGone { conn } => self.end_if_conn(conn, Ending::PhoneLeft),
             Event::Typed(word) => self.typed(word, now),
@@ -98,10 +98,7 @@ impl Desk {
         if self.sitting.is_some() {
             return vec![
                 Action::Record(Line::Busy { peer }),
-                Action::Tell {
-                    conn,
-                    message: Outgoing::status(STATUS_BUSY),
-                },
+                Action::Tell { conn, message: Outgoing::status(STATUS_BUSY) },
                 Action::HangUp { conn },
             ];
         }
@@ -119,10 +116,7 @@ impl Desk {
         });
         vec![
             Action::Record(Line::Asked { peer }),
-            Action::Tell {
-                conn,
-                message: Outgoing::status(STATUS_ASKED),
-            },
+            Action::Tell { conn, message: Outgoing::status(STATUS_ASKED) },
             Action::Show(Shown::Question(peer)),
         ]
     }
@@ -153,15 +147,9 @@ impl Desk {
         let (conn, peer, session) = (sitting.conn, sitting.peer, sitting.session);
         vec![
             Action::Record(Line::Allowed { peer }),
-            Action::Tell {
-                conn,
-                message: Outgoing::status(STATUS_APPROVED),
-            },
+            Action::Tell { conn, message: Outgoing::status(STATUS_APPROVED) },
             Action::OpenDesktop { session },
-            Action::Show(Shown::Stage {
-                peer,
-                stage: Stage::Approved,
-            }),
+            Action::Show(Shown::Stage { peer, stage: Stage::Approved }),
         ]
     }
 
@@ -172,14 +160,8 @@ impl Desk {
                 let (conn, peer) = (s.conn, s.peer);
                 vec![
                     Action::Record(Line::Live { peer }),
-                    Action::Tell {
-                        conn,
-                        message: Outgoing::status(STATUS_LIVE),
-                    },
-                    Action::Show(Shown::Stage {
-                        peer,
-                        stage: Stage::Live,
-                    }),
+                    Action::Tell { conn, message: Outgoing::status(STATUS_LIVE) },
+                    Action::Show(Shown::Stage { peer, stage: Stage::Live }),
                 ]
             }
             // A yes that came too late: nobody is waiting for it any more.
@@ -190,16 +172,13 @@ impl Desk {
     fn picture(&mut self, session: SessionNo, jpeg: &Jpeg) -> Vec<Action> {
         match self.sitting.as_ref() {
             Some(s) if s.session == session && s.step == Step::Live => {
-                vec![Action::Tell {
-                    conn: s.conn,
-                    message: Outgoing::picture(jpeg),
-                }]
+                vec![Action::Tell { conn: s.conn, message: Outgoing::picture(jpeg) }]
             }
             _ => Vec::new(),
         }
     }
 
-    fn from_phone(&mut self, conn: ConnId, bytes: &[u8], now: Moment) -> Vec<Action> {
+    fn phone_sent(&mut self, conn: ConnId, bytes: &[u8], now: Moment) -> Vec<Action> {
         let Some(sitting) = self.sitting.as_mut().filter(|s| s.conn == conn) else {
             return Vec::new();
         };
@@ -219,21 +198,14 @@ impl Desk {
             return Vec::new();
         }
         sitting.inputs_this_second += 1;
-        vec![Action::Apply(PassedInput {
-            event,
-            session: sitting.session,
-        })]
+        vec![Action::Apply(PassedInput { event, session: sitting.session })]
     }
 
     fn tick(&mut self, now: Moment) -> Vec<Action> {
         let waited_out = self.sitting.as_ref().is_some_and(|s| {
             s.step != Step::Live && now.0.saturating_sub(s.since.0) >= ANSWER_WAIT
         });
-        if waited_out {
-            self.end(Ending::NoAnswer)
-        } else {
-            Vec::new()
-        }
+        if waited_out { self.end(Ending::NoAnswer) } else { Vec::new() }
     }
 
     fn end_if_conn(&mut self, conn: ConnId, why: Ending) -> Vec<Action> {
@@ -261,10 +233,7 @@ impl Desk {
             actions.push(Action::CloseDesktop { session: s.session });
         }
         actions.extend([
-            Action::Tell {
-                conn: s.conn,
-                message: Outgoing::status(status_of(why)),
-            },
+            Action::Tell { conn: s.conn, message: Outgoing::status(status_of(why)) },
             Action::HangUp { conn: s.conn },
             Action::Record(Line::Ended {
                 peer: s.peer,
@@ -272,10 +241,7 @@ impl Desk {
                 early_inputs: s.early_inputs,
                 dropped_inputs: s.dropped_inputs,
             }),
-            Action::Show(Shown::Stage {
-                peer: s.peer,
-                stage: Stage::Ended(why),
-            }),
+            Action::Show(Shown::Stage { peer: s.peer, stage: Stage::Ended(why) }),
         ]);
         actions
     }

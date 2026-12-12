@@ -5,17 +5,10 @@ use sss_core::input::{InputEvent, Point, Share};
 use sss_practice::{Dot, HEIGHT, PracticeDesktop, WIDTH, colour_at, draw, moved};
 
 fn point(x: u16, y: u16) -> Point {
-    Point {
-        x: Share::new(x).unwrap(),
-        y: Share::new(y).unwrap(),
-    }
+    Point { x: Share::new(x).unwrap(), y: Share::new(y).unwrap() }
 }
 
-const START: Dot = Dot {
-    x: 480,
-    y: 270,
-    down: false,
-};
+const START: Dot = Dot { x: 480, y: 270, down: false };
 
 // 2500 across 960 pixels: (2500 * 959 + 5000) / 10000 = 240.
 // 7500 down 540 pixels: (7500 * 539 + 5000) / 10000 = 404.
@@ -23,42 +16,17 @@ const START: Dot = Dot {
 #[test]
 fn the_dot_follows_the_input() {
     let pressed = moved(START, InputEvent::Press(point(2500, 7500)));
-    assert_eq!(
-        pressed,
-        Dot {
-            x: 240,
-            y: 404,
-            down: true
-        }
-    );
+    assert_eq!(pressed, Dot { x: 240, y: 404, down: true });
     let dragged = moved(pressed, InputEvent::MoveTo(point(10_000, 0)));
-    assert_eq!(
-        dragged,
-        Dot {
-            x: 959,
-            y: 0,
-            down: true
-        }
-    );
+    assert_eq!(dragged, Dot { x: 959, y: 0, down: true });
     let released = moved(dragged, InputEvent::Release(point(0, 10_000)));
-    assert_eq!(
-        released,
-        Dot {
-            x: 0,
-            y: 539,
-            down: false
-        }
-    );
+    assert_eq!(released, Dot { x: 0, y: 539, down: false });
 }
 
 // BREAK: the dot is drawn the same whether held down or not.
 #[test]
 fn the_card_shows_where_the_dot_is_and_whether_it_is_down() {
-    let up = Dot {
-        x: 100,
-        y: 50,
-        down: false,
-    };
+    let up = Dot { x: 100, y: 50, down: false };
     let down = Dot { down: true, ..up };
     assert_eq!(colour_at(100, 50, up), [240, 140, 40, 255]);
     assert_eq!(colour_at(100, 50, down), [60, 200, 90, 255]);

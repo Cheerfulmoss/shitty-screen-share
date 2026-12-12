@@ -18,13 +18,7 @@ fn messages() -> Vec<Outgoing> {
     let peer = LanPeer::admit("192.168.1.2".parse().unwrap(), &nets).unwrap();
     let mut desk = Desk::new();
     let now = Moment(Duration::ZERO);
-    let mut actions = desk.handle(
-        Event::Ask {
-            conn: ConnId(1),
-            peer,
-        },
-        now,
-    );
+    let mut actions = desk.handle(Event::Ask { conn: ConnId(1), peer }, now);
     actions.extend(desk.handle(Event::Typed(Word::Allow), now));
     let open = |a: &Action| match a {
         Action::OpenDesktop { session } => Some(*session),
@@ -50,14 +44,7 @@ fn every_status_waits_but_only_the_newest_picture() {
     for message in messages() {
         mailbox.put(message);
     }
-    let waiting: Vec<Vec<u8>> = mailbox
-        .take_all()
-        .iter()
-        .map(|m| m.bytes().to_vec())
-        .collect();
-    assert_eq!(
-        waiting,
-        [vec![2, 1], vec![2, 2], vec![2, 3], vec![1, 0xFF, 0xD8, 3]]
-    );
+    let waiting: Vec<Vec<u8>> = mailbox.take_all().iter().map(|m| m.bytes().to_vec()).collect();
+    assert_eq!(waiting, [vec![2, 1], vec![2, 2], vec![2, 3], vec![1, 0xFF, 0xD8, 3]]);
     assert!(mailbox.take_all().is_empty());
 }

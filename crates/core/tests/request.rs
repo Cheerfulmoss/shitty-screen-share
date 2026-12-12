@@ -20,16 +20,8 @@ fn channel(swap: &str, with: &str) -> Vec<u8> {
         format!("Origin: https://{HOST}\r\n"),
         format!("Sec-WebSocket-Key: {KEY}\r\n"),
     ];
-    let lines: String = lines
-        .iter()
-        .map(|l| {
-            if l.starts_with(swap) {
-                with
-            } else {
-                l.as_str()
-            }
-        })
-        .collect();
+    let lines: String =
+        lines.iter().map(|l| if l.starts_with(swap) { with } else { l.as_str() }).collect();
     format!("GET /channel HTTP/1.1\r\n{lines}\r\n").into_bytes()
 }
 
@@ -38,10 +30,7 @@ fn channel(swap: &str, with: &str) -> Vec<u8> {
 #[test]
 fn the_page_is_asked_for_plainly() {
     assert_eq!(read(&page(""), HOST), Ok(Request::Page));
-    assert_eq!(
-        read(&page("User-Agent: Safari\r\nAccept: */*\r\n"), HOST),
-        Ok(Request::Page)
-    );
+    assert_eq!(read(&page("User-Agent: Safari\r\nAccept: */*\r\n"), HOST), Ok(Request::Page));
 }
 
 // Row E1.
@@ -59,23 +48,11 @@ fn any_other_request_line_is_refused() {
     let with_line = |line: &str| format!("{line}\r\nHost: {HOST}\r\n\r\n").into_bytes();
     assert_eq!(read(&with_line("POST / HTTP/1.1"), HOST), Err(Bad::Method));
     assert_eq!(read(&with_line("get / HTTP/1.1"), HOST), Err(Bad::Method));
-    assert_eq!(
-        read(&with_line("GET /index.html HTTP/1.1"), HOST),
-        Err(Bad::Target)
-    );
-    assert_eq!(
-        read(&with_line("GET /channel?x=1 HTTP/1.1"), HOST),
-        Err(Bad::Target)
-    );
-    assert_eq!(
-        read(&with_line("GET /../etc/passwd HTTP/1.1"), HOST),
-        Err(Bad::Target)
-    );
+    assert_eq!(read(&with_line("GET /index.html HTTP/1.1"), HOST), Err(Bad::Target));
+    assert_eq!(read(&with_line("GET /channel?x=1 HTTP/1.1"), HOST), Err(Bad::Target));
+    assert_eq!(read(&with_line("GET /../etc/passwd HTTP/1.1"), HOST), Err(Bad::Target));
     assert_eq!(read(&with_line("GET / HTTP/1.0"), HOST), Err(Bad::Version));
-    assert_eq!(
-        read(&with_line("GET  / HTTP/1.1"), HOST),
-        Err(Bad::RequestLine)
-    );
+    assert_eq!(read(&with_line("GET  / HTTP/1.1"), HOST), Err(Bad::RequestLine));
     assert_eq!(read(&with_line("GET /"), HOST), Err(Bad::RequestLine));
     assert_eq!(read(&with_line(""), HOST), Err(Bad::RequestLine));
 }
@@ -109,10 +86,7 @@ fn a_request_line_over_its_limit_is_refused() {
 fn a_malformed_head_is_refused() {
     assert_eq!(read(&page("X: a\0b\r\n"), HOST), Err(Bad::NotPlainText));
     assert_eq!(read(&page("X: a\tb\r\n"), HOST), Err(Bad::NotPlainText));
-    assert_eq!(
-        read(&page("X: caf\u{e9}\r\n"), HOST),
-        Err(Bad::NotPlainText)
-    );
+    assert_eq!(read(&page("X: caf\u{e9}\r\n"), HOST), Err(Bad::NotPlainText));
     assert_eq!(read(&page("X: a\rb\r\n"), HOST), Err(Bad::NotPlainText));
     assert_eq!(read(&page("X: a\nb\r\n"), HOST), Err(Bad::NotPlainText));
     assert_eq!(read(&page("no colon here\r\n"), HOST), Err(Bad::Header));
@@ -128,18 +102,9 @@ fn a_malformed_head_is_refused() {
 // BREAK: a repeated header is accepted and one of the two is used.
 #[test]
 fn a_repeated_header_or_a_body_is_refused() {
-    assert_eq!(
-        read(&page(&format!("host: {HOST}\r\n")), HOST),
-        Err(Bad::Repeated)
-    );
-    assert_eq!(
-        read(&page("Content-Length: 5\r\n"), HOST),
-        Err(Bad::HasBody)
-    );
-    assert_eq!(
-        read(&page("Transfer-Encoding: chunked\r\n"), HOST),
-        Err(Bad::HasBody)
-    );
+    assert_eq!(read(&page(&format!("host: {HOST}\r\n")), HOST), Err(Bad::Repeated));
+    assert_eq!(read(&page("Content-Length: 5\r\n"), HOST), Err(Bad::HasBody));
+    assert_eq!(read(&page("Transfer-Encoding: chunked\r\n"), HOST), Err(Bad::HasBody));
 }
 
 // Law L1, row A4: a page on some other site, or a name that merely points
@@ -150,10 +115,7 @@ fn a_request_for_any_other_host_is_refused() {
     let other = b"GET / HTTP/1.1\r\nHost: evil.example:8443\r\n\r\n";
     assert_eq!(read(other, HOST), Err(Bad::Host));
     assert_eq!(read(b"GET / HTTP/1.1\r\n\r\n", HOST), Err(Bad::Host));
-    assert_eq!(
-        read(&channel("Host", "Host: 192.168.20.180\r\n"), HOST),
-        Err(Bad::Host)
-    );
+    assert_eq!(read(&channel("Host", "Host: 192.168.20.180\r\n"), HOST), Err(Bad::Host));
 }
 
 // Law L1: only this program's own page may open the channel.
@@ -161,14 +123,8 @@ fn a_request_for_any_other_host_is_refused() {
 #[test]
 fn the_channel_is_refused_to_any_other_page() {
     let from = |origin: &str| channel("Origin", origin);
-    assert_eq!(
-        read(&from("Origin: https://evil.example\r\n"), HOST),
-        Err(Bad::Origin)
-    );
-    assert_eq!(
-        read(&from(&format!("Origin: http://{HOST}\r\n")), HOST),
-        Err(Bad::Origin)
-    );
+    assert_eq!(read(&from("Origin: https://evil.example\r\n"), HOST), Err(Bad::Origin));
+    assert_eq!(read(&from(&format!("Origin: http://{HOST}\r\n")), HOST), Err(Bad::Origin));
     assert_eq!(read(&from("Origin: null\r\n"), HOST), Err(Bad::Origin));
     assert_eq!(read(&from(""), HOST), Err(Bad::Origin));
 }
@@ -178,34 +134,16 @@ fn the_channel_is_refused_to_any_other_page() {
 #[test]
 fn a_channel_request_that_is_not_a_proper_upgrade_is_refused() {
     assert_eq!(read(&channel("Upgrade", ""), HOST), Err(Bad::NotAnUpgrade));
+    assert_eq!(read(&channel("Upgrade", "Upgrade: h2c\r\n"), HOST), Err(Bad::NotAnUpgrade));
+    assert_eq!(read(&channel("Connection", ""), HOST), Err(Bad::NotAnUpgrade));
     assert_eq!(
-        read(&channel("Upgrade", "Upgrade: h2c\r\n"), HOST),
+        read(&channel("Sec-WebSocket-Version", "Sec-WebSocket-Version: 8\r\n"), HOST),
         Err(Bad::NotAnUpgrade)
     );
-    assert_eq!(
-        read(&channel("Connection", ""), HOST),
-        Err(Bad::NotAnUpgrade)
-    );
-    assert_eq!(
-        read(
-            &channel("Sec-WebSocket-Version", "Sec-WebSocket-Version: 8\r\n"),
-            HOST
-        ),
-        Err(Bad::NotAnUpgrade)
-    );
-    for key in [
-        "",
-        "short==",
-        "dGhlIHNhbXBsZSBub25jZQ=",
-        "dGhlIHNhbXBsZSBub25j!!==",
-        "é",
-    ] {
+    for key in ["", "short==", "dGhlIHNhbXBsZSBub25jZQ=", "dGhlIHNhbXBsZSBub25j!!==", "é"] {
         let line = format!("Sec-WebSocket-Key: {key}\r\n");
         let got = read(&channel("Sec-WebSocket-Key", &line), HOST);
-        assert!(
-            matches!(got, Err(Bad::Key | Bad::NotPlainText)),
-            "{key:?} gave {got:?}"
-        );
+        assert!(matches!(got, Err(Bad::Key | Bad::NotPlainText)), "{key:?} gave {got:?}");
     }
     assert_eq!(read(&channel("Sec-WebSocket-Key", ""), HOST), Err(Bad::Key));
 }

@@ -53,19 +53,10 @@ fn the_page_is_served_with_its_scripts_fingerprint() {
     let answer = fixture.ask(&fixture.page_request());
     let (head, body) = answer.split_once("\r\n\r\n").unwrap();
     assert!(head.starts_with("HTTP/1.1 200 OK\r\n"), "{head}");
-    let script = body
-        .split_once("<script>")
-        .unwrap()
-        .1
-        .split_once("</script>")
-        .unwrap()
-        .0;
+    let script = body.split_once("<script>").unwrap().1.split_once("</script>").unwrap().0;
     assert!(script.contains("new WebSocket"));
     let sum = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, script.as_bytes());
-    assert!(
-        head.contains(&format!("script-src 'sha256-{}'", base64(sum.as_ref()))),
-        "{head}"
-    );
+    assert!(head.contains(&format!("script-src 'sha256-{}'", base64(sum.as_ref()))), "{head}");
     assert!(head.contains(&format!("connect-src wss://{}", fixture.door.host())));
     assert!(matches!(fixture.next_event(), Event::PageServed { peer } if peer.addr() == LOCAL));
 }
@@ -78,19 +69,10 @@ fn other_requests_are_refused_and_reported() {
     let host = fixture.door.host().to_owned();
     let answer = fixture.ask(&format!("GET /secret HTTP/1.1\r\nHost: {host}\r\n\r\n"));
     assert!(answer.starts_with("HTTP/1.1 404 "), "{answer}");
-    assert!(matches!(
-        fixture.next_event(),
-        Event::BadRequest {
-            why: Bad::Target,
-            ..
-        }
-    ));
+    assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::Target, .. }));
     let answer = fixture.ask("GET / HTTP/1.1\r\nHost: evil.example\r\n\r\n");
     assert!(answer.starts_with("HTTP/1.1 400 "), "{answer}");
-    assert!(matches!(
-        fixture.next_event(),
-        Event::BadRequest { why: Bad::Host, .. }
-    ));
+    assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::Host, .. }));
 }
 
 // Row E2: a head that never ends is cut off at its limit.
@@ -101,13 +83,7 @@ fn an_endless_head_is_cut_off() {
     let mut phone = fixture.phone();
     let endless = format!("GET / HTTP/1.1\r\nX: {}", "a".repeat(HEAD_MAX + 4096));
     let _ = phone.write_all(endless.as_bytes());
-    assert!(matches!(
-        fixture.next_event(),
-        Event::BadRequest {
-            why: Bad::TooLong,
-            ..
-        }
-    ));
+    assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::TooLong, .. }));
     assert!(read_to_close(&mut phone).starts_with("HTTP/1.1 400 "));
 }
 
@@ -121,14 +97,8 @@ fn a_silent_connection_is_let_go() {
     let began = Instant::now();
     assert_eq!(read_to_close(&mut phone), "");
     let took = began.elapsed();
-    assert!(
-        took >= HEAD_WAIT - Duration::from_millis(200),
-        "closed after only {took:?}"
-    );
-    assert!(
-        took < HEAD_WAIT + Duration::from_secs(2),
-        "closed only after {took:?}"
-    );
+    assert!(took >= HEAD_WAIT - Duration::from_millis(200), "closed after only {took:?}");
+    assert!(took < HEAD_WAIT + Duration::from_secs(2), "closed only after {took:?}");
 }
 
 // "How it is put together": HTTPS only.
@@ -150,18 +120,13 @@ fn the_channel_carries_messages_both_ways_and_ends_cleanly() {
     let fixture = open(vec![loopback()]);
     let mut desk = Desk::new();
     let mut phone = fixture.channel();
-    let Event::Ask { conn, peer } = fixture.next_event() else {
-        panic!("no ask")
-    };
+    let Event::Ask { conn, peer } = fixture.next_event() else { panic!("no ask") };
     assert_eq!(peer.addr(), LOCAL);
     decide(&mut desk, &fixture.door, Event::Ask { conn, peer });
     assert_eq!(read_frame(&mut phone), (2, vec![2, 1]));
     send_message(&mut phone, &[1, 0, 0, 0, 0]);
-    let event = fixture.next_event();
-    assert!(
-        matches!(&event, Event::FromPhone { conn: c, bytes } if *c == conn && bytes == &[1, 0, 0, 0, 0]),
-        "{event:?}"
-    );
+    let Event::FromPhone { conn: from, bytes } = fixture.next_event() else { panic!("no input") };
+    assert_eq!((from, bytes), (conn, vec![1, 0, 0, 0, 0]));
     decide(&mut desk, &fixture.door, Event::Typed(Word::Deny));
     assert_eq!(read_frame(&mut phone), (2, vec![2, 10]));
     assert_eq!(read_frame(&mut phone), (8, vec![0x03, 0xE8]));
@@ -177,9 +142,7 @@ fn the_channel_carries_messages_both_ways_and_ends_cleanly() {
 fn a_frame_of_the_wrong_shape_breaks_the_channel() {
     let fixture = open(vec![loopback()]);
     let mut phone = fixture.channel();
-    let Event::Ask { conn, .. } = fixture.next_event() else {
-        panic!("no ask")
-    };
+    let Event::Ask { conn, .. } = fixture.next_event() else { panic!("no ask") };
     phone.write_all(&[0x82, 0x01, 0x07]).unwrap();
     assert!(matches!(fixture.next_event(), Event::ChannelBroken { conn: c } if c == conn));
     assert!(matches!(fixture.next_event(), Event::PhoneGone { conn: c } if c == conn));
@@ -191,9 +154,7 @@ fn a_frame_of_the_wrong_shape_breaks_the_channel() {
 fn a_phone_that_leaves_is_reported_gone() {
     let fixture = open(vec![loopback()]);
     let phone = fixture.channel();
-    let Event::Ask { conn, .. } = fixture.next_event() else {
-        panic!("no ask")
-    };
+    let Event::Ask { conn, .. } = fixture.next_event() else { panic!("no ask") };
     drop(phone);
     assert!(matches!(fixture.next_event(), Event::PhoneGone { conn: c } if c == conn));
 }
@@ -209,9 +170,6 @@ fn connections_over_the_limit_are_turned_away() {
     assert_eq!(read_to_close(&mut extra), "");
     let event = fixture.next_event();
     let why = TurnedAway::TooManyConnections;
-    assert!(
-        matches!(event, Event::TurnedAway { why: w, .. } if w == why),
-        "{event:?}"
-    );
+    assert!(matches!(event, Event::TurnedAway { why: w, .. } if w == why), "{event:?}");
     drop(held);
 }

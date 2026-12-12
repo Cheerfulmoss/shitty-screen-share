@@ -47,12 +47,7 @@ impl Frame {
         if pixels.len() as u64 != u64::from(width) * u64::from(height) * 4 {
             return Err(BadFrame::WrongLength);
         }
-        Ok(Frame {
-            width,
-            height,
-            layout,
-            pixels,
-        })
+        Ok(Frame { width, height, layout, pixels })
     }
 
     pub fn width(&self) -> u32 {
@@ -89,12 +84,7 @@ impl Frame {
                 pixels.extend_from_slice(&self.pixels[at..at + 4]);
             }
         }
-        Frame {
-            width,
-            height,
-            layout: self.layout,
-            pixels,
-        }
+        Frame { width, height, layout: self.layout, pixels }
     }
 }
 

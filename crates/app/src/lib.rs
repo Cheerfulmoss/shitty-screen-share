@@ -50,31 +50,12 @@ struct Running {
 /// Runs until `quit` is typed. Mutates the world: this is the program.
 pub fn run(parts: Parts) -> io::Result<()> {
     let (inbox, messages) = mpsc::channel();
-    let certificate = parts.folder.certificate(parts.network.addr())?;
-    let opening = Opening {
-        listen_on: parts.network,
-        nets: vec![parts.network],
-        port: parts.port,
-        certificate: certificate.certificate,
-        key: certificate.key,
-    };
-    let for_door = inbox.clone();
-    let door = Door::open(opening, move |event| {
-        drop(for_door.send(Message::Core(event)))
+    let mut running = Running::start(parts.desktop, parts.folder, parts.console, &inbox, {
+        (parts.network, parts.port)
     })?;
-    let mut running = Running {
-        door,
-        folder: parts.folder,
-        console: parts.console,
-        desktop: Arc::new(Mutex::new(parts.desktop)),
-        hands: HashMap::new(),
-        inbox: inbox.clone(),
-    };
     running.greet()?;
     let for_words = inbox.clone();
-    read_words(parts.typed, move |word| {
-        for_words.send(Message::Core(Event::Typed(word))).is_ok()
-    });
+    read_words(parts.typed, move |word| for_words.send(Message::Core(Event::Typed(word))).is_ok());
     thread::spawn(move || {
         while inbox.send(Message::Core(Event::Tick)).is_ok() {
             thread::sleep(Duration::from_secs(1));
@@ -95,6 +76,34 @@ pub fn run(parts: Parts) -> io::Result<()> {
 }
 
 impl Running {
+    /// Makes the certificate if need be and opens the door.
+    fn start(
+        desktop: Box<dyn Desktop>,
+        folder: OwnFolder,
+        console: Box<dyn Write + Send>,
+        inbox: &Sender<Message>,
+        (network, port): (Net, u16),
+    ) -> io::Result<Running> {
+        let certificate = folder.certificate(network.addr())?;
+        let opening = Opening {
+            listen_on: network,
+            nets: vec![network],
+            port,
+            certificate: certificate.certificate,
+            key: certificate.key,
+        };
+        let for_door = inbox.clone();
+        let door = Door::open(opening, move |event| drop(for_door.send(Message::Core(event))))?;
+        Ok(Running {
+            door,
+            folder,
+            console,
+            desktop: Arc::new(Mutex::new(desktop)),
+            hands: HashMap::new(),
+            inbox: inbox.clone(),
+        })
+    }
+
     fn greet(&mut self) -> io::Result<()> {
         let host = self.door.host().to_owned();
         writeln!(self.console, "On the phone, open  https://{host}")?;
@@ -152,10 +161,7 @@ impl Running {
             };
             let _ = inbox.send(match answer {
                 Ok(opened) => Message::Opened { session, opened },
-                Err(declined) => Message::Declined {
-                    session,
-                    why: declined.0,
-                },
+                Err(declined) => Message::Declined { session, why: declined.0 },
             });
         });
     }

@@ -62,4 +62,19 @@ Notes:
 
 ## In use
 
-None.
+| Library | Used by | For | Version |
+| --- | --- | --- | --- |
+| `rustls` | `shell-net` | HTTPS, TLS 1.3 only | 0.23.49 |
+| `aws-lc-rs` | `shell-net` | The arithmetic under `rustls`; also the two fingerprints the door needs (SHA-256 of the page's script, SHA-1 for the channel's handshake) | 1.20 |
+| `jpeg-encoder` | `shell-jpeg` | Turning a frame into a JPEG picture | 0.7.1 |
+
+Changed from the proposal, 2026-12-12: `rustls` now marks its `ring` back end as
+deprecated ("no support for post-quantum algorithms"), so the back end is `aws-lc-rs`,
+the one `rustls` recommends. Checked the same way: 18 crates with `rustls`; MIT-style
+licences (ISC, Apache-2.0, MIT, OpenSSL); five advisories on record for `aws-lc-sys`,
+all fixed by 0.39, and the version taken is 0.48. It builds C code, so a build needs a
+C compiler and `cmake`.
+
+`ashpd` and `pipewire` are still only proposed: the KDE part is not built yet.
+
+Used by tests only, never shipped: `rustls` again, as the stand-in phone's client.

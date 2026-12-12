@@ -75,10 +75,10 @@ impl Read for Typed {
 
 impl BufRead for Typed {
     fn fill_buf(&mut self) -> io::Result<&[u8]> {
-        if self.waiting.is_empty() {
-            if let Ok(line) = self.lines.recv() {
-                self.waiting = format!("{line}\n").into_bytes();
-            }
+        if self.waiting.is_empty()
+            && let Ok(line) = self.lines.recv()
+        {
+            self.waiting = format!("{line}\n").into_bytes();
         }
         Ok(&self.waiting)
     }
@@ -108,31 +108,14 @@ fn start(name: &str) -> Program {
         folder,
         network: Net::new(Ipv4Addr::LOCALHOST, 8).unwrap(),
         port: 0,
-        typed: Box::new(Typed {
-            lines,
-            waiting: Vec::new(),
-        }),
+        typed: Box::new(Typed { lines, waiting: Vec::new() }),
         console: Box::new(shown.clone()),
     };
     let running = thread::spawn(move || run(parts));
     let banner = shown.wait_for("Words:");
-    let host = banner
-        .split_once("https://")
-        .unwrap()
-        .1
-        .lines()
-        .next()
-        .unwrap()
-        .to_owned();
+    let host = banner.split_once("https://").unwrap().1.lines().next().unwrap().to_owned();
     let certificate = fs::read(dir.join("certificate.pem")).unwrap();
-    Program {
-        host,
-        certificate,
-        dir,
-        shown,
-        keys,
-        running,
-    }
+    Program { host, certificate, dir, shown, keys, running }
 }
 
 impl Program {
@@ -182,20 +165,13 @@ fn settled_picture(phone: &mut Phone) -> Vec<u8> {
 fn a_whole_session_from_request_to_stop() {
     let program = start("session");
     assert!(program.host.starts_with("127.0.0.1:"));
-    let page = ask(
-        &program.host,
-        &program.certificate,
-        &page_request(&program.host),
-    );
+    let page = ask(&program.host, &program.certificate, &page_request(&program.host));
     assert!(page.starts_with("HTTP/1.1 200 OK"), "{page}");
 
     let mut phone = program.channel();
     assert_eq!(read_frame(&mut phone), (2, vec![2, 1]));
     let console = program.shown.wait_for("allow or deny");
-    assert!(
-        console.contains("127.0.0.1 asks to see and control this screen"),
-        "{console}"
-    );
+    assert!(console.contains("127.0.0.1 asks to see and control this screen"), "{console}");
 
     // Input before approval changes nothing and brings no picture.
     send_message(&mut phone, &[2, 0x09, 0xC4, 0x1D, 0x4C]);
@@ -212,10 +188,7 @@ fn a_whole_session_from_request_to_stop() {
     let give_up = Instant::now() + Duration::from_secs(8);
     let mut pressed = next_picture(&mut phone);
     while pressed == untouched {
-        assert!(
-            Instant::now() < give_up,
-            "the press never showed on the screen"
-        );
+        assert!(Instant::now() < give_up, "the press never showed on the screen");
         pressed = next_picture(&mut phone);
     }
     // The early press did not reach the dot: releasing in the middle gives
@@ -223,10 +196,7 @@ fn a_whole_session_from_request_to_stop() {
     send_message(&mut phone, &[3, 0x13, 0x88, 0x13, 0x88]);
     let mut released = next_picture(&mut phone);
     while released != untouched {
-        assert!(
-            Instant::now() < give_up,
-            "the release never showed on the screen"
-        );
+        assert!(Instant::now() < give_up, "the release never showed on the screen");
         released = next_picture(&mut phone);
     }
 
@@ -240,20 +210,11 @@ fn a_whole_session_from_request_to_stop() {
     program.shown.wait_for("ended. Stopped here.");
 
     let record = program.record();
-    let events: Vec<&str> = record
-        .lines()
-        .map(|l| l.split(' ').nth(2).unwrap())
-        .collect();
-    assert_eq!(
-        events,
-        ["LISTENING", "PAGE", "ASKED", "ALLOWED", "LIVE", "ENDED"],
-        "{record}"
-    );
+    let events: Vec<&str> = record.lines().map(|l| l.split(' ').nth(2).unwrap()).collect();
+    assert_eq!(events, ["LISTENING", "PAGE", "ASKED", "ALLOWED", "LIVE", "ENDED"], "{record}");
     assert!(record.contains("inputs before live: 1;"), "{record}");
-    let mut names: Vec<_> = fs::read_dir(&program.dir)
-        .unwrap()
-        .map(|e| e.unwrap().file_name())
-        .collect();
+    let mut names: Vec<_> =
+        fs::read_dir(&program.dir).unwrap().map(|e| e.unwrap().file_name()).collect();
     names.sort();
     assert_eq!(names, ["certificate.pem", "key.pem", "record.log"]);
     program.quit();
@@ -276,16 +237,10 @@ fn deny_busy_and_asking_again() {
     let mut third = program.channel();
     assert_eq!(read_frame(&mut third), (2, vec![2, 1]));
     let console = program.shown.text();
-    assert_eq!(
-        console.matches("asks to see and control").count(),
-        2,
-        "{console}"
-    );
+    assert_eq!(console.matches("asks to see and control").count(), 2, "{console}");
     // Nothing was approved this time: no picture comes, only the question.
     program.type_line("nonsense");
-    program
-        .shown
-        .wait_for_times("Words: allow, deny, stop, quit.", 2);
+    program.shown.wait_for_times("Words: allow, deny, stop, quit.", 2);
     drop(third);
     program.shown.wait_for("ended. The phone left.");
     let record = program.record();

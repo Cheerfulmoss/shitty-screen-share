@@ -57,10 +57,7 @@ pub fn read(head: &[u8], host: &str) -> Result<Request, Bad> {
     if head.len() > HEAD_MAX {
         return Err(Bad::TooLong);
     }
-    if !head
-        .iter()
-        .all(|b| matches!(b, 0x20..=0x7E | b'\r' | b'\n'))
-    {
+    if !head.iter().all(|b| matches!(b, 0x20..=0x7E | b'\r' | b'\n')) {
         return Err(Bad::NotPlainText);
     }
     let text = std::str::from_utf8(head).map_err(|_| Bad::NotPlainText)?;
@@ -127,17 +124,13 @@ fn headers_of<'a>(lines: impl Iterator<Item = &'a str>) -> Result<Headers, Bad> 
 }
 
 fn find<'a>(headers: &'a Headers, name: &str) -> Option<&'a str> {
-    headers
-        .iter()
-        .find(|(n, _)| n == name)
-        .map(|(_, v)| v.as_str())
+    headers.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
 }
 
 fn channel_of(headers: &Headers, host: &str) -> Result<Request, Bad> {
     let get = |name| find(headers, name).unwrap_or("");
-    let asks_upgrade = get("connection")
-        .split(',')
-        .any(|t| t.trim().eq_ignore_ascii_case("upgrade"));
+    let asks_upgrade =
+        get("connection").split(',').any(|t| t.trim().eq_ignore_ascii_case("upgrade"));
     let to_channel = get("upgrade").eq_ignore_ascii_case("websocket");
     if !asks_upgrade || !to_channel || get("sec-websocket-version") != "13" {
         return Err(Bad::NotAnUpgrade);
@@ -145,9 +138,7 @@ fn channel_of(headers: &Headers, host: &str) -> Result<Request, Bad> {
     if get("origin") != format!("https://{host}") {
         return Err(Bad::Origin);
     }
-    ChannelKey::new(get("sec-websocket-key"))
-        .map(Request::Channel)
-        .ok_or(Bad::Key)
+    ChannelKey::new(get("sec-websocket-key")).map(Request::Channel).ok_or(Bad::Key)
 }
 
 /// The answer that carries the page. `script_hash` is the base64 SHA-256 of
