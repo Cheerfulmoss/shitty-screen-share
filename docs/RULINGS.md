@@ -596,3 +596,23 @@ pointer would make it clear what mode it is?"
 
 Reading (lead): the tab for the mode shows two pictures, a pointer and four arrows,
 with the one in use lit, in place of words that said what pressing it would do.
+
+## A9. Review and audit of design 06, and two wider readings
+When: 2026-12-13.
+
+Code reader: a break on the mode's mark survived (test tightened); an edge-drag could
+move a picture not zoomed (fixed); of three fingers in the moving mode the two left
+went dead (fixed); the mark's state set by a property some browsers lack (now an
+attribute); a code that cannot be drawn was skipped silently (now says so).
+Auditor: no law and no row M1 to M4 or Q1 broke under fuzzing; a pinch all the way
+out left the picture off its place when the fingers drifted (fixed). Not known: whether
+Safari gives a tap on the mode's mark while another finger is down; the code is
+drawn whatever the terminal's width.
+
+At the owner's asking ("Third agent, checking if the code base is over designed or
+over engineered." and "You can add flourish and extra, but it can still be implanted
+shittly") a third reader judged the whole: the product is lean and the process around
+it heavy; and the parts where time and bytes flow are naive (whole frames copied under
+a lock, the shrink pixel by pixel, one polling thread per phone for reading and
+writing, the phone's painter dropping pictures still loading). Nothing is changed on
+this reading yet: what to cut is the owner's to rule.
