@@ -38,7 +38,10 @@ pub fn serve(stream: TcpStream, peer: LanPeer, shared: &Arc<Shared>) {
     let mut tls = StreamOwned::new(session, stream);
     let (head, rest) = match read_head(&mut tls, give_up) {
         Ok(read) => read,
-        Err(why) => return refuse(&mut tls, why, peer, shared),
+        Err(why) => {
+            let answer = request::refusal_unread(why, shared.phrase.is_some());
+            return refuse(&mut tls, answer, why, peer, shared);
+        }
     };
     match request::read(&head, &shared.host, shared.phrase.as_ref()) {
         Ok(Request::Page) => {
@@ -48,7 +51,7 @@ pub fn serve(stream: TcpStream, peer: LanPeer, shared: &Arc<Shared>) {
             }
         }
         Ok(Request::Channel(key)) => run_channel(&mut tls, rest, &key, peer, shared),
-        Err(why) => refuse(&mut tls, why, peer, shared),
+        Err(why) => refuse(&mut tls, request::refusal(why), why, peer, shared),
     }
     close_gently(&mut tls);
 }
@@ -104,8 +107,10 @@ fn redirect_to_https(mut stream: TcpStream, peer: LanPeer, shared: &Shared) {
     drain(&mut stream);
 }
 
-fn refuse(tls: &mut Tls, why: Bad, peer: LanPeer, shared: &Shared) {
-    if let Some(answer) = request::refusal(why) {
+/// Reports a request that is refused, and answers it if there is an
+/// answer to give.
+fn refuse(tls: &mut Tls, answer: Option<Vec<u8>>, why: Bad, peer: LanPeer, shared: &Shared) {
+    if let Some(answer) = answer {
         let _ = tls.write_all(&answer);
     }
     (shared.report)(Event::BadRequest { peer, why });

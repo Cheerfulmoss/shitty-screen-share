@@ -8,7 +8,7 @@ use sss_core::console::Word;
 use sss_core::desk::Desk;
 use sss_core::phrase::{PHRASE_WORDS, Phrase};
 use sss_core::record::Line;
-use sss_core::request::{Bad, Request, https_redirect, read, refusal};
+use sss_core::request::{Bad, Request, https_redirect, read, refusal, refusal_unread};
 use sss_core::signal::{Action, Event, Shown};
 
 const HOST: &str = "192.168.20.180:8443";
@@ -110,6 +110,13 @@ fn the_passphrase_is_looked_for_first() {
 fn nothing_is_answered_without_the_passphrase() {
     assert_eq!(refusal(Bad::NoPhrase), None);
     assert!(refusal(Bad::Host).is_some());
+    // A request that could not even be read whole has shown no
+    // passphrase: in open mode it is told nothing either.
+    for unread in [Bad::TooLong, Bad::TooSlow, Bad::Unreadable] {
+        assert_eq!(refusal_unread(unread, true), None);
+        assert_eq!(refusal_unread(unread, false), refusal(unread));
+        assert!(refusal(unread).is_some());
+    }
     assert_eq!(https_redirect(HOST, true), None);
     let redirect = String::from_utf8(https_redirect(HOST, false).unwrap()).unwrap();
     assert!(redirect.starts_with("HTTP/1.1 307 "), "{redirect}");

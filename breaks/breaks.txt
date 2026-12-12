@@ -1770,3 +1770,12 @@ find: if (passage) history.replaceState(null, "", "/");
 put: if (!passage) history.replaceState(null, "", "/");
 test: sss-core touch_js the_passphrase_goes_to_the_channel_and_out_of_the_address
 
+file: crates/core/src/request.rs
+find: refusal(bad).filter(|_| !open)
+put: refusal(bad)
+test: sss-core open nothing_is_answered_without_the_passphrase
+
+file: crates/shell-net/src/conn.rs
+find: let answer = request::refusal_unread(why, shared.phrase.is_some());
+put: let answer = request::refusal(why);
+test: sss-shell-net door in_open_mode_nothing_is_said_without_the_passphrase

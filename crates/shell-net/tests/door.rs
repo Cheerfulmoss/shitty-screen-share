@@ -322,6 +322,14 @@ fn in_open_mode_nothing_is_said_without_the_passphrase() {
     plain.write_all(b"GET / HTTP/1.1\r\n\r\n").unwrap();
     assert_eq!(read_to_close(&mut plain), "");
     assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::NotHttps, .. }));
+    // A head too long to be read to its end is told nothing either,
+    // whatever it starts with: it never got as far as showing the
+    // passphrase to be looked at.
+    for start in [format!("GET /{words} HTTP/1.1"), "GET / HTTP/1.1".to_owned()] {
+        let endless = format!("{start}\r\nX: {}", "a".repeat(2 * HEAD_MAX));
+        assert_eq!(ask(&host, &fixture.certificate, &endless), "", "for {start}");
+        assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::TooLong, .. }));
+    }
     // With the passphrase: the page, and the channel; and a request that
     // has it but is wrong otherwise is answered as any wrong request is.
     let page = format!("GET /{words} HTTP/1.1\r\nHost: {host}\r\n\r\n");

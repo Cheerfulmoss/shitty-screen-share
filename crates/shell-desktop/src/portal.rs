@@ -4,6 +4,7 @@ use std::future::poll_fn;
 use std::os::fd::OwnedFd;
 use std::pin::pin;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::Poll;
 use std::time::Duration;
 
@@ -153,7 +154,7 @@ impl Question {
             session: self.session,
             screen,
             frames: Some(frames),
-            open: true,
+            open: AtomicBool::new(true),
         })
     }
 
@@ -195,7 +196,8 @@ pub struct Sharing {
     session: Session<RemoteDesktop>,
     screen: SharedScreen,
     frames: Option<OwnedFd>,
-    open: bool,
+    /// Whether the session is still to be closed.
+    open: AtomicBool,
 }
 
 impl Sharing {
@@ -217,8 +219,12 @@ impl Sharing {
     }
 
     /// Ends the session as `close` does, for a share that is held in more
-    /// than one place and so cannot be given up whole.
+    /// than one place and so cannot be given up whole. Closes once: a
+    /// second asking, or the share being dropped later, does nothing.
     pub fn close_shared(&self) -> Result<(), Failure> {
+        if !self.open.swap(false, Ordering::SeqCst) {
+            return Ok(());
+        }
         close_within(&self.session, DESKTOP_CLOSE_WAIT)
     }
 
@@ -256,17 +262,14 @@ impl Sharing {
 
     /// Ends the session: the desktop stops the frames and takes no more
     /// input. Waits only so long for the desktop to confirm (row K6).
-    pub fn close(mut self) -> Result<(), Failure> {
-        self.open = false;
-        close_within(&self.session, DESKTOP_CLOSE_WAIT)
+    pub fn close(self) -> Result<(), Failure> {
+        self.close_shared()
     }
 }
 
 impl Drop for Sharing {
     fn drop(&mut self) {
-        if self.open {
-            let _ = close_within(&self.session, DESKTOP_CLOSE_WAIT);
-        }
+        let _ = self.close_shared();
     }
 }
 

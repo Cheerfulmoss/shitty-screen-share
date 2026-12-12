@@ -177,6 +177,14 @@ pub fn page_answer(html: &str, script_hash: &str, host: &str) -> Vec<u8> {
     .into_bytes()
 }
 
+/// The answer to a request whose head could not even be read whole: too
+/// long, too slow, not readable. Outside open mode, the short answer any
+/// refused request gets. In open mode none: such a request has not shown
+/// the passphrase, and nothing is said without it (row O4).
+pub fn refusal_unread(bad: Bad, open: bool) -> Option<Vec<u8>> {
+    refusal(bad).filter(|_| !open)
+}
+
 /// The short answer to a request that is refused; none at all to one that
 /// came without the passphrase (row O4).
 pub fn refusal(bad: Bad) -> Option<Vec<u8>> {
