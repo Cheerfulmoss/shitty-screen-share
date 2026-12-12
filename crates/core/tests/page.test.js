@@ -22,7 +22,8 @@ function browser() {
     const hidden = start[id] === true;
     const style = {};
     const measured = () => box;
-    return { id, hidden, style, clientLeft: 2, addEventListener: listen, getBoundingClientRect: measured };
+    const looks = { id, hidden, style, clientLeft: 2 };
+    return { ...looks, addEventListener: listen, getBoundingClientRect: measured };
   };
   const names = ["pass", "says", "screen", "whole", "part", "fit", "micro"];
   const parts = Object.fromEntries(names.map((id) => [id, made(id)]));
