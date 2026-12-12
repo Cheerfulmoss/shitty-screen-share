@@ -88,3 +88,13 @@ Reading (lead): the owner linked GitHub and said to push. The repository attache
 push rights. It was empty, with no `main`. The documents are pushed to the branch
 `docs/rules-and-first-design` and nothing is put on `main` until the owner says.
 This entry corrects C1's "Nothing has been pushed".
+
+## R5. Automatic builds and build instructions
+When: 2026-12-12 11:34.
+
+> Add in auto compile build instructions and such to the repo :)
+
+Reading (lead): the repository builds itself on GitHub on every push, and carries written
+instructions for building it by hand. This rules the first half of Q4 (built by GitHub's
+build service: yes). The second half (the owner runs a scripted check on the desktop and
+pastes the output back) is still open.

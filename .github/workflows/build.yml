@@ -1,0 +1,41 @@
+# Builds and tests on every push, in a Fedora container because the target
+# computer runs Bazzite, which is built on Fedora. Ruling R5 in docs/RULINGS.md.
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - name: Install build tools
+        run: dnf install -y git rust cargo clang pkgconf-pkg-config pipewire-devel openssl
+
+      - uses: actions/checkout@v4
+
+      - name: Say so when there is no code yet
+        if: hashFiles('Cargo.toml') == ''
+        run: echo "::notice::No Cargo.toml yet. Documents only; nothing to build."
+
+      - name: Test
+        if: hashFiles('Cargo.toml') != ''
+        run: cargo test --workspace --locked
+
+      - name: Build
+        if: hashFiles('Cargo.toml') != ''
+        run: cargo build --workspace --release --locked
+
+      - name: Keep the program
+        if: hashFiles('Cargo.toml') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: shitty-screen-share-linux-x86_64
+          path: target/release/shitty-screen-share
+          if-no-files-found: error
