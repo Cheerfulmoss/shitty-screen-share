@@ -30,11 +30,17 @@ behaviour exists.
 
 | Part | Holds | May use | Runs in the workspace |
 | --- | --- | --- | --- |
-| `core` | Every decision and every type with rules | Nothing: no library, no network, no files, no clock of its own | Yes, fully |
-| `shell-net` | Listening socket, HTTPS, one thread per connection | `core`, `rustls` | Yes, on the loopback address |
-| `shell-console` | The prompt on the computer, the log, the three own files | `core` | Yes |
-| `shell-desktop` | Asking KDE for the screen and for input; receiving frames; making JPEGs | `core`, `ashpd`, `pipewire`, `jpeg-encoder` | **No** |
-| `app` | Starts the parts and joins them. No decisions. | all of the above | Builds only where `shell-desktop` builds |
+| `core` | Every decision and every type with rules | Nothing: no library, no socket, no files, no clock of its own | Yes, fully |
+| `shell-net` | Listening socket, HTTPS, one thread per connection | `core`, `rustls`, `aws-lc-rs` | Yes, on the loopback address |
+| `shell-console` | The prompt on the computer, the record, the three own files | `core` | Yes |
+| `shell-jpeg` | Turning a frame into a JPEG | `core`, `jpeg-encoder` | Yes |
+| `practice` | A drawn test card and a dot, standing in for the desktop | `core` | Yes |
+| `shell-desktop` | Asking KDE for the screen and for input; receiving frames | `core`, `ashpd`, `pipewire` | **No. Not built yet.** |
+| `app` | Starts the parts and joins them. No decisions. | all of the above | Yes |
+
+Two more crates exist only for tests and are never shipped: `walls` (the tests below)
+and `test-phone` (a stand-in for the phone's browser; the one place that opens outgoing
+connections).
 
 `core` describes the desktop as two small interfaces (give me the next frame; apply this
 input). `shell-desktop` implements them for KDE. A fake in the tests implements them for
@@ -44,13 +50,16 @@ everything else, so the whole flow from phone to pointer is tested without a des
 
 | Row | Promise |
 | --- | --- |
-| W1 | `core` depends on no crate and names nothing from `std::net`, `std::fs`, `std::process`, `std::time::SystemTime` or `Instant::now`. |
+| W1 | `core` depends on no crate and names no socket, file, process, environment, thread or clock (`Instant`, `SystemTime`). It may name address types such as `Ipv4Addr`. |
 | W2 | No shell depends on another shell. Only `app` depends on more than one. |
-| W3 | Only `shell-console` names `std::fs`, and only in its one file module. (L4) |
-| W4 | No part names a function that opens an outgoing connection. (L1) |
-| W5 | Every dependency in any `Cargo.toml` has a row under "In use" in `DEPENDENCIES.md`, and every such row is used. |
+| W3 | Only `shell-console` touches the file system, and only in its one file module. (L4) |
+| W4 | No shipped part names anything that opens an outgoing connection, or depends on the test phone. (L1) |
+| W5 | Every dependency in a shipped `Cargo.toml` has a row under "In use" in `DEPENDENCIES.md`, and every such row is used. |
 | W6 | The size limits hold for every source file. |
 | W7 | No `[DEBUG]` or `[WIP]` tag, and no commented-out code, is in the tree. |
+| W8 | The `test-peers` switch, which lets this computer itself count as a home network so the program can be tested on one machine, is off by default everywhere, and is named by no build script, workflow or instruction. (L1) |
+| W9 | Only the desk makes a message for the phone's channel or an input for the pointer. (L2) |
+| W10 | `unsafe` code is forbidden in every part. |
 
 These tests walk the real source and manifests. They carry no allow-lists: W3's "one
 file module" is found by its place in the tree, not by a list of excused names.
@@ -58,11 +67,8 @@ file module" is found by its place in the tree, not by a list of excused names.
 ## Also set up in slice 0
 
 - `./x`: the one wrapper for build, test, format and lint, with a lock.
-- `breaks/`: one patch and one note per break.
-- A first proof runner: apply one break, run the full suite, restore, hash before and
-  after, report one of the four outcomes.
-- If Q4 is ruled yes: the build service on GitHub runs `./x check` and builds
-  `shell-desktop` on every push.
+- `breaks/breaks.txt` and `./x prove`: the lighter proof ruled in R7.
+- The build service on GitHub runs `./x check` and `./x build` on every push (R5).
 
 ## Not in this slice
 

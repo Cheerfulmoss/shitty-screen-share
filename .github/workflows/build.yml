@@ -16,24 +16,19 @@ jobs:
     container: fedora:latest
     steps:
       - name: Install build tools
-        run: dnf install -y git rust cargo clang pkgconf-pkg-config pipewire-devel openssl
+        run: >
+          dnf install -y git rust cargo clippy rustfmt clang cmake openssl util-linux
+          pkgconf-pkg-config pipewire-devel
 
       - uses: actions/checkout@v4
 
-      - name: Say so when there is no code yet
-        if: hashFiles('Cargo.toml') == ''
-        run: echo "::notice::No Cargo.toml yet. Documents only; nothing to build."
-
-      - name: Test
-        if: hashFiles('Cargo.toml') != ''
-        run: cargo test --workspace --locked
+      - name: Check
+        run: ./x check
 
       - name: Build
-        if: hashFiles('Cargo.toml') != ''
-        run: cargo build --workspace --release --locked
+        run: ./x build
 
       - name: Keep the program
-        if: hashFiles('Cargo.toml') != ''
         uses: actions/upload-artifact@v4
         with:
           name: shitty-screen-share-linux-x86_64

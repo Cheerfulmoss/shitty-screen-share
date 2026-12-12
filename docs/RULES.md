@@ -92,13 +92,20 @@ own formatter produces; Rust `match` blocks make 30 lines tight.
 
 ## Build commands and machine limits
 
-Not filled in yet: there is no code. They are written with slice 0 (`design/00-walls.md`)
-and this section is updated in the same step. Known now:
+All builds and tests go through one wrapper, `./x`, which takes a lock so that only one
+runs at a time.
 
-- All builds and tests go through one wrapper, `./x`, which takes and releases a lock.
-- The lead's workspace has 2 cores, Rust 1.97, no desktop and no PipeWire. It can build
-  and test everything except the desktop shell.
-- The owner's computer is the only place the desktop shell can run. The owner runs its
+| Command | Does |
+| --- | --- |
+| `./x check` | Formatting, the linter with warnings as errors, then every test |
+| `./x test` | Every test |
+| `./x build` | The program, at `target/release/shitty-screen-share` |
+| `./x prove [words]` | Every break in `breaks/breaks.txt`, or those whose test or file name holds the words |
+
+- The lead's workspace has 2 cores, Rust 1.97, no desktop and no PipeWire. It builds
+  and tests everything except the KDE part. A full `./x prove` takes about ten minutes
+  there; `./x check` about one.
+- The owner's computer is the only place the KDE part can run. The owner runs its
   scripted checks from time to time (R7); until then such work is reported as "not run
   on a desktop".
 - GitHub builds and tests every push (R5). Pushes are batched (R6).

@@ -3,51 +3,84 @@
 See and control this computer from a phone's browser, on the home network only.
 For KDE Plasma on Bazzite.
 
-**State: documents only. There is no program yet.** The designs in `docs/design/` are
-proposed and wait for the owner's ruling.
+**State: practice mode only.** Everything except the part that talks to KDE is built
+and tested: HTTPS, the phone's page, approval on the computer, touch to pointer, stop.
+In place of the real screen it shares a drawn test card with a dot for the pointer.
+The KDE part is next.
+
+## Try it
+
+On the computer, in a terminal:
+
+```sh
+./shitty-screen-share --practice
+```
+
+It prints an address such as `https://192.168.20.180:8443`. Open that on the phone, on
+the same Wi-Fi. The browser warns about the self-made certificate the first time; choose
+to continue. The terminal then asks whether to let the phone in:
+
+| Type | To |
+| --- | --- |
+| `allow` | let the asking phone in |
+| `deny` | turn it down |
+| `stop` | end the session that is running |
+| `quit` | end the session and close the program |
+
+If the computer is on more than one home network, name the one to serve:
+`--network 192.168.20.180/24` (this computer's address on it, and its prefix).
+
+The program keeps three files of its own in `~/.config/shitty-screen-share/`: its
+certificate, the key for it, and `record.log`, one line for everything that was asked,
+refused, approved, started and ended. It touches no other file.
+
+## Getting the program
+
+**From GitHub.** Every push is built and tested by GitHub
+(`.github/workflows/build.yml`), in a Fedora container. Open the newest run under the
+repository's **Actions** tab and take `shitty-screen-share-linux-x86_64` from its
+Artifacts. Unzip it, then `chmod +x shitty-screen-share`.
+
+**Building it yourself on Bazzite.** Bazzite's system is read-only, so the build tools
+go in a container. The program that comes out runs on the computer itself.
+
+```sh
+# once
+distrobox create --name sss-build --image fedora:latest
+distrobox enter sss-build
+sudo dnf install -y git rust cargo clippy rustfmt clang cmake openssl util-linux \
+    pkgconf-pkg-config pipewire-devel
+
+# each time (inside the container)
+git clone https://github.com/Cheerfulmoss/shitty-screen-share
+cd shitty-screen-share
+./x check     # formatting, linter, every test
+./x build     # the program
+exit
+
+# then, on the computer itself
+./shitty-screen-share/target/release/shitty-screen-share --practice
+```
+
+> The container steps have been run by GitHub's build, not on a Bazzite machine. The
+> `distrobox` lines themselves are not yet run by anyone.
+
+What each tool is for: `rust`, `cargo`, `clippy` and `rustfmt` build and check the
+program; `clang` and `cmake` build the HTTPS library's arithmetic; `pipewire-devel` is
+for the KDE part to come; `openssl` makes the certificate the first time the program
+runs, and the computer itself needs it too, along with the `ip` command.
 
 ## Where things are
 
-| File | What |
+| Place | What |
 | --- | --- |
 | `docs/RULES.md` | The rules of the project, and its five laws |
 | `docs/CARD.md` | The rules on one page |
 | `docs/RULINGS.md` | Every decision by the owner, dated, in the owner's words |
 | `docs/DEPENDENCIES.md` | Every outside library: what for, and how it was checked |
 | `docs/design/` | The designs, in the order they are built |
-
-## Automatic builds
-
-Every push is built and tested by GitHub (`.github/workflows/build.yml`), in a Fedora
-container. While there is no code, the run only says so. Once there is, each run keeps
-the built program for download: open the run under the repository's **Actions** tab and
-take `shitty-screen-share-linux-x86_64` from its Artifacts.
-
-## Building it yourself on Bazzite
-
-Bazzite's system is read-only, so the build tools go in a container. The program that
-comes out runs on the computer itself, not in the container.
-
-> Not run yet: there is nothing to build. These steps are checked against a real build
-> with the first code step, and this note is removed then.
-
-```sh
-# once
-distrobox create --name sss-build --image fedora:latest
-distrobox enter sss-build
-sudo dnf install -y git rust cargo clang pkgconf-pkg-config pipewire-devel openssl
-
-# each time (inside the container)
-git clone https://github.com/Cheerfulmoss/shitty-screen-share
-cd shitty-screen-share
-cargo test --workspace --locked
-cargo build --workspace --release --locked
-exit
-
-# then, on the computer itself
-./shitty-screen-share/target/release/shitty-screen-share
-```
-
-What each tool is for: `rust` and `cargo` build the program; `clang` and
-`pipewire-devel` are needed by the library that receives the screen from KDE;
-`openssl` makes the HTTPS certificate the first time the program runs.
+| `crates/core` | Every decision the program makes; no network, files or clock |
+| `crates/shell-*`, `crates/practice` | The thin parts that touch the world |
+| `crates/app` | Joins the parts |
+| `crates/walls` | Tests that keep the parts apart |
+| `breaks/breaks.txt` | One deliberate break per test; `./x prove` shows each test catches its own |

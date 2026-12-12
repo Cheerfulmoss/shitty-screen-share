@@ -26,7 +26,7 @@ waits.
 
 | Row | Promise |
 | --- | --- |
-| A1 | A connection is answered only if its address is a private IPv4 address inside a network that one of the computer's own interfaces is on. |
+| A1 | A connection is answered only if its address is a private IPv4 address inside the one home network the program serves. |
 | A2 | Any other connection is closed before a single byte of it is read. |
 | A3 | IPv6 is not listened on. |
 | A4 | The check is made on the address of the connection itself, never on anything the other side sent. |
@@ -39,7 +39,7 @@ waits.
 | B1 | A session has exactly these states: Asked, Approved, Live, Ended. It moves only forward. |
 | B2 | Only `allow` typed on the computer moves Asked to Approved. Nothing the phone sends can. |
 | B3 | Only KDE's own yes moves Approved to Live. |
-| B4 | Before Live, no frame is sent and every input message is dropped and logged. |
+| B4 | Before Live, no frame is sent and every input message is dropped. The record says how many, in the session's ending line. |
 | B5 | `deny`, a closed KDE dialog, or 60 seconds without an answer moves to Ended. |
 | B6 | One session at a time. A second request while one is Asked, Approved or Live is refused and logged; it never reaches the prompt. |
 | B7 | An approval is for one session. A new connection always asks again. |
@@ -60,8 +60,8 @@ waits.
 | E1 | The only requests answered are: the page, and the one upgrade to a message channel. Anything else gets a short refusal and the connection is closed. |
 | E2 | A request line or header over its limit, or malformed in any way, is refused without being interpreted. |
 | E3 | An input message is exactly one fixed shape: a kind and a position. A message of any other length or kind ends the session. |
-| E4 | A position is a point inside the screen, given as two shares from 0 to 1. A value outside that range cannot be made; the message is refused. |
-| E5 | Input messages faster than the limit are dropped, not queued. |
+| E4 | A position is a point inside the screen, given as two shares from 0 to 1. A value outside that range cannot be made; the message counts as one of the wrong shape (E3). |
+| E5 | Input messages faster than the limit are dropped, not queued. The record says how many, in the session's ending line. |
 | E6 | Nothing the phone sends is ever used as a file name, a command, or a destination. |
 
 ### The screen (L5)
@@ -106,6 +106,30 @@ owner's network before anything is said about how it feels.
 | JPEG quality | 70 | Size against sharpness |
 | Longest side of a frame sent | 1,600 pixels | Size against sharpness |
 
+## What is built, and what is not (2026-12-12)
+
+Built and tested: every row above, with a **practice desktop** in place of KDE. The
+practice desktop is a drawn test card with a dot for the pointer. `--practice` runs the
+program with it, so the whole path (HTTPS, the page, the channel, the prompt, touch to
+pointer, stop) can be tried on a real phone before the KDE part exists.
+
+Not built: `shell-desktop`, the KDE part. Until it is, the program shares only the test
+card.
+
+Changes made while building, by the lead:
+
+- B4 and E5 said "logged"; they now say the count goes in the session's ending line, so
+  a phone cannot fill the record by sending input.
+- E4 said "refused"; a position outside the screen now ends the session like any other
+  message of the wrong shape.
+- A1 is narrower than first written: one network is served, not every network the
+  computer is on. Containers and virtual machines on the computer's other private
+  networks are turned away.
+- The page's script is named by its SHA-256 in the answer's content-security policy.
+- A request must name this program's own address as its host, and the channel must be
+  opened from this program's own page. Both close doors that a hostile web page open on
+  the phone could otherwise knock on.
+
 ## What cannot be tested in the workspace
 
 Everything in `shell-desktop`: that KDE's dialog appears, that frames arrive, that the
@@ -139,7 +163,7 @@ login. Lower delay through a video codec.
   accept the page after the warning but still refuse the channel. It is the first
   thing the owner's scripted check tries. Fallback if it refuses: frames as one long
   HTTPS answer and input as small HTTPS requests; the rows above do not change.
-- **D1.7 The channel's opening handshake needs a SHA-1 sum.** Lean: taken from `ring`,
+- **D1.7 The channel's opening handshake needs a SHA-1 sum.** Taken from `aws-lc-rs`,
   which `rustls` already brings in, and kept inside `shell-net`; `core` only checks
   the request and is handed the sum.
 - **D1.5 What the tool is called on the command line.** Lean: `shitty-screen-share`.
