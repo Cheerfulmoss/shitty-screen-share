@@ -28,7 +28,7 @@ def read_breaks():
             key, _, value = line.partition(": ")
             if key not in KEYS or key in entry:
                 sys.exit(f"breaks.txt, block {number + 1}: cannot read the line {line!r}")
-            entry[key] = value.replace("\\n", "\n")
+            entry[key] = value.replace("<NL>", "\n")
         if set(entry) != set(KEYS):
             sys.exit(f"breaks.txt, block {number + 1}: needs file, find, put and test")
         breaks.append(entry)

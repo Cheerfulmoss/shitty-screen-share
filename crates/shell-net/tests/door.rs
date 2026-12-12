@@ -127,6 +127,9 @@ fn the_channel_carries_messages_both_ways_and_ends_cleanly() {
     send_message(&mut phone, &[1, 0, 0, 0, 0]);
     let Event::FromPhone { conn: from, bytes } = fixture.next_event() else { panic!("no input") };
     assert_eq!((from, bytes), (conn, vec![1, 0, 0, 0, 0]));
+    // Hang up a moment after the door last looked at this phone's mailbox,
+    // so the last message and the hanging up arrive between two looks.
+    std::thread::sleep(Duration::from_millis(20));
     decide(&mut desk, &fixture.door, Event::Typed(Word::Deny));
     assert_eq!(read_frame(&mut phone), (2, vec![2, 10]));
     assert_eq!(read_frame(&mut phone), (8, vec![0x03, 0xE8]));

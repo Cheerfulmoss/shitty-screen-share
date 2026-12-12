@@ -39,6 +39,7 @@ fn the_page_is_asked_for_plainly() {
 fn the_channel_is_asked_for_with_its_key() {
     let key = ChannelKey::new(KEY).unwrap();
     assert_eq!(read(&channel("-", ""), HOST), Ok(Request::Channel(key)));
+    assert_eq!(ChannelKey::new(KEY).unwrap().as_str(), KEY);
 }
 
 // Row E1: nothing else is answered.
