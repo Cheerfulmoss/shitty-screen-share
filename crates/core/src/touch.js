@@ -4,11 +4,24 @@
 // the messages to send are handed back. That is what lets this file be run
 // and tested without a browser.
 //
-// An event is { kind, id, x, y, now, box }: kind is "down", "move", "up",
-// "cancel" or "time"; x and y are in the view; now is in milliseconds; box
+// An event is { kind, id, x, y, now, box, alone }: kind is "down", "move",
+// "up", "cancel", "lost" (every finger at once) or "time"; x and y are in
+// the view; alone says the finger is the only one on the glass; now is in
+// milliseconds; box
 // is the picture as laid out before any zoom: { viewWidth, viewHeight,
 // left, top, width, height, border }.
-const TOUCH = { pressWait: 50, drag: 8, decide: 10, zoomMost: 8, edge: 0.12, edgeSpeed: 0.9 };
+// Waits in milliseconds, distances in points of the view. stepMost is the
+// longest time one slide step may stand for, should the page have stalled.
+const TOUCH = {
+  pressWait: 50,
+  drag: 8,
+  decide: 10,
+  zoomMost: 8,
+  zoomedFrom: 1.01,
+  edge: 0.12,
+  edgeSpeed: 0.9,
+  stepMost: 50,
+};
 const WHOLE = 10000;
 
 function newTouch() {
@@ -17,6 +30,7 @@ function newTouch() {
     mode: "idle", // idle, waiting, pressed, two, zoom, scroll, spent
     first: null, // the finger that moves the pointer
     start: null, // where it landed
+    dragging: false, // whether it has gone far enough to be a drag
     pressAt: 0,
     pair: null, // the two fingers of a zoom or a scroll
     began: null,
@@ -93,7 +107,12 @@ function release(t, at, e, out) {
   t.moveTo = null;
 }
 
+const TWO = ["two", "zoom", "scroll"];
+
 function down(t, e, out) {
+  // A finger alone on the glass while others are still held here means
+  // their lifting was never told: they are let go first.
+  if (e.alone && t.fingers.size > 0) lost(t, e, out);
   const at = { x: e.x, y: e.y };
   t.fingers.set(e.id, at);
   if (t.mode === "idle" && t.fingers.size === 1 && inside(at, t.zoom, e.box)) {
@@ -101,12 +120,15 @@ function down(t, e, out) {
     t.first = e.id;
     t.start = { x: e.x, y: e.y };
     t.pressAt = e.now + TOUCH.pressWait;
-    t.moveTo = at;
+    t.dragging = false;
+    t.moveTo = at; // the finger's own place, so the newest is what is sent
   } else if (t.mode === "idle") {
     t.mode = "spent";
   } else if ((t.mode === "waiting" || t.mode === "pressed") && t.fingers.size === 2) {
-    // Row Z3: two fingers never click.
+    // Row Z3: two fingers never click. The pointer is still put under the
+    // first finger, for that is where a scroll will land.
     if (t.mode === "pressed") release(t, t.fingers.get(t.first), e, out);
+    else out.push(place(1, t.fingers.get(t.first), t.zoom, e.box));
     t.moveTo = null;
     t.mode = "two";
     t.pair = [t.first, e.id];
@@ -120,36 +142,33 @@ function move(t, e, out) {
   if (!at) return;
   at.x = e.x;
   at.y = e.y;
-  if (e.id === t.first && t.mode === "waiting") {
-    // Row Z2: the button goes down where the finger landed, then follows.
-    if (Math.hypot(e.x - t.start.x, e.y - t.start.y) < TOUCH.drag) return;
-    press(t, e, out);
-    t.moveTo = at;
-  } else if (e.id === t.first && t.mode === "pressed") {
-    t.moveTo = at;
-  } else if (t.pair && t.pair.includes(e.id)) {
-    two(t, e);
-  }
+  // Two fingers are measured once a frame, in time(), when both have
+  // moved; one at a time, any scroll would look like a pinch.
+  if (e.id !== t.first || TWO.includes(t.mode)) return;
+  const far = Math.hypot(e.x - t.start.x, e.y - t.start.y) >= TOUCH.drag;
+  // Row Z2: the button goes down where the finger landed, then follows.
+  if (t.mode === "waiting" && far) press(t, e, out);
+  if (t.mode !== "pressed") return;
+  t.dragging = t.dragging || far;
+  t.moveTo = at;
 }
 
-// Row Z4: zoom or scroll, decided once.
+// Row Z4: zoom or scroll, decided once. What the fingers moved before it
+// was decided is not made up for, so nothing jumps.
 function two(t, e) {
-  if (!["two", "zoom", "scroll"].includes(t.mode)) return;
   const now = measure(t);
   if (t.mode === "two") {
     const moved = Math.hypot(now.middle.x - t.began.middle.x, now.middle.y - t.began.middle.y);
     if (Math.abs(now.apart - t.began.apart) >= TOUCH.decide) t.mode = "zoom";
     else if (moved >= TOUCH.decide) t.mode = "scroll";
-    else return;
-  }
-  if (t.mode === "zoom") {
+  } else if (t.mode === "zoom") {
     zoomBy(t.zoom, t.last, now, e.box);
   } else {
     const s = shown(t.zoom, e.box);
     t.owed.x += ((now.middle.x - t.last.middle.x) / s.width) * WHOLE;
     t.owed.y += ((now.middle.y - t.last.middle.y) / s.height) * WHOLE;
   }
-  t.last = now;
+  if (t.mode !== "two") t.last = now;
 }
 
 // What was under the fingers' middle stays under it.
@@ -159,14 +178,19 @@ function zoomBy(zoom, from, to, box) {
   zoom.x = to.middle.x - box.left - (from.middle.x - box.left - zoom.x) * by;
   zoom.y = to.middle.y - box.top - (from.middle.y - box.top - zoom.y) * by;
   zoom.scale = scale;
-  fit(zoom, box);
 }
 
 function up(t, e, out) {
-  if (!t.fingers.delete(e.id)) return;
+  const at = t.fingers.get(e.id);
+  if (!at) return;
+  // A lifting finger says where it lifted; one taken away does not, and
+  // is let go where it was last seen.
+  if (e.kind === "up") Object.assign(at, { x: e.x, y: e.y });
+  const paired = TWO.includes(t.mode) && t.pair.includes(e.id);
+  if (paired) two(t, e);
+  t.fingers.delete(e.id);
   // A further finger that came and went during a zoom or a scroll.
-  if (["two", "zoom", "scroll"].includes(t.mode) && !t.pair.includes(e.id)) return;
-  const at = { x: e.x, y: e.y };
+  if (TWO.includes(t.mode) && !paired) return;
   if (e.id === t.first && t.mode === "waiting") {
     t.moveTo = null;
     if (e.kind === "up") {
@@ -186,6 +210,13 @@ function up(t, e, out) {
   }
 }
 
+// Every finger is let go: the page was put away, or liftings went untold.
+function lost(t, e, out) {
+  for (const [id, at] of [...t.fingers]) {
+    up(t, { kind: "cancel", id, x: at.x, y: at.y, now: e.now, box: e.box }, out);
+  }
+}
+
 // Whole shares only are sent; the rest is kept for the next time.
 function owedScroll(t, out) {
   const x = clamp(Math.trunc(t.owed.x), -WHOLE, WHOLE);
@@ -195,11 +226,12 @@ function owedScroll(t, out) {
   out.push([4, x, y]);
 }
 
-// Row Z6: near an edge, the view slides that way under the finger.
+// Row Z6: while a drag is held near an edge, the view slides that way
+// under the finger. Only a drag: a tap near an edge must stay a tap.
 function slide(t, e) {
-  const passed = t.seenAt === null ? 0 : Math.min(50, e.now - t.seenAt);
+  const passed = t.seenAt === null ? 0 : Math.min(TOUCH.stepMost, e.now - t.seenAt);
   const at = t.fingers.get(t.first);
-  if (t.zoom.scale <= 1 || !at || !["waiting", "pressed"].includes(t.mode)) return;
+  if (t.zoom.scale <= 1 || t.mode !== "pressed" || !t.dragging) return;
   const pull = (where, view) => {
     const step = (TOUCH.edgeSpeed * view * passed) / 1000;
     if (where < TOUCH.edge * view) return step;
@@ -216,11 +248,17 @@ function slide(t, e) {
 // and one scroll, so the computer is never sent more than it will take.
 function time(t, e, out) {
   if (t.mode === "waiting" && e.now >= t.pressAt) press(t, e, out);
+  if (TWO.includes(t.mode)) two(t, e);
   slide(t, e);
   if (t.moveTo) out.push(place(1, t.moveTo, t.zoom, e.box));
   t.moveTo = null;
   if (t.mode === "scroll") owedScroll(t, out);
   t.seenAt = e.now;
+}
+
+// Whether the picture is zoomed enough to offer the way back.
+function isZoomed(t) {
+  return t.zoom.scale > TOUCH.zoomedFrom;
 }
 
 // Takes one event; gives the messages to send, each [kind, a, b].
@@ -229,9 +267,10 @@ function touch(t, e) {
   if (e.kind === "down") down(t, e, out);
   else if (e.kind === "move") move(t, e, out);
   else if (e.kind === "up" || e.kind === "cancel") up(t, e, out);
+  else if (e.kind === "lost") lost(t, e, out);
   else if (e.kind === "time") time(t, e, out);
   fit(t.zoom, e.box);
   return out;
 }
 
-if (typeof module === "object") module.exports = { TOUCH, newTouch, resetZoom, touch };
+if (typeof module === "object") module.exports = { TOUCH, newTouch, resetZoom, isZoomed, touch };

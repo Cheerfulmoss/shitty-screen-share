@@ -388,8 +388,8 @@ put: Encoder::new(&mut bytes, quality.min(20));
 test: sss-shell-jpeg encode a_higher_quality_gives_a_larger_picture
 
 file: crates/practice/src/lib.rs
-find: y: point.y.of(HEIGHT), down }
-put: y: point.y.of(WIDTH), down }
+find: y: point.y.of(HEIGHT), down, ..dot }
+put: y: point.y.of(WIDTH), down, ..dot }
 test: sss-practice card the_dot_follows_the_input
 
 file: crates/practice/src/lib.rs
@@ -705,7 +705,7 @@ test: shitty-screen-share endings quit_tells_the_phone_before_the_program_goes
 # --- For the tests added after the code review.
 
 file: crates/core/src/desk.rs
-find: if matches!(event, InputEvent::MoveTo(_)) && !sitting.move_fits(now) {
+find: if rationed && !sitting.move_fits(now) {
 put: if !sitting.move_fits(now) {
 test: sss-core desk_limits a_press_or_release_is_never_dropped_by_the_limit
 
@@ -1179,11 +1179,6 @@ find: InputEvent::Scroll(_) => sitting.held_at,
 put: InputEvent::Scroll(_) => None,
 test: sss-core desk_limits a_scroll_is_rationed_and_leaves_a_held_button_alone
 
-file: crates/practice/src/lib.rs
-find: return Dot { scrolled: (dot.scrolled.0 + across, dot.scrolled.1 + down), ..dot };
-put: return Dot { scrolled: (dot.scrolled.0 - across, dot.scrolled.1 - down), ..dot };
-test: sss-practice card a_scroll_moves_the_card_under_the_dot
-
 file: crates/core/src/input.rs
 find: if kind == 4 {
 put: if kind == 44 {
@@ -1205,13 +1200,33 @@ put: out.push(place(2, t.fingers.get(t.first) || t.start, t.zoom, e.box));
 test: sss-core touch_js a_drag_presses_where_the_finger_landed
 
 file: crates/core/src/touch.js
-find: if (Math.hypot(e.x - t.start.x, e.y - t.start.y) < TOUCH.drag) return;
-put: if (Math.hypot(e.x - t.start.x, e.y - t.start.y) <= TOUCH.drag) return;
+find: const far = Math.hypot(e.x - t.start.x, e.y - t.start.y) >= TOUCH.drag;
+put: const far = Math.hypot(e.x - t.start.x, e.y - t.start.y) > TOUCH.drag;
 test: sss-core touch_js a_drag_presses_where_the_finger_landed
 
 file: crates/core/src/touch.js
-find: t.moveTo = null;<NL>    t.mode = "two";
-put: t.mode = "two";
+find: if (e.kind === "up") {<NL>      press(t, e, out);<NL>      release(t, at, e, out);<NL>    }
+put: press(t, e, out);<NL>    release(t, at, e, out);
+test: sss-core touch_js a_finger_taken_away_never_clicks_and_never_holds
+
+file: crates/core/src/touch.js
+find: if (e.kind === "up") Object.assign(at, { x: e.x, y: e.y });
+put: Object.assign(at, { x: e.x, y: e.y });
+test: sss-core touch_js a_finger_taken_away_never_clicks_and_never_holds
+
+file: crates/core/src/touch.js
+find: if (e.alone && t.fingers.size > 0) lost(t, e, out);
+put: if (e.alone && t.fingers.size > 9) lost(t, e, out);
+test: sss-core touch_js fingers_whose_lifting_went_untold_are_let_go
+
+file: crates/core/src/touch.js
+find: else if (e.kind === "lost") lost(t, e, out);
+put: else if (e.kind === "lost") t.fingers.clear();
+test: sss-core touch_js fingers_whose_lifting_went_untold_are_let_go
+
+file: crates/core/src/touch.js
+find: else out.push(place(1, t.fingers.get(t.first), t.zoom, e.box));
+put: else t.moveTo = null;
 test: sss-core touch_js a_second_finger_before_the_press_never_clicks
 
 file: crates/core/src/touch.js
@@ -1230,6 +1245,11 @@ put: zoom.x = zoom.x * by;
 test: sss-core touch_js a_pinch_zooms_about_the_middle_of_the_fingers
 
 file: crates/core/src/touch.js
+find: if (t.mode !== "two") t.last = now;
+put: if (t.mode === "zoom" && t.last !== t.began) t.last = now;
+test: sss-core touch_js a_pinch_zooms_about_the_middle_of_the_fingers
+
+file: crates/core/src/touch.js
 find: t.owed.y += ((now.middle.y - t.last.middle.y) / s.height) * WHOLE;
 put: t.owed.y += ((now.middle.y - t.last.middle.y) / s.width) * WHOLE;
 test: sss-core touch_js a_two_finger_drag_scrolls
@@ -1240,12 +1260,32 @@ put: t.owed = { x: 0, y: 0 };<NL>  out.push([4, x, y]);
 test: sss-core touch_js a_two_finger_drag_scrolls
 
 file: crates/core/src/touch.js
+find: t.pair = null;<NL>    t.owed = { x: 0, y: 0 };
+put: t.pair = null;
+test: sss-core touch_js a_two_finger_drag_scrolls
+
+file: crates/core/src/touch.js
+find: const y = clamp(Math.trunc(t.owed.y), -WHOLE, WHOLE);
+put: const y = Math.trunc(t.owed.y);
+test: sss-core touch_js a_two_finger_drag_scrolls
+
+file: crates/core/src/touch.js
+find: const s = shown(t.zoom, e.box);<NL>    t.owed.x
+put: const s = shown({ scale: 1, x: 0, y: 0 }, e.box);<NL>    t.owed.x
+test: sss-core touch_js a_two_finger_drag_scrolls
+
+file: crates/core/src/touch.js
+find: if (e.id !== t.first || TWO.includes(t.mode)) return;
+put: if (TWO.includes(t.mode)) two(t, e);<NL>  if (e.id !== t.first || TWO.includes(t.mode)) return;
+test: sss-core touch_js a_scroll_along_the_line_of_the_fingers_is_not_a_pinch
+
+file: crates/core/src/touch.js
 find: if (t.mode === "two") {<NL>    const moved
 put: if (t.mode !== "idle") {<NL>    const moved
 test: sss-core touch_js zoom_or_scroll_is_decided_once
 
 file: crates/core/src/touch.js
-find: if (["two", "zoom", "scroll"].includes(t.mode) && !t.pair.includes(e.id)) return;
+find: if (TWO.includes(t.mode) && !paired) return;
 put: if (t.mode === "nothing") return;
 test: sss-core touch_js zoom_or_scroll_is_decided_once
 
@@ -1260,14 +1300,44 @@ put: return shift;
 test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
 
 file: crates/core/src/touch.js
+find: if (zoom.scale === 1) return 0;
+put: if (zoom.scale === 0) return 0;
+test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
+
+file: crates/core/src/touch.js
 find: return where > (1 - TOUCH.edge) * view ? -step : 0;
 put: return where > (1 - TOUCH.edge) * view ? step : 0;
-test: sss-core touch_js a_finger_near_the_edge_slides_the_view
+test: sss-core touch_js a_drag_near_the_edge_slides_the_view
+
+file: crates/core/src/touch.js
+find: if (where < TOUCH.edge * view) return step;
+put: if (where < TOUCH.edge * view) return -step;
+test: sss-core touch_js a_drag_near_the_edge_slides_the_view
+
+file: crates/core/src/touch.js
+find: t.zoom.y += pull(at.y, e.box.viewHeight);
+put: t.zoom.y += 0;
+test: sss-core touch_js a_drag_near_the_edge_slides_the_view
+
+file: crates/core/src/touch.js
+find: const passed = t.seenAt === null ? 0 : Math.min(TOUCH.stepMost, e.now - t.seenAt);
+put: const passed = t.seenAt === null ? 0 : e.now - t.seenAt;
+test: sss-core touch_js a_drag_near_the_edge_slides_the_view
 
 file: crates/core/src/touch.js
 find: if (t.zoom.x !== before.x || t.zoom.y !== before.y) t.moveTo = at;
 put: if (t.zoom.x === before.x + 1) t.moveTo = at;
-test: sss-core touch_js a_finger_near_the_edge_slides_the_view
+test: sss-core touch_js a_drag_near_the_edge_slides_the_view
+
+file: crates/core/src/touch.js
+find: if (t.zoom.scale <= 1 || t.mode !== "pressed" || !t.dragging) return;
+put: if (t.zoom.scale <= 1 || t.mode !== "pressed") return;
+test: sss-core touch_js a_tap_near_the_edge_slides_nothing
+
+file: crates/core/src/touch.js
+find: if (t.zoom.scale <= 1 || t.mode !== "pressed" || !t.dragging) return;
+put: if (t.mode !== "pressed" || !t.dragging) return;
+test: sss-core touch_js a_tap_near_the_edge_slides_nothing
 
 file: crates/core/src/touch.js
 find: left: box.left + zoom.x + box.border * zoom.scale,
@@ -1279,7 +1349,7 @@ find: if (t.mode === "idle" && t.fingers.size === 1 && inside(at, t.zoom, e.box)
 put: if (t.mode === "idle" && t.fingers.size === 1) {
 test: sss-core touch_js a_finger_beside_the_picture_does_nothing
 
-file: crates/core/src/touch.js
-find: if (zoom.scale === 1) return 0;
-put: if (zoom.scale === 0) return 0;
-test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
+file: crates/practice/src/lib.rs
+find: let scrolled = (dot.scrolled.0 + across, dot.scrolled.1 + down);
+put: let scrolled = (dot.scrolled.0 - across, dot.scrolled.1 - down);
+test: sss-practice card a_scroll_moves_the_card_under_the_dot

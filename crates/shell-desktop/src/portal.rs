@@ -12,7 +12,9 @@ use ashpd::desktop::screencast::{CursorMode, Screencast, SelectSourcesOptions, S
 use ashpd::desktop::{PersistMode, Session};
 use async_io::{Timer, block_on};
 use sss_core::desktop::{SharedScreen, Withdrawal, usable_answer};
-use sss_core::tuning::{DESKTOP_ANSWER_WAIT, DESKTOP_CLOSE_WAIT, DESKTOP_INPUT_WAIT};
+use sss_core::tuning::{
+    DESKTOP_ANSWER_WAIT, DESKTOP_CLOSE_WAIT, DESKTOP_INPUT_WAIT, KDE_TURNS_VERTICAL_SCROLL,
+};
 
 /// The left mouse button, as Linux numbers it (BTN_LEFT).
 const LEFT_BUTTON: i32 = 0x110;
@@ -233,6 +235,7 @@ impl Sharing {
     /// screen's own points. The desktop's portal has no use for being told
     /// that a scroll has ended, so it is not told.
     pub fn scroll(&self, across: f64, down: f64) -> Result<(), Failure> {
+        let down = if KDE_TURNS_VERTICAL_SCROLL { -down } else { down };
         let scrolling =
             self.portal.remote.notify_pointer_axis(&self.session, across, down, Default::default());
         within("scrolling", DESKTOP_INPUT_WAIT, scrolling)

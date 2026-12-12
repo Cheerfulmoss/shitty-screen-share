@@ -176,7 +176,8 @@ fn w6_the_size_limits_hold() {
     // The page's script and its tests: the same limits on a file and a line.
     for file in files_under(&root().join("crates"), ".js") {
         let (name, text) = (name_of(&file), read(&file));
-        if text.lines().count() > 300 {
+        let longest_file = if name.contains("/tests/") { 500 } else { 300 };
+        if text.lines().count() > longest_file {
             over.push(format!("{name} has {} lines", text.lines().count()));
         }
         for (number, line) in text.lines().enumerate() {

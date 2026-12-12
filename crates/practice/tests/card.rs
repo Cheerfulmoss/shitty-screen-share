@@ -24,19 +24,20 @@ fn the_dot_follows_the_input() {
     assert_eq!(released, Dot { x: 0, y: 539, down: false, ..NO_DOT });
 }
 
-// Design 03, row S2: fingers moving down a tenth of the card scroll it 54
-// pixels: the grid line that was at the top is 54 further down, as a page
-// that follows the fingers would be. The dot stays where it was.
+// Design 03, row S2: fingers moving down the whole card scroll it, at a
+// strength of 30 percent, 162 pixels: the grid line that was at the top is
+// 162 further down, as a page that follows the fingers would be. The dot
+// stays where it was. Half the card to the left as well: 144 the other way.
 // BREAK: a scroll moves the dot, or moves the card the wrong way.
 #[test]
 fn a_scroll_moves_the_card_under_the_dot() {
     use sss_core::input::Shift;
-    let scrolled = moved(START, InputEvent::Scroll(Shift::new(0, 1000).unwrap()));
-    assert_eq!(scrolled, Dot { scrolled: (0, -54), ..START });
-    assert_eq!(colour_at(7, 0, START), colour_at(7, 54, scrolled));
-    assert_ne!(colour_at(7, 0, scrolled), colour_at(7, 54, scrolled));
-    let twice = moved(scrolled, InputEvent::Scroll(Shift::new(-500, 1000).unwrap()));
-    assert_eq!(twice.scrolled, (48, -108));
+    let scrolled = moved(START, InputEvent::Scroll(Shift::new(0, 10_000).unwrap()));
+    assert_eq!(scrolled, Dot { scrolled: (0, -162), ..START });
+    assert_eq!(colour_at(7, 0, START), colour_at(7, 162, scrolled));
+    assert_ne!(colour_at(7, 0, scrolled), colour_at(7, 162, scrolled));
+    let twice = moved(scrolled, InputEvent::Scroll(Shift::new(-5000, 10_000).unwrap()));
+    assert_eq!(twice.scrolled, (144, -324));
 }
 
 // BREAK: the dot is drawn the same whether held down or not.

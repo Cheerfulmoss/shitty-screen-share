@@ -103,11 +103,19 @@ function box() {
   };
 }
 
+let shownAs = "";
 function happened(kind, event) {
   const usable = live && !picture.hidden && channel.readyState === 1;
   if (!usable && (kind === "down" || kind === "time")) return;
-  const now = performance.now();
-  const what = { kind, id: event.pointerId, x: event.clientX, y: event.clientY, now, box: box() };
+  const what = {
+    kind,
+    id: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    alone: event.isPrimary,
+    now: performance.now(),
+    box: box(),
+  };
   for (const [sort, a, b] of touch(fingers, what)) {
     const message = new DataView(new ArrayBuffer(5));
     message.setUint8(0, sort);
@@ -116,13 +124,16 @@ function happened(kind, event) {
     if (usable) channel.send(message.buffer);
   }
   const { x, y, scale } = fingers.zoom;
-  picture.style.transform = "translate(" + x + "px," + y + "px) scale(" + scale + ")";
-  fitMark.hidden = scale <= 1.01 || picture.hidden;
+  const showAs = "translate(" + x + "px," + y + "px) scale(" + scale + ")";
+  if (showAs !== shownAs) picture.style.transform = showAs;
+  shownAs = showAs;
+  fitMark.hidden = !isZoomed(fingers) || picture.hidden;
 }
 
 for (const kind of ["down", "move", "up", "cancel"]) {
   document.addEventListener("pointer" + kind, (event) => {
-    if (event.target === fitMark) return;
+    // A touch that starts on the way-back mark is the mark's own.
+    if (kind === "down" && event.target === fitMark) return;
     event.preventDefault();
     happened(kind, event);
   });
@@ -133,6 +144,10 @@ function everyFrame() {
 }
 requestAnimationFrame(everyFrame);
 fitMark.addEventListener("click", () => resetZoom(fingers));
+// A page put away is told of no finger lifting, so all are let go.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) happened("lost", {});
+});
 // Safari would otherwise zoom the page itself, whatever the page asks.
 document.addEventListener("gesturestart", (event) => event.preventDefault());
 document.addEventListener("contextmenu", (event) => event.preventDefault());

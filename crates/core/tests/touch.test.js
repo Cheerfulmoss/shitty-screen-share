@@ -2,7 +2,7 @@
 // Tests of the phone's fingers (design 03). Run by touch_js.rs, one case at
 // a time: node touch.test.js <case>.
 const assert = require("node:assert/strict");
-const { TOUCH, newTouch, resetZoom, touch } = require("../src/touch.js");
+const { TOUCH, newTouch, resetZoom, isZoomed, touch } = require("../src/touch.js");
 
 // A phone held upright: a view of 400 by 800 with a 16:9 picture across
 // its middle, so x 100 is a quarter across and y 400 is half way down it.
@@ -11,27 +11,31 @@ const PLAIN = { ...BOX, border: 0 };
 
 function phone(box = PLAIN) {
   const t = newTouch();
-  const did = (kind, id, x, y, now) => touch(t, { kind, id, x, y, now, box });
+  const did = (kind, id, x, y, now, alone) => touch(t, { kind, id, x, y, now, box, alone });
   return {
     t,
-    down: (id, x, y, now) => did("down", id, x, y, now),
+    down: (id, x, y, now, alone = false) => did("down", id, x, y, now, alone),
     move: (id, x, y, now) => did("move", id, x, y, now),
     up: (id, x, y, now) => did("up", id, x, y, now),
     cancel: (id, x, y, now) => did("cancel", id, x, y, now),
+    lost: (now) => did("lost", undefined, undefined, undefined, now),
     time: (now) => did("time", undefined, undefined, undefined, now),
   };
 }
 
-// Everything sent while two fingers land, move as told and lift.
-function twoFingers(p, moves) {
-  const sent = [...p.down(1, 150, 400, 0), ...p.down(2, 250, 400, 10)];
-  let now = 20;
-  for (const [id, x, y] of moves) {
-    sent.push(...p.move(id, x, y, now), ...p.time(now + 1));
+// Everything sent while two fingers land at (150, 400) and (250, 400) in
+// the same drawn frame and then move as told: one list of moves a frame.
+function twoFingers(p, frames, first = [150, 400], second = [250, 400]) {
+  const sent = [...p.down(1, ...first, 0), ...p.down(2, ...second, 3)];
+  let now = 16;
+  for (const frame of frames) {
+    for (const [id, x, y] of frame) sent.push(...p.move(id, x, y, now - 5));
+    sent.push(...p.time(now));
     now += 16;
   }
   return sent;
 }
+const buttons = (sent) => sent.filter(([kind]) => kind === 2 || kind === 3);
 
 const cases = {
   // Row Z2: the pointer goes to the finger at once; a tap is down and up
@@ -64,17 +68,53 @@ const cases = {
     assert.deepEqual(p.move(1, 107, 400, 5), []);
     assert.deepEqual(p.move(1, 108, 400, 10), [[2, 2500, 5000]]);
     assert.deepEqual(p.time(16), [[1, 2700, 5000]]);
-    assert.deepEqual(p.cancel(1, 108, 400, 20), [[3, 2700, 5000]]);
+    assert.deepEqual(p.up(1, 108, 400, 20), [[3, 2700, 5000]]);
+  },
+
+  // A finger the phone takes away (a system gesture, a call) does not
+  // click if the button was not yet down, and lets it up, where the finger
+  // was last seen, if it was. What the phone says of where is not used.
+  a_finger_taken_away_never_clicks_and_never_holds() {
+    const p = phone();
+    p.down(1, 100, 400, 0);
+    assert.deepEqual([...p.cancel(1, 0, 0, 20), ...p.time(100)], []);
+    p.down(2, 100, 400, 200);
+    assert.deepEqual(p.time(260), [[2, 2500, 5000]]);
+    p.move(2, 200, 400, 270);
+    assert.deepEqual(p.cancel(2, 0, 0, 280), [[3, 5000, 5000]]);
+  },
+
+  // A finger whose lifting was never told must not leave the button down
+  // or the page deaf: the next finger alone on the glass, or the page
+  // being put away, lets every finger go.
+  fingers_whose_lifting_went_untold_are_let_go() {
+    const p = phone();
+    p.down(1, 100, 400, 0);
+    assert.deepEqual(p.time(60), [[2, 2500, 5000]]);
+    assert.deepEqual(p.down(2, 300, 400, 5000, true), [[3, 2500, 5000]]);
+    assert.deepEqual(p.up(2, 300, 400, 5010), [[2, 7500, 5000], [3, 7500, 5000]]);
+    p.down(3, 100, 400, 6000);
+    p.time(6060);
+    assert.deepEqual(p.lost(6100), [[3, 2500, 5000]]);
+    p.down(4, 100, 400, 7000);
+    assert.deepEqual(p.up(4, 100, 400, 7010), [[2, 2500, 5000], [3, 2500, 5000]]);
   },
 
   // Row Z3: a second finger before the button is down means no click, not
-  // then and not when the fingers lift, however long they stay.
+  // then and not when the fingers lift, however long they stay. The
+  // pointer is still put under the first finger, whether or not a frame
+  // was drawn between the two landing: that is where a scroll will land.
   a_second_finger_before_the_press_never_clicks() {
     const p = phone();
-    const sent = twoFingers(p, [[1, 150, 445], [2, 250, 445], [1, 100, 445]]);
+    const sent = twoFingers(p, [[[1, 150, 445], [2, 250, 445]], [[1, 100, 445]]]);
+    assert.deepEqual(sent[0], [1, 3750, 5000]);
     sent.push(...p.time(500), ...p.up(1, 100, 445, 510), ...p.time(600));
     sent.push(...p.move(2, 300, 300, 610), ...p.up(2, 300, 300, 620), ...p.time(700));
-    assert.deepEqual(sent.filter(([kind]) => kind === 2 || kind === 3), []);
+    assert.deepEqual(buttons(sent), []);
+    const q = phone();
+    q.down(1, 150, 400, 0);
+    assert.deepEqual(q.time(16), [[1, 3750, 5000]]);
+    assert.deepEqual(q.down(2, 250, 400, 20), [[1, 3750, 5000]]);
   },
 
   // Row Z3: a second finger after the button is down lets it up first,
@@ -90,14 +130,17 @@ const cases = {
   },
 
   // Rows Z1 and Z4: fingers moving apart zoom, and what was under their
-  // middle stays under it. Nothing is sent to the computer.
+  // middle stays under it. Apart from putting the pointer under the first
+  // finger, nothing is sent to the computer. The 20 points the fingers
+  // moved apart before it was a zoom are not made up for: from 120 apart
+  // to 240 is twice.
   a_pinch_zooms_about_the_middle_of_the_fingers() {
     const p = phone();
-    const sent = twoFingers(p, [[1, 100, 400], [2, 300, 400]]);
-    assert.deepEqual(sent, []);
+    const frames = [[[1, 140, 400], [2, 260, 400]], [[1, 80, 400], [2, 320, 400]]];
+    assert.deepEqual(twoFingers(p, frames), [[1, 3750, 5000]]);
     assert.deepEqual(p.t.zoom, { scale: 2, x: -200, y: -112.5 });
-    p.up(1, 100, 400, 200);
-    p.up(2, 300, 400, 210);
+    p.up(1, 80, 400, 200);
+    p.up(2, 320, 400, 210);
     // The middle of the picture is still under the middle of the view,
     // and the left edge of the view now shows a quarter of the way in.
     p.down(3, 200, 400, 300);
@@ -105,19 +148,40 @@ const cases = {
   },
 
   // Rows Z4 and S1: fingers moving together scroll: their movement as
-  // shares of the picture, whole shares only, the rest kept for later.
+  // shares of the picture as it shows, whole shares only, the rest kept
+  // for the next message and dropped when the fingers have lifted.
   a_two_finger_drag_scrolls() {
     const p = phone();
-    assert.deepEqual(twoFingers(p, [[1, 150, 445]]), [[4, 0, 1000]]);
-    p.move(2, 250, 445, 60);
-    p.move(1, 150, 445.5, 61);
-    assert.deepEqual(p.time(70), [[4, 0, 1011]]);
-    p.move(1, 150, 446, 71);
+    const frames = [[[1, 150, 415], [2, 250, 415]], [[1, 150, 460], [2, 250, 460]]];
+    assert.deepEqual(twoFingers(p, frames), [[1, 3750, 5000], [4, 0, 2000]]);
+    p.move(1, 150, 460.5, 60);
+    assert.deepEqual(p.time(70), [[4, 0, 11]]);
+    p.move(1, 150, 461, 71);
     assert.deepEqual(p.time(80), [[4, 0, 11]]);
-    p.move(1, 114, 446, 81);
-    p.move(2, 214, 445, 82);
-    assert.deepEqual(p.up(1, 114, 446, 90), [[4, -900, 0]]);
+    p.move(1, 114, 461, 81);
+    p.move(2, 214, 460, 82);
+    assert.deepEqual(p.up(1, 114, 461, 90), [[4, -900, 0]]);
     assert.deepEqual(p.t.zoom, { scale: 1, x: 0, y: 0 });
+    p.up(2, 214, 460, 95);
+    assert.deepEqual(p.t.owed, { x: 0, y: 0 });
+    // On a picture zoomed to twice the size the same fingers move half the
+    // share; and no message says more than the whole picture.
+    const q = phone();
+    q.t.zoom = { scale: 2, x: -200, y: -112.5 };
+    assert.deepEqual(twoFingers(q, frames).pop(), [4, 0, 1000]);
+    q.move(1, 150, 9460, 100);
+    q.move(2, 250, 9460, 101);
+    assert.deepEqual(q.time(110), [[4, 0, 10000]]);
+  },
+
+  // Row Z4: fingers scrolling along the line between them are not taken
+  // for a pinch, though each moves in its own turn: they are measured
+  // once a frame, when both have moved.
+  a_scroll_along_the_line_of_the_fingers_is_not_a_pinch() {
+    const p = phone();
+    const frames = [[[1, 180, 400], [2, 280, 400]], [[1, 220, 400], [2, 320, 400]]];
+    assert.deepEqual(twoFingers(p, frames), [[1, 3750, 5000], [4, 1000, 0]]);
+    assert.equal(p.t.zoom.scale, 1);
   },
 
   // Row Z4: decided once. Fingers that began scrolling do not zoom when
@@ -125,13 +189,13 @@ const cases = {
   // finger coming and going does not end the scroll.
   zoom_or_scroll_is_decided_once() {
     const p = phone();
-    twoFingers(p, [[1, 150, 445], [2, 250, 445], [2, 380, 445]]);
+    twoFingers(p, [[[1, 150, 415], [2, 250, 415]], [[2, 380, 415]]]);
     assert.equal(p.t.zoom.scale, 1);
     p.down(3, 50, 300, 200);
     p.up(3, 50, 300, 210);
-    p.move(1, 150, 490, 220);
+    p.move(1, 150, 460, 220);
     assert.deepEqual(p.time(230), [[4, 0, 1000]]);
-    p.up(2, 380, 445, 240);
+    p.up(2, 380, 415, 240);
     const left = [...p.move(1, 10, 400, 250), ...p.time(400), ...p.up(1, 10, 400, 410)];
     assert.deepEqual(left, []);
     p.down(4, 100, 400, 500);
@@ -142,21 +206,18 @@ const cases = {
   // the view.
   the_zoom_has_limits_and_the_picture_stays_in_view() {
     const p = phone();
-    twoFingers(p, [[1, 0, 400], [2, 400, 400], [1, 0, 0], [2, 400, 800]]);
+    twoFingers(p, [[[1, 190, 400], [2, 210, 400]], [[1, 0, 400], [2, 400, 400]]]);
     assert.equal(p.t.zoom.scale, TOUCH.zoomMost);
-    p.up(1, 0, 0, 300);
-    p.up(2, 400, 800, 310);
+    p.up(1, 0, 400, 300);
+    p.up(2, 400, 400, 310);
     // Dragged far to one side by a pinch that also moves: the picture's
     // edges stop at the view's edges.
-    p.down(1, 100, 100, 400);
-    p.down(2, 200, 100, 410);
-    p.move(1, 111, 100, 420);
-    p.move(1, 4111, 4100, 430);
-    assert.equal(p.t.zoom.x, 0);
-    assert.equal(p.t.zoom.y, -PLAIN.top);
+    const far = [[[1, 111, 100]], [[1, 4111, 4100], [2, 4200, 4100]]];
+    twoFingers(p, far, [100, 100], [200, 100]);
+    assert.deepEqual(p.t.zoom, { scale: 8, x: 0, y: -PLAIN.top });
     p.up(1, 0, 0, 450);
     p.up(2, 0, 0, 460);
-    twoFingers(p, [[1, 199, 400], [2, 201, 400]]);
+    twoFingers(p, [[[1, 190, 400], [2, 210, 400]], [[1, 199, 400], [2, 201, 400]]]);
     assert.deepEqual(p.t.zoom, { scale: 1, x: 0, y: 0 });
     p.t.zoom.scale = 3;
     resetZoom(p.t);
@@ -166,32 +227,65 @@ const cases = {
     const q = phone({ ...PLAIN, top: 287 });
     q.time(0);
     assert.deepEqual(q.t.zoom, { scale: 1, x: 0, y: 0 });
+    assert.equal(isZoomed(q.t), false);
+    q.t.zoom.scale = 1.5;
+    assert.equal(isZoomed(q.t), true);
   },
 
-  // Row Z6: zoomed, a finger near an edge slides the view that way at 0.9
-  // views a second, the pointer follows over the moving picture, and the
-  // view stops at the picture's edge.
-  a_finger_near_the_edge_slides_the_view() {
+  // Row Z6: zoomed, a drag held near an edge slides the view that way at
+  // 0.9 views a second, the pointer follows over the moving picture, and
+  // the view stops at the picture's edge.
+  a_drag_near_the_edge_slides_the_view() {
+    const p = phone();
+    p.t.zoom = { scale: 2, x: -200, y: -112.5 };
+    p.down(1, 300, 400, 0);
+    assert.deepEqual(p.time(0), [[1, 6250, 5000]]);
+    assert.deepEqual(p.move(1, 390, 400, 10), [[2, 6250, 5000]]);
+    assert.deepEqual(p.time(16), [[1, 7447, 5000]]);
+    assert.equal(p.t.zoom.x, -205.76);
+    assert.deepEqual(p.time(66), [[1, 7672, 5000]]);
+    // A page that stalled a whole second slides one step of 50 ms, no more.
+    p.time(1066);
+    assert.equal(p.t.zoom.x, -241.76);
+    for (let now = 1082; now < 3000; now += 16) p.time(now);
+    assert.equal(p.t.zoom.x, -400);
+    assert.deepEqual(p.time(3000), []);
+    // Away from the edges nothing slides; at the left edge it slides back.
+    p.move(1, 200, 400, 3010);
+    p.time(3016);
+    p.time(3032);
+    assert.equal(p.t.zoom.x, -400);
+    p.move(1, 5, 400, 3040);
+    p.time(3048);
+    assert.equal(p.t.zoom.x, -394.24);
+    p.up(1, 5, 400, 3050);
+    // Up and down too, on a picture zoomed taller than the view.
+    p.t.zoom = { scale: 8, x: -1400, y: -1000 };
+    p.down(2, 200, 400, 4000);
+    p.time(4000);
+    p.move(2, 200, 790, 4010);
+    p.time(4016);
+    assert.deepEqual(p.t.zoom, { scale: 8, x: -1400, y: -1011.52 });
+    p.move(2, 200, 10, 4020);
+    p.time(4032);
+    p.time(4048);
+    assert.deepEqual(p.t.zoom, { scale: 8, x: -1400, y: -988.48 });
+  },
+
+  // Row Z6 from the other side: a tap or a still finger near an edge is
+  // not a drag and slides nothing, and not zoomed nothing slides at all.
+  a_tap_near_the_edge_slides_nothing() {
     const p = phone();
     p.t.zoom = { scale: 2, x: -200, y: -112.5 };
     p.down(1, 390, 400, 0);
-    assert.deepEqual(p.time(0), [[1, 7375, 5000]]);
-    assert.deepEqual(p.time(16), [[1, 7447, 5000]]);
-    assert.equal(p.t.zoom.x, -205.76);
-    assert.deepEqual(p.time(66), [[2, 7447, 5000], [1, 7672, 5000]]);
-    for (let now = 82; now < 2000; now += 16) p.time(now);
-    assert.equal(p.t.zoom.x, -400);
-    assert.deepEqual(p.time(2000), []);
-    // Away from the edges nothing slides, and not zoomed nothing slides.
-    p.move(1, 200, 400, 2010);
-    p.time(2020);
-    p.time(2036);
-    assert.equal(p.t.zoom.x, -400);
-    p.up(1, 200, 400, 2040);
+    for (let now = 0; now < 500; now += 16) p.time(now);
+    assert.deepEqual(p.up(1, 392, 400, 500), [[3, 7400, 5000]]);
+    assert.deepEqual(p.t.zoom, { scale: 2, x: -200, y: -112.5 });
     resetZoom(p.t);
-    p.down(2, 5, 400, 3000);
-    p.time(3016);
-    p.time(3032);
+    p.down(2, 200, 400, 1000);
+    p.move(2, 395, 400, 1010);
+    p.time(1016);
+    p.time(1032);
     assert.deepEqual(p.t.zoom, { scale: 1, x: 0, y: 0 });
   },
 

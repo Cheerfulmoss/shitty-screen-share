@@ -26,7 +26,7 @@ fn every_case_is_run() {
     let here = include_str!("touch_js.rs");
     let named = script.lines().filter(|line| line.starts_with("  ") && line.ends_with("() {"));
     let named: Vec<&str> = named.filter(|line| !line.starts_with("   ")).collect();
-    assert_eq!(named.len(), 12);
+    assert_eq!(named.len(), 16);
     for line in named {
         let name = line.trim().trim_end_matches("() {");
         assert!(here.contains(&format!("fn {name}() {{\n    case(\"{name}\");")), "{name}");
@@ -46,6 +46,16 @@ fn a_finger_that_stays_presses_after_the_wait() {
 #[test]
 fn a_drag_presses_where_the_finger_landed() {
     case("a_drag_presses_where_the_finger_landed");
+}
+
+#[test]
+fn a_finger_taken_away_never_clicks_and_never_holds() {
+    case("a_finger_taken_away_never_clicks_and_never_holds");
+}
+
+#[test]
+fn fingers_whose_lifting_went_untold_are_let_go() {
+    case("fingers_whose_lifting_went_untold_are_let_go");
 }
 
 #[test]
@@ -69,6 +79,11 @@ fn a_two_finger_drag_scrolls() {
 }
 
 #[test]
+fn a_scroll_along_the_line_of_the_fingers_is_not_a_pinch() {
+    case("a_scroll_along_the_line_of_the_fingers_is_not_a_pinch");
+}
+
+#[test]
 fn zoom_or_scroll_is_decided_once() {
     case("zoom_or_scroll_is_decided_once");
 }
@@ -79,8 +94,13 @@ fn the_zoom_has_limits_and_the_picture_stays_in_view() {
 }
 
 #[test]
-fn a_finger_near_the_edge_slides_the_view() {
-    case("a_finger_near_the_edge_slides_the_view");
+fn a_drag_near_the_edge_slides_the_view() {
+    case("a_drag_near_the_edge_slides_the_view");
+}
+
+#[test]
+fn a_tap_near_the_edge_slides_nothing() {
+    case("a_tap_near_the_edge_slides_nothing");
 }
 
 #[test]

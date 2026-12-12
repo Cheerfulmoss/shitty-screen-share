@@ -47,8 +47,18 @@ pub const LAST_WORDS_WAIT: Duration = Duration::from_millis(500);
 pub const INPUTS_PER_SECOND: u32 = 120;
 
 /// How far the computer scrolls for the fingers' movement: at 100, by the
-/// same share of the screen as the fingers moved of the picture (row S2).
-pub const SCROLL_STRENGTH_PERCENT: u32 = 100;
+/// same share of the screen's points as the fingers moved of the picture
+/// (row S2). [ASSUMED] KDE's programs take 15 points as one notch of a
+/// wheel and scroll about three lines for it, which is several times 15
+/// points of content; 30 is a first guess at making the content keep
+/// pace with the fingers.
+pub const SCROLL_STRENGTH_PERCENT: u32 = 30;
+
+/// KDE's portal turns the up-and-down scroll it is given the other way
+/// round before passing it on (read in its source, versions 6.5 to 6.8;
+/// its newest source no longer does). So what is meant as "down" is handed
+/// over as "up". [ASSUMED] for the owner's version until tried.
+pub const KDE_TURNS_VERTICAL_SCROLL: bool = true;
 
 /// Most frames sent per second. Keeps a slow phone from falling behind.
 pub const FRAMES_PER_SECOND: u32 = 15;
