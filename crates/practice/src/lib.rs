@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use sss_core::desk::PassedInput;
 use sss_core::desktop::{Declined, Desktop, Hands, Opened, Screen, ScreenOver, Withdrawal};
 use sss_core::frame::{Frame, Layout};
-use sss_core::input::InputEvent;
+use sss_core::input::{InputEvent, ScrollOwed};
 
 /// The test card's size in pixels.
 pub const WIDTH: u32 = 960;
@@ -16,13 +16,15 @@ pub const HEIGHT: u32 = 540;
 /// Where the dot is and whether it is held down. `None` once closed.
 type Shared = Arc<Mutex<Option<Dot>>>;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Dot {
     pub x: u32,
     pub y: u32,
     pub down: bool,
     /// How far the card's grid has been scrolled, across and down.
     pub scrolled: (i32, i32),
+    /// What is left of the scrolls so far, less than one pixel each way.
+    pub owed: ScrollOwed,
 }
 
 #[derive(Debug, Default)]
@@ -31,7 +33,7 @@ pub struct PracticeDesktop;
 impl Desktop for PracticeDesktop {
     /// Always says yes at once: there is nobody to ask.
     fn open(&mut self, _withdrawal: &Withdrawal) -> Result<Opened, Declined> {
-        let dot = Dot { x: WIDTH / 2, y: HEIGHT / 2, down: false, scrolled: (0, 0) };
+        let dot = Dot { x: WIDTH / 2, y: HEIGHT / 2, down: false, ..Dot::default() };
         let shared: Shared = Arc::new(Mutex::new(Some(dot)));
         Ok(Opened {
             screen: Box::new(PracticeScreen(shared.clone())),
@@ -74,8 +76,10 @@ pub fn moved(dot: Dot, event: InputEvent) -> Dot {
         InputEvent::Press(point) => (point, true),
         InputEvent::Release(point) => (point, false),
         InputEvent::Scroll(shift) => {
-            let (across, down) = shift.scroll_of(WIDTH, HEIGHT);
-            return Dot { scrolled: (dot.scrolled.0 + across, dot.scrolled.1 + down), ..dot };
+            let mut owed = dot.owed;
+            let (across, down) = owed.take(shift, WIDTH, HEIGHT);
+            let scrolled = (dot.scrolled.0 + across, dot.scrolled.1 + down);
+            return Dot { scrolled, owed, ..dot };
         }
     };
     Dot { x: point.x.of(WIDTH), y: point.y.of(HEIGHT), down, ..dot }

@@ -1,14 +1,15 @@
 //! The practice desktop: a card and a dot that stand in for KDE.
 
 use sss_core::desktop::{Desktop, ScreenOver, Withdrawal};
-use sss_core::input::{InputEvent, Point, Share};
+use sss_core::input::{InputEvent, Point, ScrollOwed, Share};
 use sss_practice::{Dot, HEIGHT, PracticeDesktop, WIDTH, colour_at, draw, moved};
 
 fn point(x: u16, y: u16) -> Point {
     Point { x: Share::new(x).unwrap(), y: Share::new(y).unwrap() }
 }
 
-const START: Dot = Dot { x: 480, y: 270, down: false, scrolled: (0, 0) };
+const NO_DOT: Dot = Dot { x: 0, y: 0, down: false, scrolled: (0, 0), owed: ScrollOwed::new() };
+const START: Dot = Dot { x: 480, y: 270, down: false, ..NO_DOT };
 
 // 2500 across 960 pixels: (2500 * 959 + 5000) / 10000 = 240.
 // 7500 down 540 pixels: (7500 * 539 + 5000) / 10000 = 404.
@@ -16,11 +17,11 @@ const START: Dot = Dot { x: 480, y: 270, down: false, scrolled: (0, 0) };
 #[test]
 fn the_dot_follows_the_input() {
     let pressed = moved(START, InputEvent::Press(point(2500, 7500)));
-    assert_eq!(pressed, Dot { x: 240, y: 404, down: true, scrolled: (0, 0) });
+    assert_eq!(pressed, Dot { x: 240, y: 404, down: true, ..NO_DOT });
     let dragged = moved(pressed, InputEvent::MoveTo(point(10_000, 0)));
-    assert_eq!(dragged, Dot { x: 959, y: 0, down: true, scrolled: (0, 0) });
+    assert_eq!(dragged, Dot { x: 959, y: 0, down: true, ..NO_DOT });
     let released = moved(dragged, InputEvent::Release(point(0, 10_000)));
-    assert_eq!(released, Dot { x: 0, y: 539, down: false, scrolled: (0, 0) });
+    assert_eq!(released, Dot { x: 0, y: 539, down: false, ..NO_DOT });
 }
 
 // Design 03, row S2: fingers moving down a tenth of the card scroll it 54
@@ -41,7 +42,7 @@ fn a_scroll_moves_the_card_under_the_dot() {
 // BREAK: the dot is drawn the same whether held down or not.
 #[test]
 fn the_card_shows_where_the_dot_is_and_whether_it_is_down() {
-    let up = Dot { x: 100, y: 50, down: false, scrolled: (0, 0) };
+    let up = Dot { x: 100, y: 50, down: false, ..NO_DOT };
     let down = Dot { down: true, ..up };
     assert_eq!(colour_at(100, 50, up), [240, 140, 40, 255]);
     assert_eq!(colour_at(100, 50, down), [60, 200, 90, 255]);

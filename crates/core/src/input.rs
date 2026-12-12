@@ -49,15 +49,46 @@ impl Shift {
     }
 
     /// How far to scroll a screen `width` by `height` points, across and
-    /// down. Pure. Against the fingers, so that the content follows them
-    /// (row S2), and rounded to the nearest point.
-    pub fn scroll_of(self, width: u32, height: u32) -> (i32, i32) {
+    /// down, in thousandths of a point. Pure. Against the fingers, so that
+    /// the content follows them (row S2).
+    fn scroll_of(self, width: u32, height: u32) -> (i64, i64) {
         let along = |share: i16, length: u32| {
-            let whole = i64::from(Share::WHOLE) * 100;
             let far = -i64::from(share) * i64::from(length) * i64::from(SCROLL_STRENGTH_PERCENT);
-            ((far + far.signum() * whole / 2) / whole) as i32
+            // Shares are ten-thousandths and the strength is in hundredths:
+            // a million in all, of which a thousand is kept.
+            far / 1000
         };
         (along(self.x, width), along(self.y, height))
+    }
+}
+
+/// Scrolling asked for and not yet done. A desktop scrolls by whole points,
+/// and one message from slow fingers is often less than one: what is left
+/// over is kept here for the next, so that a slow scroll still scrolls.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct ScrollOwed {
+    across: i64,
+    down: i64,
+}
+
+impl ScrollOwed {
+    /// Nothing owed.
+    pub const fn new() -> ScrollOwed {
+        ScrollOwed { across: 0, down: 0 }
+    }
+
+    /// Mutates: adds what `shift` asks of a screen `width` by `height`
+    /// points, and takes out the whole points to scroll now, across and
+    /// down.
+    pub fn take(&mut self, shift: Shift, width: u32, height: u32) -> (i32, i32) {
+        let (across, down) = shift.scroll_of(width, height);
+        let whole = |owed: &mut i64, more: i64| {
+            *owed += more;
+            let points = *owed / 1000;
+            *owed -= points * 1000;
+            points as i32
+        };
+        (whole(&mut self.across, across), whole(&mut self.down, down))
     }
 }
 

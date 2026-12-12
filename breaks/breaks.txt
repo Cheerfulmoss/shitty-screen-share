@@ -1160,8 +1160,13 @@ put: let far = i64::from(share) * i64::from(length) * i64::from(SCROLL_STRENGTH_
 test: sss-core input the_computer_scrolls_against_the_fingers
 
 file: crates/core/src/input.rs
-find: ((far + far.signum() * whole / 2) / whole) as i32
-put: (far / whole) as i32
+find: *owed -= points * 1000;
+put: *owed = 0;
+test: sss-core input a_slow_scroll_still_scrolls
+
+file: crates/core/src/input.rs
+find: *owed -= points * 1000;
+put: *owed = 0;
 test: sss-core input the_computer_scrolls_against_the_fingers
 
 file: crates/core/src/desk.rs

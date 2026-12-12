@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use sss_core::desk::PassedInput;
 use sss_core::desktop::{Declined, Desktop, Hands, Opened, Screen, ScreenOver, Withdrawal};
 use sss_core::frame::Frame;
-use sss_core::input::{InputEvent, Point, Shift};
+use sss_core::input::{InputEvent, Point, ScrollOwed, Shift};
 use sss_core::tuning::{FRAME_LONGEST_SIDE, STILL_SCREEN_WAIT};
 
 use crate::frames::{Ended, Frames};
@@ -41,7 +41,7 @@ impl Desktop for KdeDesktop {
         let over = Over::default();
         Ok(Opened {
             screen: Box::new(KdeScreen { frames, over: over.clone(), any_taken: false }),
-            hands: Box::new(KdeHands { sharing, over }),
+            hands: Box::new(KdeHands { sharing, over, scroll_owed: ScrollOwed::new() }),
         })
     }
 }
@@ -103,6 +103,7 @@ impl Screen for KdeScreen {
 struct KdeHands {
     sharing: Sharing,
     over: Over,
+    scroll_owed: ScrollOwed,
 }
 
 impl KdeHands {
@@ -148,7 +149,10 @@ impl Hands for KdeHands {
 impl KdeHands {
     fn scroll(&mut self, shift: Shift) -> Result<(), String> {
         let screen = self.sharing.screen();
-        let (across, down) = shift.scroll_of(screen.width, screen.height);
+        let (across, down) = self.scroll_owed.take(shift, screen.width, screen.height);
+        if (across, down) == (0, 0) {
+            return Ok(());
+        }
         let done = self.sharing.scroll(f64::from(across), f64::from(down));
         self.ended_if_failed(done)
     }

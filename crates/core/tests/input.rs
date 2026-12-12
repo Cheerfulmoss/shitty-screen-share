@@ -1,6 +1,6 @@
 //! Design 01, rows E3 and E4.
 
-use sss_core::input::{BadInput, InputEvent, Point, Share, Shift, read};
+use sss_core::input::{BadInput, InputEvent, Point, ScrollOwed, Share, Shift, read};
 
 fn point(x: u16, y: u16) -> Point {
     Point { x: Share::new(x).unwrap(), y: Share::new(y).unwrap() }
@@ -82,18 +82,38 @@ fn a_scroll_is_read_with_its_signed_movement() {
 
 // Design 03, row S2: the computer scrolls against the fingers, by the same
 // share of the screen's points. On the owner's screen, 2259 by 1412:
-//   fingers a fifth of the picture down: -(2000 * 1412) / 10000 = -282.4 -> -282
-//   fingers a tenth to the left:         +(1000 * 2259) / 10000 = 225.9 -> 226
-//   the whole picture, right and up:     -2259 across, 1412 down
-//   half a point rounds away from nothing: 1 of 5000 -> 0.5 -> 1; 1 of 4999 -> 0
+//   fingers a fifth of the picture down: -(2000 * 1412) / 10000 = -282.4 -> 282 up
+//   fingers a tenth to the left:         +(1000 * 2259) / 10000 = 225.9 -> 225 right
+//   the whole picture, right and up:     2259 left, 1412 down
+// What is under one point is kept for the next scroll: -282.4 twice is
+// -564.8, so the second scroll gives -282 again, and a third -283.
 // BREAK: the content runs away from the fingers, or by the wrong amount.
 #[test]
 fn the_computer_scrolls_against_the_fingers() {
-    let scroll = |x: i16, y: i16, w: u32, h: u32| Shift::new(x, y).unwrap().scroll_of(w, h);
-    assert_eq!(scroll(0, 2000, 2259, 1412), (0, -282));
-    assert_eq!(scroll(-1000, 0, 2259, 1412), (226, 0));
-    assert_eq!(scroll(10_000, -10_000, 2259, 1412), (-2259, 1412));
-    assert_eq!(scroll(-1, 1, 5000, 5000), (1, -1));
-    assert_eq!(scroll(-1, 1, 4999, 4999), (0, 0));
-    assert_eq!(scroll(0, 0, 2259, 1412), (0, 0));
+    let once = |x: i16, y: i16| ScrollOwed::new().take(Shift::new(x, y).unwrap(), 2259, 1412);
+    assert_eq!(once(0, 2000), (0, -282));
+    assert_eq!(once(-1000, 0), (225, 0));
+    assert_eq!(once(10_000, -10_000), (-2259, 1412));
+    assert_eq!(once(0, 0), (0, 0));
+    let mut owed = ScrollOwed::new();
+    let fifth = Shift::new(0, 2000).unwrap();
+    let thrice = [(); 3].map(|()| owed.take(fifth, 2259, 1412));
+    assert_eq!(thrice, [(0, -282), (0, -282), (0, -283)]);
+}
+
+// Design 03, row S2: slow fingers still scroll. Each message here asks for
+// 3 ten-thousandths of 1412 points, 0.4236 of a point, which alone is no
+// point at all; a hundred of them are 42.36 points, and 42 are scrolled.
+// Turning back gives them back.
+// BREAK: what is less than a point is thrown away, so a slow scroll is dead.
+#[test]
+fn a_slow_scroll_still_scrolls() {
+    let mut owed = ScrollOwed::new();
+    let slow = Shift::new(3, 3).unwrap();
+    let down: i32 = (0..100).map(|_| owed.take(slow, 2259, 1412).1).sum();
+    assert_eq!(down, -42);
+    let back = Shift::new(-3, -3).unwrap();
+    let up: i32 = (0..100).map(|_| owed.take(back, 2259, 1412).1).sum();
+    assert_eq!(up, 42);
+    assert_eq!(owed, ScrollOwed::new());
 }
