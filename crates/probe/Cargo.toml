@@ -10,8 +10,8 @@ workspace = true
 [dependencies]
 sss-core = { path = "../core" }
 sss-shell-desktop = { path = "../shell-desktop" }
-sss-shell-jpeg = { path = "../shell-jpeg" }
+sss-shell-jpeg = { path = "../shell-jpeg", optional = true }
 
 [features]
 # The whole probe, frames included. Needs PipeWire's development files.
-kde = ["sss-shell-desktop/capture"]
+kde = ["sss-shell-desktop/capture", "dep:sss-shell-jpeg"]

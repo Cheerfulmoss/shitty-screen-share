@@ -206,7 +206,14 @@ fn a_console_that_goes_away_ends_the_session_cleanly() {
     let mut real = start("no-console", false);
     let mut phone = real.go_live();
     drop(real.unread.take());
-    real.type_line("nonsense");
+    // Typed more than once: another test starting a program at the same
+    // instant can hold this console open a moment longer, and one line
+    // could then still be written. Once the program has gone, typing
+    // fails without a word.
+    for _ in 0..5 {
+        real.type_line("nonsense");
+        std::thread::sleep(Duration::from_millis(100));
+    }
     assert_eq!(next_status(&mut phone), 17);
     assert_eq!(real.ended().0, Some(0));
     assert!(real.last_record_lines()[1].ends_with("STOPPING"));
