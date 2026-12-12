@@ -34,16 +34,17 @@ fn a_frame_is_fitted_within_the_longest_side() {
     assert_eq!(fit_within(10_000, 1, 100), (100, 1));
 }
 
-// A 4 x 2 frame shrunk to a longest side of 2 becomes 2 x 1, taking the
-// pixels at columns 0 and 2 of row 0.
+// A 4 x 2 frame shrunk to a longest side of 2 becomes 2 x 1. Each pixel
+// is the mean of four, rounded: 0, 1, 4 and 5 make 3 (two and a half
+// rounded up); 2, 3, 6 and 7 make 5.
 // BREAK: the shrunk frame samples the wrong pixels.
 #[test]
-fn a_shrunk_frame_takes_the_nearest_pixels() {
+fn a_frame_shrunk_to_half_is_the_mean_of_four_pixels() {
     let pixels: Vec<u8> = (0..8u8).flat_map(|n| [n, n, n, 255]).collect();
     let whole = Frame::new(4, 2, Layout::Bgrx, pixels).unwrap();
     let small = whole.shrunk_to(2);
     assert_eq!((small.width(), small.height(), small.layout()), (2, 1, Layout::Bgrx));
-    assert_eq!(small.pixels(), [0, 0, 0, 255, 2, 2, 2, 255]);
+    assert_eq!(small.pixels(), [3, 3, 3, 255, 5, 5, 5, 255]);
 }
 
 // Law L5: nothing that prints a frame prints the picture.
@@ -265,7 +266,8 @@ fn only_a_yes_with_the_pointer_and_one_sized_screen_is_usable() {
 
 // "Numbers", row K5: a frame is shrunk as it is cut out of the screen's
 // rows. A 2 x 4 frame in rows of 12 bytes (8 of pixels, 4 unused), shrunk
-// to a longest side of 2, is 1 x 2: the first pixel of rows 0 and 2.
+// to a longest side of 2, is 1 x 2: the mean of rows 0 and 1 (10, 11, 20
+// and 21 make 16) and of rows 2 and 3; the unused bytes take no part.
 // BREAK: the shrunk frame is sampled as if the rows had no unused ends.
 #[test]
 fn a_frame_is_shrunk_as_it_is_cut_out_of_rows() {
@@ -273,7 +275,7 @@ fn a_frame_is_shrunk_as_it_is_cut_out_of_rows() {
     let rows = [row(10), row(20), row(30), row(40)].concat();
     let small = Frame::cut_from_rows((2, 4), Layout::Bgrx, 12, &rows, WHOLE, 2).unwrap();
     assert_eq!((small.width(), small.height()), (1, 2));
-    assert_eq!(small.pixels(), [10, 10, 10, 255, 30, 30, 30, 255]);
+    assert_eq!(small.pixels(), [16, 16, 16, 255, 36, 36, 36, 255]);
 }
 
 // Shrinking while cutting gives exactly what cutting and then shrinking

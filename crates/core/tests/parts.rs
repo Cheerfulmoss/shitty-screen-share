@@ -53,7 +53,7 @@ fn rows() -> Vec<u8> {
 // Rows V3 and V4: a part cut from a frame is those pixels and no others,
 // and says which part it is. The right-hand bottom quarter of the 4 by 4
 // picture is its pixels (2..4, 2..4); shrunk to a longest side of 1 it is
-// the first of them.
+// the mean of them. Shrunk by less than half, the nearest pixel is taken.
 // BREAK: a part is cut from the wrong place, or says it is the whole.
 #[test]
 fn a_part_is_cut_from_the_frames_own_pixels() {
@@ -63,13 +63,19 @@ fn a_part_is_cut_from_the_frames_own_pixels() {
     assert_eq!(cut.pixels(), [2, 2, 0, 255, 3, 2, 0, 255, 2, 3, 0, 255, 3, 3, 0, 255]);
     let small = Frame::cut_from_rows((4, 4), Layout::Bgrx, 19, &rows(), quarter, 1).unwrap();
     assert_eq!((small.width(), small.height()), (1, 1));
-    assert_eq!(small.pixels(), [2, 2, 0, 255]);
+    // Shrunk to half or less, a pixel is the mean of four: 2, 3, 2 and 3
+    // make two and a half, which is rounded up.
+    assert_eq!(small.pixels(), [3, 3, 0, 255]);
     let whole = Frame::from_rows((4, 4), Layout::Bgrx, 19, &rows()).unwrap();
     assert_eq!(whole.part(), Part::WHOLE);
     assert_eq!(whole.cut(quarter, 100), cut);
     let strip = whole.cut(part(0, 2500, 10_000, 5000), 100);
     assert_eq!(strip.pixels(), [0, 1, 0, 255, 1, 1, 0, 255, 2, 1, 0, 255, 3, 1, 0, 255]);
     assert_eq!(whole.shrunk_to(2).part(), Part::WHOLE);
+    let halved = [1, 1, 0, 255, 3, 1, 0, 255, 1, 3, 0, 255, 3, 3, 0, 255];
+    assert_eq!(whole.shrunk_to(2).pixels(), halved);
+    let nearest: Vec<u8> = whole.shrunk_to(3).pixels().chunks(4).map(|pixel| pixel[0]).collect();
+    assert_eq!(nearest, [0, 1, 2, 0, 1, 2, 0, 1, 2]);
     assert_eq!(cut.shrunk_to(1).part(), quarter);
     // A cut keeps the order of the colours it was cut from.
     let other = Frame::from_rows((4, 4), Layout::Rgbx, 19, &rows()).unwrap();

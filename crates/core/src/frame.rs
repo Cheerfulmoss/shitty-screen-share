@@ -123,7 +123,7 @@ impl Frame {
 
     /// As `from_rows`, but the frame made is only `part` of the picture
     /// (design 04, row V4), with its longest side no longer than
-    /// `longest`, taking the nearest pixels as `shrunk_to` does.
+    /// `longest`, shrunk as `shrunk_to` shrinks.
     pub fn cut_from_rows(
         size: (u32, u32),
         layout: Layout,
@@ -135,14 +135,7 @@ impl Frame {
         rows_fit(size, row_length, rows.len())?;
         let (left, top, wide, high) = part.of(size.0, size.1);
         let (width, height) = fit_within(wide, high, longest);
-        let mut pixels = Vec::with_capacity(width as usize * height as usize * 4);
-        for y in 0..height {
-            let from_y = top as usize + nearest(y, high, height);
-            for x in 0..width {
-                let at = from_y * row_length + (left as usize + nearest(x, wide, width)) * 4;
-                pixels.extend_from_slice(&rows[at..at + 4]);
-            }
-        }
+        let pixels = sampled(rows, row_length, (left, top, wide, high), (width, height));
         Ok(Frame { width, height, layout, part, pixels })
     }
 
@@ -178,24 +171,50 @@ impl Frame {
     }
 
     /// The same picture with its longest side no longer than `longest`.
-    /// Pure. Never enlarges. Takes the nearest pixel, which is fast and
-    /// rough. [ASSUMED] Good enough for the first slice; a smoother method
-    /// is chosen by looking at real screens.
+    /// Pure. Never enlarges. Shrunk to half or less, each pixel is the
+    /// mean of four neighbours, which keeps small text readable and makes
+    /// a smaller JPEG; shrunk by less, it is the nearest pixel.
     pub fn shrunk_to(&self, longest: u32) -> Cow<'_, Frame> {
         let (width, height) = fit_within(self.width, self.height, longest);
         if (width, height) == (self.width, self.height) {
             return Cow::Borrowed(self);
         }
-        let mut pixels = Vec::with_capacity(width as usize * height as usize * 4);
-        for y in 0..height {
-            let from_y = nearest(y, self.height, height);
-            for x in 0..width {
-                let at = (from_y * self.width as usize + nearest(x, self.width, width)) * 4;
-                pixels.extend_from_slice(&self.pixels[at..at + 4]);
-            }
-        }
+        let from = (0, 0, self.width, self.height);
+        let pixels = sampled(&self.pixels, self.width as usize * 4, from, (width, height));
         Cow::Owned(Frame { width, height, layout: self.layout, part: self.part, pixels })
     }
+}
+
+/// The pixels of a picture `to` wide and high, taken from the part `from`
+/// (left, top, width, height) of rows `row_length` bytes long. Where the
+/// part is at least twice the size both ways, each pixel is the mean of
+/// the nearest and its three neighbours right and below, which are then
+/// always inside the part; otherwise it is the nearest alone.
+fn sampled(rows: &[u8], row_length: usize, from: (u32, u32, u32, u32), to: (u32, u32)) -> Vec<u8> {
+    let ((left, top, wide, high), (width, height)) = (from, to);
+    let mean = wide >= 2 * width && high >= 2 * height;
+    let columns: Vec<usize> =
+        (0..width).map(|x| (left as usize + nearest(x, wide, width)) * 4).collect();
+    let mut pixels = vec![0u8; width as usize * height as usize * 4];
+    for (y, row) in pixels.chunks_exact_mut(width as usize * 4).enumerate() {
+        let upper = (top as usize + nearest(y as u32, high, height)) * row_length;
+        for (pixel, &column) in row.chunks_exact_mut(4).zip(&columns) {
+            let at = upper + column;
+            if mean {
+                let below = at + row_length;
+                for byte in 0..4 {
+                    let sum = u16::from(rows[at + byte])
+                        + u16::from(rows[at + 4 + byte])
+                        + u16::from(rows[below + byte])
+                        + u16::from(rows[below + 4 + byte]);
+                    pixel[byte] = ((sum + 2) / 4) as u8;
+                }
+            } else {
+                pixel.copy_from_slice(&rows[at..at + 4]);
+            }
+        }
+    }
+    pixels
 }
 
 impl fmt::Debug for Frame {
