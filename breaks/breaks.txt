@@ -354,12 +354,12 @@ find: if Instant::now() >= give_up {
 put: if false {
 test: sss-shell-net door a_silent_connection_is_let_go
 
-file: crates/shell-net/src/conn.rs
-find: let hanging_up = phone.hang_up.load(Ordering::SeqCst);<NL>        send_waiting(tls, &phone.mailbox)?;
-put: send_waiting(tls, &phone.mailbox)?;<NL>        std::thread::sleep(std::time::Duration::from_millis(40));<NL>        let hanging_up = phone.hang_up.load(Ordering::SeqCst);
+file: crates/shell-net/src/talk.rs
+find: let hanging_up = phone.hang_up.load(Ordering::SeqCst);<NL>        send_waiting(tls, &phone.mailbox, hanging_up, &mut unanswered)?;
+put: send_waiting(tls, &phone.mailbox, false, &mut unanswered)?;<NL>        std::thread::sleep(std::time::Duration::from_millis(40));<NL>        let hanging_up = phone.hang_up.load(Ordering::SeqCst);
 test: sss-shell-net door the_channel_carries_messages_both_ways_and_ends_cleanly
 
-file: crates/shell-net/src/conn.rs
+file: crates/shell-net/src/talk.rs
 find: (shared.report)(Event::ChannelBroken { conn });
 put: let _ = (conn, shared);
 test: sss-shell-net door a_frame_of_the_wrong_shape_breaks_the_channel
@@ -424,7 +424,7 @@ find: if Instant::now() >= give_up {
 put: if got.is_empty() && Instant::now() >= give_up {
 test: sss-shell-net door a_dripped_request_gets_no_extra_time
 
-file: crates/shell-net/src/conn.rs
+file: crates/shell-net/src/talk.rs
 find: Heard::Broken => return last_words(tls, phone),
 put: Heard::Broken => return Ok(()),
 test: sss-shell-net door a_frame_of_the_wrong_shape_breaks_the_channel
@@ -504,14 +504,14 @@ find: } else if since_asked >= PING_EVERY {
 put: } else if since_asked >= PING_EVERY / 2 {
 test: sss-core channel a_silent_phone_is_asked_and_then_counted_gone
 
-file: crates/shell-net/src/conn.rs
+file: crates/shell-net/src/talk.rs
 find: Pulse::Gone => return Ok(false),
 put: Pulse::Gone => {}
 test: sss-shell-net door a_phone_gone_without_a_word_is_counted_gone_and_one_that_answers_stays
 
-file: crates/shell-net/src/conn.rs
-find: heard = Instant::now();
-put: let _ = heard;
+file: crates/shell-net/src/talk.rs
+find: *heard = Instant::now();
+put: let _ = &heard;
 test: sss-shell-net door a_phone_gone_without_a_word_is_counted_gone_and_one_that_answers_stays
 
 file: crates/core/src/desk.rs
@@ -703,3 +703,18 @@ file: crates/shell-net/src/lib.rs
 find: Ok(std::array::from_fn(|n| u16::from_be_bytes([bytes[2 * n], bytes[2 * n + 1]])))
 put: Ok(std::array::from_fn(|n| u16::from_be_bytes([0, bytes[2 * n + 1]])))
 test: sss-shell-net door the_numbers_for_a_passphrase_are_random
+
+file: crates/shell-net/src/talk.rs
+find: let free = unanswered.is_none_or(|sent| sent.elapsed() >= PICTURE_UNANSWERED_MAX);
+put: let free = unanswered.is_none_or(|sent| sent.elapsed() >= PICTURE_UNANSWERED_MAX) || true;
+test: shitty-screen-share endings a_phone_that_has_not_answered_is_sent_no_further_picture
+
+file: crates/shell-net/src/talk.rs
+find: FromPhone::Pong => *unanswered = None,
+put: FromPhone::Pong => {}
+test: shitty-screen-share endings pictures_come_no_faster_than_the_limit
+
+file: crates/shell-net/src/mailbox.rs
+find: if with_picture {
+put: if true {
+test: sss-shell-net mailbox a_status_throws_away_the_picture_waiting_before_it
