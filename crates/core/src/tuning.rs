@@ -25,7 +25,20 @@ pub const HEAD_WAIT: Duration = Duration::from_secs(5);
 /// Connections served at once. One phone needs two; the rest is slack.
 pub const CONNECTIONS_MAX: usize = 8;
 
-/// Input messages accepted per second; the rest are dropped (row E5).
+/// Connections served at once from one address. A phone needs two, briefly.
+/// Keeps one device from taking every place at the door.
+pub const CONNECTIONS_PER_ADDRESS: usize = 3;
+
+/// Record lines a minute for things anyone on the network can cause without
+/// approval (refusals, page loads, unanswered requests). The rest of that
+/// minute is counted in one line. Keeps a device from filling the disk.
+pub const RECORD_NOISE_PER_MINUTE: u32 = 60;
+
+/// How long the door waits, when the program is closing or a phone has
+/// broken the channel, for the last message to that phone to leave.
+pub const LAST_WORDS_WAIT: Duration = Duration::from_millis(500);
+
+/// Input messages accepted in any one second; the rest are dropped (row E5).
 pub const INPUTS_PER_SECOND: u32 = 120;
 
 /// Most frames sent per second. Keeps a slow phone from falling behind.

@@ -48,3 +48,20 @@ fn every_status_waits_but_only_the_newest_picture() {
     assert_eq!(waiting, [vec![2, 1], vec![2, 2], vec![2, 3], vec![1, 0xFF, 0xD8, 3]]);
     assert!(mailbox.take_all().is_empty());
 }
+
+// Row C4: once the phone is told the session has ended, a picture that was
+// already waiting must not follow.
+// BREAK: a waiting picture is still sent after a later status.
+#[test]
+fn a_status_throws_away_the_picture_waiting_before_it() {
+    let all = messages();
+    let (live, picture) = (all[2].clone(), all[3].clone());
+    let mut mailbox = Mailbox::default();
+    mailbox.put(picture.clone());
+    mailbox.put(live);
+    let waiting: Vec<Vec<u8>> = mailbox.take_all().iter().map(|m| m.bytes().to_vec()).collect();
+    assert_eq!(waiting, [vec![2, 3]]);
+    // A picture that comes after the status is kept as usual.
+    mailbox.put(picture);
+    assert_eq!(mailbox.take_all().len(), 1);
+}

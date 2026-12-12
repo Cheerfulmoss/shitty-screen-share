@@ -24,16 +24,12 @@ fn a_message_of_the_wrong_shape_ends_the_session() {
 }
 
 // Row E5: 120 inputs in one second pass; the next is dropped, not queued;
-// a second later they pass again. The dropped one is counted.
-// BREAK: the limit is not enforced, or the count never resets.
+// once a second has gone by since the first, they pass again.
+// BREAK: the limit is not enforced.
 #[test]
 fn inputs_over_the_limit_are_dropped_not_queued() {
     assert_eq!(INPUTS_PER_SECOND, 120);
     let (mut desk, _) = live();
-    let send = |desk: &mut Desk, millis: u64| {
-        let now = Moment(Duration::from_millis(millis));
-        desk.handle(Event::FromPhone { conn: PHONE, bytes: MOVE.to_vec() }, now).len()
-    };
     for n in 0..INPUTS_PER_SECOND {
         assert_eq!(send(&mut desk, 1_000), 1, "input {n}");
     }
@@ -42,6 +38,26 @@ fn inputs_over_the_limit_are_dropped_not_queued() {
     let actions = desk.handle(Event::Typed(Word::Stop), at(3));
     let dropped = |a: &Action| matches!(a, Action::Record(Line::Ended { dropped_inputs: 1, .. }));
     assert!(actions.iter().any(dropped), "{actions:?}");
+}
+
+// Row E5: the limit holds in ANY one second, not only in seconds counted
+// from the first input. One input at 0 ms and 119 at 930 ms fill the second
+// that ends at 1000 ms. At 1050 ms the second that ends there still holds
+// the 119, so only 1 more passes and 119 are dropped.
+// BREAK: the count starts afresh at fixed one-second marks.
+#[test]
+fn the_input_limit_holds_across_any_one_second() {
+    let (mut desk, _) = live();
+    assert_eq!(send(&mut desk, 0), 1);
+    let passed_at_930: usize = (0..119).map(|_| send(&mut desk, 930)).sum();
+    assert_eq!(passed_at_930, 119);
+    let passed_at_1050: usize = (0..120).map(|_| send(&mut desk, 1_050)).sum();
+    assert_eq!(passed_at_1050, 1);
+}
+
+fn send(desk: &mut Desk, millis: u64) -> usize {
+    let now = Moment(Duration::from_millis(millis));
+    desk.handle(Event::FromPhone { conn: PHONE, bytes: MOVE.to_vec() }, now).len()
 }
 
 // Row F3: a picture goes only to the one live session's phone.
@@ -87,4 +103,47 @@ fn what_happens_at_the_door_is_recorded() {
         desk.handle(Event::PageServed { peer }, at(0)),
         [Action::Record(Line::PageServed { peer })]
     );
+}
+
+// Row G3 with "Numbers": a device that knocks over and over cannot fill the
+// record, and cannot push a real session's lines out of it. 100 refusals in
+// one minute leave 60 lines; the session that follows is recorded in full.
+// BREAK: refusals are not rationed, or the ration swallows a session's lines.
+#[test]
+fn noise_at_the_door_is_rationed_but_a_session_is_always_recorded() {
+    use sss_core::peer::TurnedAway;
+    let mut desk = Desk::new();
+    let knock =
+        || Event::TurnedAway { addr: "8.8.8.8".parse().unwrap(), why: TurnedAway::NotPrivate };
+    let written: usize = (0..100).map(|_| desk.handle(knock(), at(1)).len()).sum();
+    assert_eq!(written, 60);
+    // Asking is noise too, and this minute's share is used up.
+    let asked = desk.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(2));
+    assert!(!asked.iter().any(|a| matches!(a, Action::Record(_))), "{asked:?}");
+    let allowed = desk.handle(Event::Typed(Word::Allow), at(3));
+    assert!(allowed.contains(&Action::Record(Line::Allowed { peer: peer(198) })));
+    let session = session_of(&allowed);
+    let went_live = desk.handle(Event::DesktopOpened { session }, at(4));
+    assert!(went_live.contains(&Action::Record(Line::Live { peer: peer(198) })));
+    let stopped = desk.handle(Event::Typed(Word::Stop), at(5));
+    assert_eq!(ended(&stopped), Some(Ending::StoppedOnComputer));
+    // The next minute opens with the count of what was left out: 40 knocks
+    // and the one request.
+    let next_minute = desk.handle(Event::Tick, at(61));
+    assert_eq!(next_minute, [Action::Record(Line::HeldBack { count: 41 })]);
+}
+
+// Row G3 with "Numbers": a phone that asks and leaves, over and over, with
+// nobody at the computer, is rationed like any other noise.
+// BREAK: the ending of a request nobody answered is always written.
+#[test]
+fn asking_and_leaving_over_and_over_is_rationed() {
+    let mut desk = Desk::new();
+    let mut lines = 0;
+    for _ in 0..100 {
+        let asked = desk.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(1));
+        let left = desk.handle(Event::PhoneGone { conn: PHONE }, at(1));
+        lines += asked.iter().chain(&left).filter(|a| matches!(a, Action::Record(_))).count();
+    }
+    assert_eq!(lines, 60);
 }

@@ -54,6 +54,14 @@ def outcome(entry):
     lock = (ROOT / "Cargo.lock").read_text()
     path.write_text(before.replace(entry["find"], entry["put"]))
     try:
+        # The wall tests read the source without building it, so a break
+        # for one of them is built first: it must be code that could ship.
+        built = None
+        if package == "sss-walls":
+            check = ["cargo", "check", "--workspace", "--all-targets"]
+            built = subprocess.run(check, cwd=ROOT, capture_output=True, text=True)
+        if built is not None and built.returncode != 0:
+            return "BROKEN", "did not compile"
         run = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
     finally:
         path.write_text(before)

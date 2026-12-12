@@ -11,7 +11,7 @@ use sss_core::channel::{self, FromPhone};
 use sss_core::peer::LanPeer;
 use sss_core::request::{self, Bad, ChannelKey, Request};
 use sss_core::signal::{ConnId, Event};
-use sss_core::tuning::{HEAD_MAX, HEAD_WAIT, WRITE_WAIT};
+use sss_core::tuning::{HEAD_MAX, HEAD_WAIT, LAST_WORDS_WAIT, WRITE_WAIT};
 
 use crate::mailbox::Mailbox;
 use crate::{Phone, Shared, lock};
@@ -34,8 +34,9 @@ pub fn serve(stream: TcpStream, peer: LanPeer, shared: &Arc<Shared>) {
         return;
     }
     let mut tls = StreamOwned::new(session, stream);
-    let Some((head, rest)) = read_head(&mut tls, peer, shared) else {
-        return;
+    let (head, rest) = match read_head(&mut tls) {
+        Ok(read) => read,
+        Err(why) => return refuse(&mut tls, why, peer, shared),
     };
     match request::read(&head, &shared.host) {
         Ok(Request::Page) => {
@@ -61,26 +62,30 @@ fn waiting(error: &io::Error) -> bool {
 }
 
 /// Reads up to the blank line that ends the request head. Gives the head
-/// and whatever came after it. `None` when the phone sent too much, too
-/// slowly, or nothing this program can read.
-fn read_head(tls: &mut Tls, peer: LanPeer, shared: &Shared) -> Option<(Vec<u8>, Vec<u8>)> {
+/// and whatever came after it, or why there is no head to give: too long,
+/// too slow, or nothing this program can read.
+fn read_head(tls: &mut Tls) -> Result<(Vec<u8>, Vec<u8>), Bad> {
     let give_up = Instant::now() + HEAD_WAIT;
     let mut got = Vec::new();
     let mut chunk = [0u8; 2048];
     loop {
         if let Some(end) = got.windows(4).position(|w| w == b"\r\n\r\n") {
             let rest = got.split_off(end + 4);
-            return Some((got, rest));
+            return Ok((got, rest));
         }
         if got.len() > HEAD_MAX {
-            refuse(tls, Bad::TooLong, peer, shared);
-            return None;
+            return Err(Bad::TooLong);
+        }
+        // Looked at on every pass: a phone that drips one byte at a time
+        // gets no longer than one that sends nothing.
+        if Instant::now() >= give_up {
+            return Err(Bad::TooSlow);
         }
         match tls.read(&mut chunk) {
-            Ok(0) => return None,
+            Ok(0) => return Err(Bad::Unreadable),
             Ok(n) => got.extend_from_slice(&chunk[..n]),
-            Err(e) if waiting(&e) && Instant::now() < give_up => {}
-            Err(_) => return None,
+            Err(e) if waiting(&e) => {}
+            Err(_) => return Err(Bad::Unreadable),
         }
     }
 }
@@ -113,6 +118,9 @@ fn talk(
 ) -> io::Result<()> {
     let mut chunk = [0u8; 2048];
     loop {
+        if shared.shut.load(Ordering::SeqCst) {
+            return Ok(());
+        }
         // Looked at before the mailbox: whoever hangs up has already put
         // the last message in, so it is still sent.
         let hanging_up = phone.hang_up.load(Ordering::SeqCst);
@@ -120,20 +128,43 @@ fn talk(
         if hanging_up {
             return tls.write_all(&channel::close());
         }
-        while let Some((frame, used)) = take(&got, conn, shared)? {
-            got.drain(..used);
-            match frame {
-                FromPhone::Message(bytes) => (shared.report)(Event::FromPhone { conn, bytes }),
-                FromPhone::Ping(payload) => tls.write_all(&channel::pong(&payload))?,
-                FromPhone::Pong => {}
-                FromPhone::Close => return tls.write_all(&channel::close()),
-            }
+        match hear(tls, &mut got, conn, shared)? {
+            Heard::Carry => {}
+            Heard::Closed => return tls.write_all(&channel::close()),
+            Heard::Broken => return last_words(tls, phone),
         }
         match tls.read(&mut chunk) {
             Ok(0) => return Ok(()),
             Ok(n) => got.extend_from_slice(&chunk[..n]),
             Err(e) if waiting(&e) => {}
             Err(e) => return Err(e),
+        }
+    }
+}
+
+enum Heard {
+    Carry,
+    Closed,
+    Broken,
+}
+
+/// Hands on every whole frame that has arrived.
+fn hear(tls: &mut Tls, got: &mut Vec<u8>, conn: ConnId, shared: &Shared) -> io::Result<Heard> {
+    loop {
+        let (frame, used) = match channel::take(got) {
+            Ok(Some(taken)) => taken,
+            Ok(None) => return Ok(Heard::Carry),
+            Err(_) => {
+                (shared.report)(Event::ChannelBroken { conn });
+                return Ok(Heard::Broken);
+            }
+        };
+        got.drain(..used);
+        match frame {
+            FromPhone::Message(bytes) => (shared.report)(Event::FromPhone { conn, bytes }),
+            FromPhone::Ping(payload) => tls.write_all(&channel::pong(&payload))?,
+            FromPhone::Pong => {}
+            FromPhone::Close => return Ok(Heard::Closed),
         }
     }
 }
@@ -146,10 +177,14 @@ fn send_waiting(tls: &mut Tls, mailbox: &std::sync::Mutex<Mailbox>) -> io::Resul
     if waiting.is_empty() { Ok(()) } else { tls.flush() }
 }
 
-/// The next whole frame, or an error once the phone breaks the framing.
-fn take(got: &[u8], conn: ConnId, shared: &Shared) -> io::Result<Option<(FromPhone, usize)>> {
-    channel::take(got).map_err(|violation| {
-        (shared.report)(Event::ChannelBroken { conn });
-        io::Error::other(format!("the phone broke the channel's framing: {violation:?}"))
-    })
+/// After the phone has broken the framing: reads nothing more from it,
+/// waits a moment for whatever it is still to be told, sends that, and
+/// closes.
+fn last_words(tls: &mut Tls, phone: &Phone) -> io::Result<()> {
+    let give_up = Instant::now() + LAST_WORDS_WAIT;
+    while !phone.hang_up.load(Ordering::SeqCst) && Instant::now() < give_up {
+        std::thread::sleep(LOOK_AGAIN);
+    }
+    send_waiting(tls, &phone.mailbox)?;
+    tls.write_all(&channel::close())
 }

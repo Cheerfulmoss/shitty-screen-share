@@ -68,15 +68,16 @@ fn each_stage_has_its_own_words() {
     assert_eq!(said.len(), 10);
 }
 
-// Row B2: typed lines reach the desk as words, in order.
-// BREAK: lines are not read past the first.
+// Row B2: typed lines reach the desk as words, in order. Law L3: when the
+// typing ends, the last word is quit.
+// BREAK: lines are not read past the first, or the end of typing is silent.
 #[test]
-fn typed_lines_arrive_as_words() {
+fn typed_lines_arrive_as_words_and_the_end_of_typing_is_quit() {
     let (send, receive) = mpsc::channel();
     let typed = Cursor::new("allow\nnonsense\nstop\n");
     read_words(typed, move |word| send.send(word).is_ok()).join().unwrap();
     let words: Vec<Word> = receive.iter().collect();
-    assert_eq!(words, [Word::Allow, Word::Unknown, Word::Stop]);
+    assert_eq!(words, [Word::Allow, Word::Unknown, Word::Stop, Word::Quit]);
 }
 
 // Rows G1, G2: the folder holds the certificate, its key and the record,
@@ -137,5 +138,19 @@ fn record_lines_are_added_with_their_time() {
         lines[0].starts_with("20")
             && lines[0].len() == "2026-12-12 01:38:07Z ASKED 192.168.20.198".len()
     );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+// Row G2: a key that others can read is not used.
+// BREAK: a key readable by others is accepted.
+#[test]
+fn a_key_others_can_read_is_refused() {
+    let dir = scratch("open-key");
+    let folder = OwnFolder::at(dir.clone()).unwrap();
+    let addr = Ipv4Addr::new(192, 168, 20, 180);
+    folder.certificate(addr).unwrap();
+    fs::set_permissions(dir.join("key.pem"), fs::Permissions::from_mode(0o644)).unwrap();
+    let refused = folder.certificate(addr).err().expect("the open key was accepted");
+    assert!(refused.to_string().contains("can be read by others"), "{refused}");
     fs::remove_dir_all(dir).unwrap();
 }

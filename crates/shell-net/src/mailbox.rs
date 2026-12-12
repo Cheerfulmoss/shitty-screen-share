@@ -4,7 +4,9 @@ use sss_core::newest::Newest;
 use sss_core::outgoing::Outgoing;
 
 /// Every status waits its turn. Of pictures, only the newest waits: a slow
-/// phone gets the latest screen, not a backlog (rows F1, F2).
+/// phone gets the latest screen, not a backlog (rows F1, F2). A status
+/// throws away the picture waiting before it: once the phone is told the
+/// session's state has changed, an older picture must not follow (row C4).
 pub struct Mailbox {
     statuses: Vec<Outgoing>,
     picture: Newest<Outgoing>,
@@ -17,11 +19,13 @@ impl Default for Mailbox {
 }
 
 impl Mailbox {
-    /// Mutates: adds a status, or replaces the waiting picture.
+    /// Mutates: replaces the waiting picture, or adds a status and drops
+    /// the waiting picture.
     pub fn put(&mut self, message: Outgoing) {
         if message.is_picture() {
             self.picture.put(message);
         } else {
+            self.picture.take();
             self.statuses.push(message);
         }
     }

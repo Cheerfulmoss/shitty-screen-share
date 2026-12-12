@@ -108,6 +108,19 @@ fn a_request_nobody_answers_runs_out() {
     assert_eq!(statuses(&actions), [(PHONE, vec![2, 11])]);
 }
 
+// Rows B5, C2: the 60 seconds are for answering. A live session has no
+// time limit: an hour of ticks does not end it.
+// BREAK: the timer also ends a live session.
+#[test]
+fn a_live_session_does_not_run_out() {
+    let (mut desk, _) = live();
+    for seconds in [59, 60, 61, 3_600] {
+        assert_eq!(desk.handle(Event::Tick, at(seconds)), [], "at {seconds} s");
+    }
+    let actions = desk.handle(Event::Typed(Word::Stop), at(3_601));
+    assert_eq!(ended(&actions), Some(Ending::StoppedOnComputer));
+}
+
 // Row B5: the desktop's dialog has its own 60 seconds, from the approval.
 // BREAK: the wait for the desktop is measured from the request, or is endless.
 #[test]

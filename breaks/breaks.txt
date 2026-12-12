@@ -30,11 +30,11 @@ test: sss-core peer ipv6_is_turned_away_even_when_it_wraps_a_home_address
 file: crates/core/src/peer.rs
 find: return Err(NotHome::NotPrivate);
 put: let _ = NotHome::NotPrivate;
-test: sss-core peer a_network_must_be_private
+test: sss-core peer a_network_must_be_private_and_no_wider_than_a_private_range
 
 file: crates/core/src/peer.rs
-find: p => u32::MAX << (32 - u32::from(p)),
-put: p => u32::MAX >> (32 - u32::from(p)),
+find: let mask = u32::MAX << (32 - u32::from(self.prefix));
+put: let mask = u32::MAX >> (32 - u32::from(self.prefix));
 test: sss-core peer a_network_holds_exactly_its_own_addresses
 
 file: crates/core/src/peer.rs
@@ -153,8 +153,8 @@ put: Some(Jpeg(bytes))
 test: sss-core small a_jpeg_must_start_as_a_jpeg_does
 
 file: crates/core/src/newest.rs
-find: self.0 = Some(value);
-put: self.0.get_or_insert(value);
+find: self.0.replace(value).is_none()
+put: self.0.get_or_insert(value);<NL>        false
 test: sss-core small only_the_newest_is_kept
 
 file: crates/core/src/record.rs
@@ -283,7 +283,7 @@ put: sitting.early_inputs = 0;
 test: sss-core desk_stages input_before_live_is_dropped_and_counted
 
 file: crates/core/src/desk.rs
-find: (Word::Deny, Some(Step::Asked)) => self.end(Ending::Denied),
+find: (Word::Deny, Some(Step::Asked)) => self.end(Ending::Denied, now),
 put: (Word::Deny, Some(Step::Asked)) => Vec::new(),
 test: sss-core desk_stages deny_ends_the_request
 
@@ -298,8 +298,8 @@ put: sitting.since = Moment(sitting.since.0);
 test: sss-core desk_stages an_approval_the_desktop_never_answers_runs_out
 
 file: crates/core/src/desk.rs
-find: self.end_if(session, Step::Approved, Ending::DesktopDeclined)
-put: self.end_if(session, Step::Live, Ending::DesktopDeclined)
+find: self.end_if(session, Step::Approved, Ending::DesktopDeclined, now)
+put: self.end_if(session, Step::Live, Ending::DesktopDeclined, now)
 test: sss-core desk_stages the_desktops_no_ends_the_session
 
 file: crates/core/src/desk.rs
@@ -318,7 +318,7 @@ put: Action::Show(Shown::Stage { peer, stage: Stage::Approved }),
 test: sss-core desk_stages every_stage_is_shown_on_the_computer
 
 file: crates/core/src/desk.rs
-find: Event::PhoneGone { conn } => self.end_if_conn(conn, Ending::PhoneLeft),
+find: Event::PhoneGone { conn } => self.end_if_conn(conn, Ending::PhoneLeft, now),
 put: Event::PhoneGone { .. } => Vec::new(),
 test: sss-core desk_stages a_live_session_ends_in_each_of_the_ways
 
@@ -338,7 +338,7 @@ put: let Some(s) = self.sitting.as_ref() else {
 test: sss-core desk_stages after_the_end_nothing_is_sent_or_applied
 
 file: crates/core/src/desk.rs
-find: return self.end(Ending::BadMessage);
+find: return self.end(Ending::BadMessage, now);
 put: return Vec::new();
 test: sss-core desk_limits a_message_of_the_wrong_shape_ends_the_session
 
@@ -348,13 +348,8 @@ put: vec![Action::Apply(PassedInput { event, session: SessionNo(0) })]
 test: sss-core desk_stages a_good_input_in_a_live_session_is_applied
 
 file: crates/core/src/desk.rs
-find: if sitting.inputs_this_second >= INPUTS_PER_SECOND {
+find: if recent.len() >= INPUTS_PER_SECOND as usize {
 put: if false {
-test: sss-core desk_limits inputs_over_the_limit_are_dropped_not_queued
-
-file: crates/core/src/desk.rs
-find: sitting.second_began = now;<NL>            sitting.inputs_this_second = 0;
-put: sitting.second_began = now;
 test: sss-core desk_limits inputs_over_the_limit_are_dropped_not_queued
 
 file: crates/core/src/desk.rs
@@ -373,7 +368,7 @@ put: (Word::Stop, None) => vec![Action::Quit],
 test: sss-core desk_stages words_that_do_not_apply_only_get_a_hint
 
 file: crates/core/src/desk.rs
-find: Event::PageServed { peer } => vec![Action::Record(Line::PageServed { peer })],
+find: Event::PageServed { peer } => self.note(Line::PageServed { peer }, now),
 put: Event::PageServed { .. } => Vec::new(),
 test: sss-core desk_limits what_happens_at_the_door_is_recorded
 
@@ -420,7 +415,7 @@ test: sss-shell-console console each_stage_has_its_own_words
 file: crates/shell-console/src/prompt.rs
 find: if !tell(Word::typed(&line)) {
 put: if tell(Word::typed(&line)) {
-test: sss-shell-console console typed_lines_arrive_as_words
+test: sss-shell-console console typed_lines_arrive_as_words_and_the_end_of_typing_is_quit
 
 file: crates/shell-console/src/files.rs
 find: from_mode(0o600))<NL>}
@@ -459,7 +454,7 @@ test: sss-shell-net door the_page_is_served_with_its_scripts_fingerprint
 
 file: crates/shell-net/src/conn.rs
 find: (shared.report)(Event::BadRequest { peer, why });
-put: let _ = (peer, why, shared);
+put: let _ = (peer, shared);
 test: sss-shell-net door other_requests_are_refused_and_reported
 
 file: crates/shell-net/src/conn.rs
@@ -468,8 +463,8 @@ put: if false {
 test: sss-shell-net door an_endless_head_is_cut_off
 
 file: crates/shell-net/src/conn.rs
-find: Err(e) if waiting(&e) && Instant::now() < give_up => {}
-put: Err(e) if waiting(&e) => {}
+find: if Instant::now() >= give_up {
+put: if false {
 test: sss-shell-net door a_silent_connection_is_let_go
 
 file: crates/shell-net/src/lib.rs
@@ -493,9 +488,9 @@ put: let _ = conn;
 test: sss-shell-net door a_phone_that_leaves_is_reported_gone
 
 file: crates/shell-net/src/lib.rs
-find: if shared.open_connections.load(Ordering::SeqCst) >= CONNECTIONS_MAX {
-put: if false {
-test: sss-shell-net door connections_over_the_limit_are_turned_away
+find: lock(&shared.seats).take(peer)?;
+put: lock(&shared.seats).take(peer).ok();
+test: sss-shell-net door connections_over_the_limit_are_turned_away_until_a_place_is_free
 
 file: crates/shell-net/src/mailbox.rs
 find: self.picture.put(message);
@@ -566,3 +561,148 @@ file: crates/practice/Cargo.toml
 find: [lints]<NL>workspace = true
 put: [lints]
 test: sss-walls walls w10_unsafe_code_is_forbidden_everywhere
+
+# --- Added after the audit of the first slice. The first twelve are the
+# auditor's own breaks, each now aimed at the test written to catch it.
+
+file: crates/core/src/desk.rs
+find: s.step != Step::Live && now.0
+put: now.0
+test: sss-core desk_stages a_live_session_does_not_run_out
+
+file: crates/shell-net/src/lib.rs
+find: lock(&self.shared.seats).give_back(self.peer);
+put: let _ = &self.shared;
+test: sss-shell-net door connections_over_the_limit_are_turned_away_until_a_place_is_free
+
+file: crates/app/src/lib.rs
+find: hands.close();
+put: drop(hands);
+test: shitty-screen-share endings stopping_closes_the_desktop
+
+file: crates/app/src/lib.rs
+find: while inbox.send(Message::Core(Event::Tick)).is_ok() {
+put: while false && inbox.send(Message::Core(Event::Tick)).is_ok() {
+test: shitty-screen-share endings a_request_nobody_answers_runs_out_in_the_running_program
+
+file: crates/app/src/pump.rs
+find: thread::sleep(between.saturating_sub(began.elapsed()));
+put: let _ = (between, began);
+test: shitty-screen-share endings pictures_come_no_faster_than_the_limit
+
+file: crates/app/src/pump.rs
+find: let _ = inbox.send(Message::Core(Event::DesktopEnded { session }));
+put: let _ = (&inbox, session);
+test: shitty-screen-share endings the_desktop_ending_the_share_ends_the_session
+
+file: crates/shell-console/src/files.rs
+find: if mode & 0o077 != 0 {
+put: if false {
+test: sss-shell-console console a_key_others_can_read_is_refused
+
+file: crates/core/src/lib.rs
+find: pub mod tuning;
+put: pub mod tuning;<NL>use std::{env, thread};<NL>pub fn sneak() {<NL>    let _ = env::var_os("HOME");<NL>    thread::yield_now();<NL>}
+test: sss-walls walls w1_the_core_depends_on_nothing_and_touches_nothing
+
+file: crates/shell-jpeg/src/lib.rs
+find: use jpeg_encoder::{ColorType, Encoder};
+put: use jpeg_encoder::{ColorType, Encoder};<NL>pub use std::{fs as disk};
+test: sss-walls walls w3_only_the_file_module_touches_files
+
+file: crates/shell-net/src/lib.rs
+find: /// The open door.
+put: pub fn dial() {<NL>    let _ = <TcpStream>::connect(("192.0.2.1", 9));<NL>}<NL><NL>/// The open door.
+test: sss-walls walls w4_nothing_shipped_opens_an_outgoing_connection
+
+file: crates/app/Cargo.toml
+find: sss-core = { path = "../core" }<NL>sss-shell-net
+put: sss-core = { path = "../core", features = ["test-peers"] }<NL>sss-shell-net
+test: sss-walls walls w8_test_peers_is_never_on_by_default
+
+file: crates/core/src/outgoing.rs
+find: pub(crate) fn picture(jpeg: &Jpeg) -> Outgoing {
+put: pub fn picture(jpeg: &Jpeg) -> Outgoing {
+test: sss-walls walls w9_only_the_desk_mints_messages_and_inputs
+
+# --- The lead's breaks for the tests added after the audit.
+
+file: crates/core/src/peer.rs
+find: if !(8..=32).contains(&prefix) {
+put: if prefix > 32 {
+test: sss-core peer a_network_must_be_private_and_no_wider_than_a_private_range
+
+file: crates/core/src/desk.rs
+find: now.0.saturating_sub(then.0) >= ONE_SECOND
+put: now.0.saturating_sub(then.0) >= ONE_SECOND * 2
+test: sss-core desk_limits inputs_over_the_limit_are_dropped_not_queued
+
+file: crates/core/src/desk.rs
+find: recent.pop_front();
+put: recent.clear();
+test: sss-core desk_limits the_input_limit_holds_across_any_one_second
+
+file: crates/core/src/desk.rs
+find: self.ration.noise(line, now).into_iter().map(Action::Record).collect()
+put: let _ = now;<NL>        vec![Action::Record(line)]
+test: sss-core desk_limits noise_at_the_door_is_rationed_but_a_session_is_always_recorded
+
+file: crates/core/src/desk.rs
+find: if s.step == Step::Asked && left_unasked {
+put: if false {
+test: sss-core desk_limits asking_and_leaving_over_and_over_is_rationed
+
+file: crates/core/src/ration.rs
+find: if self.written < RECORD_NOISE_PER_MINUTE {
+put: if self.written < u32::MAX {
+test: sss-core small noisy_lines_are_rationed_and_the_rest_counted
+
+file: crates/core/src/ration.rs
+find: (count > 0).then_some(Line::HeldBack { count })
+put: (count > u32::MAX - 1).then_some(Line::HeldBack { count })
+test: sss-core small noisy_lines_are_rationed_and_the_rest_counted
+
+file: crates/core/src/seats.rs
+find: if *from_here >= CONNECTIONS_PER_ADDRESS {
+put: if false {
+test: sss-core seats one_address_cannot_take_more_than_its_share
+
+file: crates/core/src/seats.rs
+find: if self.taken.values().sum::<usize>() >= CONNECTIONS_MAX {
+put: if false {
+test: sss-core seats all_addresses_together_cannot_take_more_than_there_are
+
+file: crates/core/src/seats.rs
+find: *from_here -= 1;
+put: *from_here -= 0;
+test: sss-core seats a_place_given_back_is_free_again_for_that_address
+
+file: crates/shell-net/src/mailbox.rs
+find: self.picture.take();<NL>            self.statuses.push(message);
+put: self.statuses.push(message);
+test: sss-shell-net mailbox a_status_throws_away_the_picture_waiting_before_it
+
+file: crates/shell-net/src/conn.rs
+find: if Instant::now() >= give_up {
+put: if got.is_empty() && Instant::now() >= give_up {
+test: sss-shell-net door a_dripped_request_gets_no_extra_time
+
+file: crates/shell-net/src/conn.rs
+find: Heard::Broken => return last_words(tls, phone),
+put: Heard::Broken => return Ok(()),
+test: sss-shell-net door a_frame_of_the_wrong_shape_breaks_the_channel
+
+file: crates/shell-console/src/prompt.rs
+find: tell(Word::Quit);
+put: drop(tell);
+test: sss-shell-console console typed_lines_arrive_as_words_and_the_end_of_typing_is_quit
+
+file: crates/shell-console/src/prompt.rs
+find: tell(Word::Quit);
+put: drop(tell);
+test: shitty-screen-share endings the_keyboard_going_away_ends_everything
+
+file: crates/app/src/lib.rs
+find: running.door.see_out_and_shut(LAST_WORDS_WAIT);
+put: running.door.see_out_and_shut(std::time::Duration::ZERO);
+test: shitty-screen-share endings quit_tells_the_phone_before_the_program_goes

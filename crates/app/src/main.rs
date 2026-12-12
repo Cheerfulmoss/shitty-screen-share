@@ -4,9 +4,11 @@
 use std::io::{self, BufReader};
 use std::net::Ipv4Addr;
 use std::process::ExitCode;
+use std::time::{Duration, Instant};
 
 use shitty_screen_share::{Parts, run};
 use sss_core::peer::Net;
+use sss_core::signal::Moment;
 use sss_core::tuning::PORT;
 use sss_practice::PracticeDesktop;
 use sss_shell_console::files::OwnFolder;
@@ -47,6 +49,7 @@ fn start(args: Vec<String>) -> io::Result<()> {
         println!("TEST BUILD: this program also answers this computer itself.");
     }
     println!("PRACTICE: sharing a test card, not the real screen.");
+    let started = Instant::now();
     run(Parts {
         desktop: Box::new(PracticeDesktop),
         folder: OwnFolder::open()?,
@@ -54,6 +57,8 @@ fn start(args: Vec<String>) -> io::Result<()> {
         port: PORT,
         typed: Box::new(BufReader::new(io::stdin())),
         console: Box::new(io::stdout()),
+        clock: Box::new(move || Moment(started.elapsed())),
+        tick_every: Duration::from_secs(1),
     })
 }
 

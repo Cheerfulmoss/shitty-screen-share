@@ -14,7 +14,7 @@ use sss_core::desk::Desk;
 use sss_core::peer::{Net, TurnedAway};
 use sss_core::request::Bad;
 use sss_core::signal::{Action, Event, Moment};
-use sss_core::tuning::{CONNECTIONS_MAX, HEAD_MAX, HEAD_WAIT};
+use sss_core::tuning::{CONNECTIONS_PER_ADDRESS, HEAD_MAX, HEAD_WAIT};
 use sss_shell_net::Door;
 use sss_test_phone::{read_frame, read_to_close, send_message};
 
@@ -87,7 +87,8 @@ fn an_endless_head_is_cut_off() {
     assert!(read_to_close(&mut phone).starts_with("HTTP/1.1 400 "));
 }
 
-// Row E2, "Numbers": a phone that sends nothing is let go after HEAD_WAIT.
+// Row E2, "Numbers": a phone that sends nothing more is refused once
+// HEAD_WAIT is up, and the refusal is reported.
 // BREAK: a silent connection is held open for ever.
 #[test]
 fn a_silent_connection_is_let_go() {
@@ -95,14 +96,34 @@ fn a_silent_connection_is_let_go() {
     let mut phone = fixture.phone();
     phone.write_all(b"GET / HTTP/1.1\r\n").unwrap();
     let began = Instant::now();
-    assert_eq!(read_to_close(&mut phone), "");
+    assert!(read_to_close(&mut phone).starts_with("HTTP/1.1 400 "));
     let took = began.elapsed();
     assert!(took >= HEAD_WAIT - Duration::from_millis(200), "closed after only {took:?}");
     assert!(took < HEAD_WAIT + Duration::from_secs(2), "closed only after {took:?}");
+    assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::TooSlow, .. }));
 }
 
-// "How it is put together": HTTPS only.
-// BREAK: a request sent without HTTPS is answered.
+// Row E2, "Numbers": a phone that drips its request a byte at a time gets
+// no longer than one that sends nothing.
+// BREAK: the wait starts again with every byte that arrives.
+#[test]
+fn a_dripped_request_gets_no_extra_time() {
+    let fixture = open(vec![loopback()]);
+    let mut phone = fixture.phone();
+    let began = Instant::now();
+    while began.elapsed() < HEAD_WAIT + Duration::from_secs(3) {
+        if phone.write_all(b"a").and_then(|()| phone.flush()).is_err() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::TooSlow, .. }));
+    let took = began.elapsed();
+    assert!(took < HEAD_WAIT + Duration::from_secs(2), "held for {took:?}");
+}
+
+// "How it is put together": HTTPS only. Row G3: the refusal is reported.
+// BREAK: a request sent without HTTPS is answered, or leaves no trace.
 #[test]
 fn a_request_without_https_gets_no_page() {
     let fixture = open(vec![loopback()]);
@@ -110,7 +131,7 @@ fn a_request_without_https_gets_no_page() {
     let _ = stream.write_all(fixture.page_request().as_bytes());
     let answer = read_to_close(&mut stream);
     assert!(!answer.contains("HTTP/1.1"), "{answer}");
-    fixture.no_event_for(Duration::from_millis(300));
+    assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::Unreadable, .. }));
 }
 
 // Row E1 and the channel: asking, a status out, an input in, hanging up.
@@ -139,15 +160,22 @@ fn the_channel_carries_messages_both_ways_and_ends_cleanly() {
     assert!(matches!(fixture.next_event(), Event::PhoneGone { conn: c } if c == conn));
 }
 
-// Row E3 at the door: a frame of the wrong shape breaks the channel.
-// BREAK: a broken frame is skipped and the channel carries on.
+// Row E3 at the door: a frame of the wrong shape breaks the channel, and
+// the phone is still told why before the door closes.
+// BREAK: a broken frame is skipped, or the phone is cut off without a word.
 #[test]
 fn a_frame_of_the_wrong_shape_breaks_the_channel() {
     let fixture = open(vec![loopback()]);
+    let mut desk = Desk::new();
     let mut phone = fixture.channel();
-    let Event::Ask { conn, .. } = fixture.next_event() else { panic!("no ask") };
+    let Event::Ask { conn, peer } = fixture.next_event() else { panic!("no ask") };
+    decide(&mut desk, &fixture.door, Event::Ask { conn, peer });
+    assert_eq!(read_frame(&mut phone), (2, vec![2, 1]));
     phone.write_all(&[0x82, 0x01, 0x07]).unwrap();
     assert!(matches!(fixture.next_event(), Event::ChannelBroken { conn: c } if c == conn));
+    decide(&mut desk, &fixture.door, Event::ChannelBroken { conn });
+    assert_eq!(read_frame(&mut phone), (2, vec![2, 16]));
+    assert_eq!(read_frame(&mut phone), (8, vec![0x03, 0xE8]));
     assert!(matches!(fixture.next_event(), Event::PhoneGone { conn: c } if c == conn));
 }
 
@@ -162,17 +190,22 @@ fn a_phone_that_leaves_is_reported_gone() {
     assert!(matches!(fixture.next_event(), Event::PhoneGone { conn: c } if c == conn));
 }
 
-// "Numbers": connections served at once.
-// BREAK: the limit on open connections is not enforced.
+// "Numbers": one address may hold 3 connections. The fourth is turned
+// away; once the others are let go, the address is served again.
+// BREAK: the limit is not enforced, or a place is never given back.
 #[test]
-fn connections_over_the_limit_are_turned_away() {
+fn connections_over_the_limit_are_turned_away_until_a_place_is_free() {
     let fixture = open(vec![loopback()]);
-    let held: Vec<_> = (0..CONNECTIONS_MAX).map(|_| fixture.tcp()).collect();
+    let held: Vec<_> = (0..CONNECTIONS_PER_ADDRESS).map(|_| fixture.tcp()).collect();
     std::thread::sleep(Duration::from_millis(300));
     let mut extra = fixture.tcp();
     assert_eq!(read_to_close(&mut extra), "");
     let event = fixture.next_event();
-    let why = TurnedAway::TooManyConnections;
+    let why = TurnedAway::TooManyFromThisAddress;
     assert!(matches!(event, Event::TurnedAway { why: w, .. } if w == why), "{event:?}");
     drop(held);
+    for _ in 0..CONNECTIONS_PER_ADDRESS {
+        assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::Unreadable, .. }));
+    }
+    assert!(fixture.ask(&fixture.page_request()).starts_with("HTTP/1.1 200 OK"));
 }

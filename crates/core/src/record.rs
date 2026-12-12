@@ -24,15 +24,42 @@ pub enum Ending {
 /// One line of the record.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Line {
-    Listening { host: String },
-    TurnedAway { addr: IpAddr, why: TurnedAway },
-    BadRequest { peer: LanPeer, why: Bad },
-    PageServed { peer: LanPeer },
-    Asked { peer: LanPeer },
-    Busy { peer: LanPeer },
-    Allowed { peer: LanPeer },
-    Live { peer: LanPeer },
-    Ended { peer: LanPeer, why: Ending, early_inputs: u32, dropped_inputs: u32 },
+    Listening {
+        host: String,
+    },
+    TurnedAway {
+        addr: IpAddr,
+        why: TurnedAway,
+    },
+    BadRequest {
+        peer: LanPeer,
+        why: Bad,
+    },
+    PageServed {
+        peer: LanPeer,
+    },
+    Asked {
+        peer: LanPeer,
+    },
+    Busy {
+        peer: LanPeer,
+    },
+    Allowed {
+        peer: LanPeer,
+    },
+    Live {
+        peer: LanPeer,
+    },
+    Ended {
+        peer: LanPeer,
+        why: Ending,
+        early_inputs: u32,
+        dropped_inputs: u32,
+    },
+    /// Lines left out of the last minute, to keep the record small.
+    HeldBack {
+        count: u32,
+    },
     Stopping,
 }
 
@@ -53,6 +80,9 @@ impl fmt::Display for Line {
                  inputs over the limit: {dropped_inputs})",
                 peer.addr()
             ),
+            Line::HeldBack { count } => {
+                write!(f, "HELD-BACK {count} more lines like the above in the last minute")
+            }
             Line::Stopping => write!(f, "STOPPING"),
         }
     }

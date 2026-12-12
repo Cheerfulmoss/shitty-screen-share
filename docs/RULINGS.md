@@ -157,3 +157,34 @@ Reading (lead): anything the tool shows that has a look (first of all the phone'
 is themed as a hologram: iridescent foil, shifting colour, and details of its own rather
 than a stock dark page. It still has to stay readable, and still loads nothing from
 outside.
+
+## A1. Audit of the first slice: no merge yet
+When: 2026-12-12, after the first push of the code.
+
+The auditor (an agent that did not write the code) attacked the running program from
+outside, read the tests against the design, and added 12 breaks. Outcome:
+
+- Nothing got a frame, or had an input applied, without `allow`. Nothing crashed the
+  program. 57 request-smuggling cases, 23 handshake cases and every malformed frame
+  were refused.
+- All 12 of the auditor's breaks survived: 12 places where a test did not mean what it
+  claimed, five of them in the wall tests.
+- Row C4 was broken in the running program: a picture could follow the ending status
+  when the phone was slow.
+- One device on the network could keep every phone out by holding all eight
+  connections, and could grow the record by about 1.4 MB a second.
+- A live session outlived the console (end of typed input), against law L3.
+- Ctrl+C ends the session only by killing the program: no ENDED line is written.
+
+The lead's fixes follow in the code and in design 01, "Changes after the audit". The
+Ctrl+C finding needs the owner's ruling and is open question D1.8.
+
+## R9. A reviewer reads the code
+When: 2026-12-12 12:40.
+
+> One of the reviewers should definitely be reading the code, for correctness, structure,
+> and cleanliness
+
+Reading (lead): every step is reviewed by at least one agent whose whole job is reading
+the code itself and judging whether it is correct, well structured and clean. This is
+beside the auditor who attacks from outside and checks the tests, not instead of it.

@@ -8,13 +8,16 @@ use std::io::{self, BufRead, Write};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use sss_core::desk::{Desk, SessionNo};
 use sss_core::desktop::{Desktop, Hands, Opened};
+use sss_core::frame::Jpeg;
+use sss_core::newest::Newest;
 use sss_core::peer::Net;
 use sss_core::record::Line;
 use sss_core::signal::{Action, Event, Moment};
+use sss_core::tuning::LAST_WORDS_WAIT;
 use sss_shell_console::files::OwnFolder;
 use sss_shell_console::prompt::read_words;
 use sss_shell_console::wording::wording;
@@ -29,13 +32,29 @@ pub struct Parts {
     pub port: u16,
     pub typed: Box<dyn BufRead + Send>,
     pub console: Box<dyn Write + Send>,
+    /// The time since the program started. The program's only clock.
+    pub clock: Box<dyn Fn() -> Moment + Send>,
+    /// How often the desk is told that time has passed.
+    pub tick_every: Duration,
 }
+
+/// The newest picture waiting for the desk, and the session it is from.
+type Waiting = Arc<Mutex<Newest<(SessionNo, Jpeg)>>>;
 
 /// What reaches the main loop.
 enum Message {
     Core(Event),
-    Opened { session: SessionNo, opened: Opened },
-    Declined { session: SessionNo, why: String },
+    Opened {
+        session: SessionNo,
+        opened: Opened,
+    },
+    Declined {
+        session: SessionNo,
+        why: String,
+    },
+    /// A picture is in the waiting place. Only one of these is ever in
+    /// the queue, so a stalled loop cannot pile pictures up.
+    PictureWaiting,
 }
 
 struct Running {
@@ -44,29 +63,37 @@ struct Running {
     console: Box<dyn Write + Send>,
     desktop: Arc<Mutex<Box<dyn Desktop>>>,
     hands: HashMap<SessionNo, Box<dyn Hands>>,
+    picture: Waiting,
     inbox: Sender<Message>,
 }
 
 /// Runs until `quit` is typed. Mutates the world: this is the program.
 pub fn run(parts: Parts) -> io::Result<()> {
     let (inbox, messages) = mpsc::channel();
-    let mut running = Running::start(parts.desktop, parts.folder, parts.console, &inbox, {
-        (parts.network, parts.port)
-    })?;
+    let mut running = Running {
+        door: open_door(&parts.folder, parts.network, parts.port, &inbox)?,
+        folder: parts.folder,
+        console: parts.console,
+        desktop: Arc::new(Mutex::new(parts.desktop)),
+        hands: HashMap::new(),
+        picture: Arc::new(Mutex::new(Newest::empty())),
+        inbox: inbox.clone(),
+    };
     running.greet()?;
     let for_words = inbox.clone();
     read_words(parts.typed, move |word| for_words.send(Message::Core(Event::Typed(word))).is_ok());
+    let tick_every = parts.tick_every;
     thread::spawn(move || {
         while inbox.send(Message::Core(Event::Tick)).is_ok() {
-            thread::sleep(Duration::from_secs(1));
+            thread::sleep(tick_every);
         }
     });
-    let started = Instant::now();
     let mut desk = Desk::new();
     for message in messages {
-        let event = running.take_in(message)?;
-        for action in desk.handle(event, Moment(started.elapsed())) {
+        let Some(event) = running.take_in(message)? else { continue };
+        for action in desk.handle(event, (parts.clock)()) {
             if action == Action::Quit {
+                running.door.see_out_and_shut(LAST_WORDS_WAIT);
                 return Ok(());
             }
             running.carry_out(action)?;
@@ -75,35 +102,26 @@ pub fn run(parts: Parts) -> io::Result<()> {
     Ok(())
 }
 
-impl Running {
-    /// Makes the certificate if need be and opens the door.
-    fn start(
-        desktop: Box<dyn Desktop>,
-        folder: OwnFolder,
-        console: Box<dyn Write + Send>,
-        inbox: &Sender<Message>,
-        (network, port): (Net, u16),
-    ) -> io::Result<Running> {
-        let certificate = folder.certificate(network.addr())?;
-        let opening = Opening {
-            listen_on: network,
-            nets: vec![network],
-            port,
-            certificate: certificate.certificate,
-            key: certificate.key,
-        };
-        let for_door = inbox.clone();
-        let door = Door::open(opening, move |event| drop(for_door.send(Message::Core(event))))?;
-        Ok(Running {
-            door,
-            folder,
-            console,
-            desktop: Arc::new(Mutex::new(desktop)),
-            hands: HashMap::new(),
-            inbox: inbox.clone(),
-        })
-    }
+/// Makes the certificate if need be and opens the door on the one network.
+fn open_door(
+    folder: &OwnFolder,
+    network: Net,
+    port: u16,
+    inbox: &Sender<Message>,
+) -> io::Result<Door> {
+    let certificate = folder.certificate(network.addr())?;
+    let opening = Opening {
+        listen_on: network,
+        nets: vec![network],
+        port,
+        certificate: certificate.certificate,
+        key: certificate.key,
+    };
+    let inbox = inbox.clone();
+    Door::open(opening, move |event| drop(inbox.send(Message::Core(event))))
+}
 
+impl Running {
     fn greet(&mut self) -> io::Result<()> {
         let host = self.door.host().to_owned();
         writeln!(self.console, "On the phone, open  https://{host}")?;
@@ -113,17 +131,21 @@ impl Running {
 
     /// Turns a message into the event the desk is told. Keeps the hands of
     /// a desktop that opened, so the desk's next word can reach them.
-    fn take_in(&mut self, message: Message) -> io::Result<Event> {
+    fn take_in(&mut self, message: Message) -> io::Result<Option<Event>> {
         Ok(match message {
-            Message::Core(event) => event,
+            Message::Core(event) => Some(event),
             Message::Opened { session, opened } => {
                 self.hands.insert(session, opened.hands);
-                pump::start(opened.screen, session, self.inbox.clone());
-                Event::DesktopOpened { session }
+                pump::start(opened.screen, session, self.picture.clone(), self.inbox.clone());
+                Some(Event::DesktopOpened { session })
             }
             Message::Declined { session, why } => {
                 writeln!(self.console, "The screen was not shared: {why}")?;
-                Event::DesktopDeclined { session }
+                Some(Event::DesktopDeclined { session })
+            }
+            Message::PictureWaiting => {
+                let waiting = self.picture.lock().ok().and_then(|mut place| place.take());
+                waiting.map(|(session, jpeg)| Event::Picture { session, jpeg })
             }
         })
     }
@@ -156,12 +178,12 @@ impl Running {
         let (desktop, inbox) = (self.desktop.clone(), self.inbox.clone());
         thread::spawn(move || {
             let answer = match desktop.lock() {
-                Ok(mut desktop) => desktop.open(),
-                Err(_) => return,
+                Ok(mut desktop) => desktop.open().map_err(|declined| declined.0),
+                Err(_) => Err("the desktop part failed earlier and cannot be asked".to_owned()),
             };
             let _ = inbox.send(match answer {
                 Ok(opened) => Message::Opened { session, opened },
-                Err(declined) => Message::Declined { session, why: declined.0 },
+                Err(why) => Message::Declined { session, why },
             });
         });
     }

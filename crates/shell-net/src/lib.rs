@@ -9,17 +9,18 @@ mod tls;
 use std::collections::HashMap;
 use std::io;
 use std::net::{SocketAddr, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use rustls::ServerConfig;
 use sss_core::channel::base64;
 use sss_core::outgoing::Outgoing;
 use sss_core::page;
 use sss_core::peer::{LanPeer, Net, TurnedAway};
+use sss_core::seats::Seats;
 use sss_core::signal::{ConnId, Event};
-use sss_core::tuning::CONNECTIONS_MAX;
 
 use crate::mailbox::Mailbox;
 
@@ -48,7 +49,8 @@ struct Shared {
     script_hash: String,
     report: Box<dyn Fn(Event) + Send + Sync>,
     phones: Mutex<HashMap<ConnId, Arc<Phone>>>,
-    open_connections: AtomicUsize,
+    seats: Mutex<Seats>,
+    shut: AtomicBool,
     next_conn: AtomicU64,
 }
 
@@ -74,7 +76,8 @@ impl Door {
             script_hash: base64(script.as_ref()),
             report: Box::new(report),
             phones: Mutex::new(HashMap::new()),
-            open_connections: AtomicUsize::new(0),
+            seats: Mutex::new(Seats::new()),
+            shut: AtomicBool::new(false),
             next_conn: AtomicU64::new(1),
         });
         let for_thread = shared.clone();
@@ -103,6 +106,17 @@ impl Door {
             phone.hang_up.store(true, Ordering::SeqCst);
         }
     }
+
+    /// Waits, for at most `wait`, until every channel has closed, so that
+    /// the last messages have left; then shuts the door for good. Nothing
+    /// is sent or answered after this returns.
+    pub fn see_out_and_shut(&self, wait: Duration) {
+        let give_up = Instant::now() + wait;
+        while Instant::now() < give_up && !lock(&self.shared.phones).is_empty() {
+            thread::sleep(Duration::from_millis(5));
+        }
+        self.shared.shut.store(true, Ordering::SeqCst);
+    }
 }
 
 impl Shared {
@@ -123,6 +137,9 @@ fn accept_all(listener: &TcpListener, shared: &Arc<Shared>) {
         let Ok(addr) = stream.peer_addr() else {
             continue;
         };
+        if shared.shut.load(Ordering::SeqCst) {
+            return;
+        }
         match admit(addr, shared) {
             Ok(peer) => start(stream, peer, shared),
             // Dropping the stream closes it. Not one byte of it was read.
@@ -133,20 +150,28 @@ fn accept_all(listener: &TcpListener, shared: &Arc<Shared>) {
 
 fn admit(addr: SocketAddr, shared: &Shared) -> Result<LanPeer, TurnedAway> {
     let peer = LanPeer::admit(addr.ip(), &shared.nets)?;
-    if shared.open_connections.load(Ordering::SeqCst) >= CONNECTIONS_MAX {
-        return Err(TurnedAway::TooManyConnections);
-    }
+    lock(&shared.seats).take(peer)?;
     Ok(peer)
 }
 
-fn start(stream: TcpStream, peer: LanPeer, shared: &Arc<Shared>) {
-    shared.open_connections.fetch_add(1, Ordering::SeqCst);
-    let for_thread = shared.clone();
-    let spawned = thread::Builder::new().name("connection".into()).spawn(move || {
-        conn::serve(stream, peer, &for_thread);
-        for_thread.open_connections.fetch_sub(1, Ordering::SeqCst);
-    });
-    if spawned.is_err() {
-        shared.open_connections.fetch_sub(1, Ordering::SeqCst);
+/// A place at the door. Given back when dropped, however the connection
+/// ends, so a failure in one connection cannot use a place up for good.
+struct Seat {
+    peer: LanPeer,
+    shared: Arc<Shared>,
+}
+
+impl Drop for Seat {
+    fn drop(&mut self) {
+        lock(&self.shared.seats).give_back(self.peer);
     }
+}
+
+fn start(stream: TcpStream, peer: LanPeer, shared: &Arc<Shared>) {
+    let seat = Seat { peer, shared: shared.clone() };
+    // If the thread cannot start, the closure is dropped and the place
+    // with it.
+    let _ = thread::Builder::new()
+        .name("connection".into())
+        .spawn(move || conn::serve(stream, seat.peer, &seat.shared));
 }

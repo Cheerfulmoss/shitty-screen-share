@@ -66,10 +66,11 @@ fn a_jpeg_must_start_as_a_jpeg_does() {
 fn only_the_newest_is_kept() {
     let mut slot = Newest::empty();
     assert_eq!(slot.take(), None::<u8>);
-    slot.put(1);
-    slot.put(2);
+    assert!(slot.put(1), "the place was empty");
+    assert!(!slot.put(2), "the place was not empty");
     assert_eq!(slot.take(), Some(2));
     assert_eq!(slot.take(), None);
+    assert!(slot.put(3));
 }
 
 // Row G3: the time on a record line. Known moments:
@@ -137,4 +138,35 @@ fn the_page_has_words_for_every_status_the_desk_sends() {
         // Every ending is 10 or more: that is how the page knows it is over.
         assert!(code <= 3 || code >= 10);
     }
+}
+
+// "Numbers": 60 noisy lines a minute are written; the rest of that minute
+// are counted, and the count is written when the next minute starts.
+// BREAK: the ration is not enforced, or what was left out is not counted.
+#[test]
+fn noisy_lines_are_rationed_and_the_rest_counted() {
+    use std::time::Duration;
+
+    use sss_core::ration::Ration;
+    use sss_core::signal::Moment;
+    use sss_core::tuning::RECORD_NOISE_PER_MINUTE;
+
+    assert_eq!(RECORD_NOISE_PER_MINUTE, 60);
+    let at = |seconds: u64| Moment(Duration::from_secs(seconds));
+    let noise = || Line::TurnedAway {
+        addr: "8.8.8.8".parse().unwrap(),
+        why: sss_core::peer::TurnedAway::NotPrivate,
+    };
+    let mut ration = Ration::default();
+    for n in 0..60 {
+        assert_eq!(ration.noise(noise(), at(1)), [noise()], "line {n}");
+    }
+    for _ in 0..7 {
+        assert_eq!(ration.noise(noise(), at(59)), []);
+    }
+    assert_eq!(ration.roll(at(59)), None);
+    assert_eq!(ration.noise(noise(), at(60)), [Line::HeldBack { count: 7 }, noise()]);
+    assert_eq!(ration.roll(at(119)), None);
+    assert_eq!(ration.roll(at(120)), None, "nothing was left out of the second minute");
+    assert_eq!(Line::HeldBack { count: 7 }.to_string().split(' ').next(), Some("HELD-BACK"));
 }

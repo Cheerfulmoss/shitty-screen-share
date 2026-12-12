@@ -23,6 +23,7 @@ pub enum TurnedAway {
     NotPrivate,
     NotOnOurNetworks,
     TooManyConnections,
+    TooManyFromThisAddress,
 }
 
 /// True for the address ranges a home network uses. Pure.
@@ -31,9 +32,11 @@ fn is_home(addr: Ipv4Addr) -> bool {
 }
 
 impl Net {
-    /// Pure. Refuses anything that is not a private network.
+    /// Pure. Refuses anything that is not a private network. The prefix
+    /// must be 8 to 32: no home network is wider, and a wider one would
+    /// reach across several private ranges at once.
     pub fn new(addr: Ipv4Addr, prefix: u8) -> Result<Net, NotHome> {
-        if prefix > 32 {
+        if !(8..=32).contains(&prefix) {
             return Err(NotHome::BadPrefix);
         }
         if !is_home(addr) {
@@ -49,10 +52,7 @@ impl Net {
 
     /// Whether `other` is inside this network. Pure.
     pub fn holds(&self, other: Ipv4Addr) -> bool {
-        let mask = match self.prefix {
-            0 => 0,
-            p => u32::MAX << (32 - u32::from(p)),
-        };
+        let mask = u32::MAX << (32 - u32::from(self.prefix));
         u32::from(self.addr) & mask == u32::from(other) & mask
     }
 }

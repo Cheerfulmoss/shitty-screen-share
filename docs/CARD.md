@@ -47,6 +47,7 @@ interruption, with the latest entries of `RULINGS.md` and your own notes.
 
 - A non-author audits: tests read against the design, the running program attacked
   from outside, extra breaks where a test looks weak. Any survivor: no merge.
+- A second non-author reads the code itself: correct, well structured, clean (R9).
 - Size limits, full tests, no `[DEBUG]` or `[WIP]`, protected documents unchanged.
 
 ## The report

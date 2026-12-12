@@ -10,9 +10,10 @@ impl<T> Newest<T> {
         Newest(None)
     }
 
-    /// Mutates: whatever was waiting is dropped.
-    pub fn put(&mut self, value: T) {
-        self.0 = Some(value);
+    /// Mutates: whatever was waiting is dropped. Says whether the place
+    /// was empty before.
+    pub fn put(&mut self, value: T) -> bool {
+        self.0.replace(value).is_none()
     }
 
     /// Mutates: takes the value out, leaving nothing.

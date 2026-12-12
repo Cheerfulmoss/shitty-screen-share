@@ -43,6 +43,10 @@ pub enum Bad {
     Origin,
     NotAnUpgrade,
     Key,
+    /// The whole head did not arrive in time.
+    TooSlow,
+    /// Nothing readable arrived: not HTTPS, or closed before a request.
+    Unreadable,
 }
 
 enum Target {

@@ -13,27 +13,44 @@ fn manifest(part: &str) -> String {
     read(&root().join("crates").join(part).join("Cargo.toml"))
 }
 
-/// Every place in a part's shipped code that names one of `needles`,
-/// leaving out files for which `allowed` says yes.
-fn naming(part: &str, needles: &[&str], allowed: impl Fn(&Path) -> bool) -> Vec<String> {
+/// Every place in a part's shipped code that uses one of `names` as a
+/// word of its own, leaving out files for which `allowed` says yes. Going
+/// by whole words catches a name however it is brought in: spelled out,
+/// in a grouped `use`, or renamed.
+fn naming(part: &str, names: &[&str], allowed: impl Fn(&Path) -> bool) -> Vec<String> {
     let mut found = Vec::new();
     for file in source_of(part).into_iter().filter(|f| !allowed(f)) {
         let code = code_only(&read(&file));
         for (number, line) in code.lines().enumerate() {
-            for needle in needles.iter().filter(|n| line.contains(**n)) {
-                found.push(format!("{}:{} names {needle}", name_of(&file), number + 1));
+            let words = line.split(|c: char| !c.is_alphanumeric() && c != '_');
+            for word in words.filter(|word| names.contains(word)) {
+                found.push(format!("{}:{} names {word}", name_of(&file), number + 1));
             }
         }
     }
     found
 }
 
-const FILE_SYSTEM: [&str; 5] = ["std::fs", "fs::", "OpenOptions", "File::", "std::path"];
-const OUTGOING: [&str; 5] =
-    ["TcpStream::connect", "UdpSocket", ".connect(", "ToSocketAddrs", "connect_timeout"];
+/// Every place in a part's shipped code that holds one of `texts`.
+fn holding(part: &str, texts: &[&str], allowed: impl Fn(&Path) -> bool) -> Vec<String> {
+    let mut found = Vec::new();
+    for file in source_of(part).into_iter().filter(|f| !allowed(f)) {
+        let code = code_only(&read(&file));
+        for (number, line) in code.lines().enumerate() {
+            for text in texts.iter().filter(|text| line.contains(**text)) {
+                found.push(format!("{}:{} holds {text}", name_of(&file), number + 1));
+            }
+        }
+    }
+    found
+}
+
+const FILE_SYSTEM: [&str; 8] =
+    ["fs", "File", "OpenOptions", "DirBuilder", "Path", "PathBuf", "read_dir", "read_to_string"];
+const OUTGOING: [&str; 4] = ["connect", "connect_timeout", "UdpSocket", "ToSocketAddrs"];
 const SOCKETS: [&str; 3] = ["TcpStream", "TcpListener", "UdpSocket"];
-const OWN_CLOCK: [&str; 3] = ["SystemTime", "Instant", "std::thread"];
-const OUTSIDE_WORLD: [&str; 2] = ["std::process", "std::env"];
+const OWN_CLOCK: [&str; 4] = ["SystemTime", "Instant", "thread", "sleep"];
+const OUTSIDE_WORLD: [&str; 3] = ["process", "env", "Command"];
 
 // Row W1.
 // BREAK: the core takes on a library, a socket, a file or a clock.
@@ -154,19 +171,23 @@ fn w7_no_leftovers() {
 
 // Row W8 (law L1): the switch that lets this computer count as a home
 // network is off unless a test, or someone building by hand, turns it on.
+// A manifest may name it in two places only: where a part defines its own
+// switch of that name, and under its test-only dependencies.
 // BREAK: the test-peers feature is turned on by default or by a shipped part.
 #[test]
 fn w8_test_peers_is_never_on_by_default() {
     for part in SHIPPED {
         let text = manifest(part);
-        let features = manifest_section(&text, "features");
-        assert!(!features.contains(&"default".to_owned()), "{part} has default features");
-        for line in text.lines().filter(|l| l.contains("test-peers") && !l.trim().starts_with('#'))
-        {
-            let own_feature = line.starts_with("test-peers = [");
-            let in_dev =
-                text.split_once("[dev-dependencies]").is_some_and(|(_, dev)| dev.contains(line));
-            assert!(own_feature || in_dev, "{part}: {line}");
+        assert!(!manifest_section(&text, "features").contains(&"default".to_owned()), "{part}");
+        let mut section = "";
+        for line in text.lines().map(str::trim) {
+            if line.starts_with('[') {
+                section = line;
+            } else if line.contains("test-peers") && !line.starts_with('#') {
+                let own_switch = section == "[features]" && line.starts_with("test-peers = [");
+                let for_tests = section == "[dev-dependencies]";
+                assert!(own_switch || for_tests, "{part}, under {section}: {line}");
+            }
         }
     }
     for file in [".github/workflows/build.yml", "README.md", "x"] {
@@ -175,16 +196,27 @@ fn w8_test_peers_is_never_on_by_default() {
 }
 
 // Row W9 (law L2): only the desk can make what reaches the phone's
-// channel or the pointer.
-// BREAK: some other module makes an outgoing message or a passed input.
+// channel or the pointer. The makers are closed to other crates, and
+// inside the core only the desk calls them.
+// BREAK: some other module makes an outgoing message or a passed input,
+// or a maker is opened to other crates.
 #[test]
 fn w9_only_the_desk_mints_messages_and_inputs() {
-    let minting = ["Outgoing::status(", "Outgoing::picture(", "Outgoing {", "PassedInput {"];
-    let desk = [root().join("crates/core/src/desk.rs"), root().join("crates/core/src/outgoing.rs")];
+    let desk = root().join("crates/core/src/desk.rs");
+    let outgoing = root().join("crates/core/src/outgoing.rs");
+    let calls = ["Outgoing::status(", "Outgoing::picture(", "PassedInput {"];
     for part in SHIPPED {
-        let found = naming(part, &minting, |file| desk.iter().any(|d| d == file));
-        assert_eq!(found, Vec::<String>::new());
+        assert_eq!(holding(part, &calls, |file| file == desk), Vec::<String>::new());
+        assert_eq!(holding(part, &["Outgoing {"], |file| file == outgoing), Vec::<String>::new());
     }
+    let makers = code_only(&read(&outgoing));
+    assert!(makers.contains("pub(crate) fn status(") && makers.contains("pub(crate) fn picture("));
+    let open = ["pub fn status(", "pub fn picture(", "pub bytes", "pub event", "pub session"];
+    assert_eq!(
+        holding("core", &open, |file| file != desk && file != outgoing),
+        Vec::<String>::new()
+    );
+    assert_eq!(holding("core", &open, |file| file == desk || file == outgoing).len(), 0);
 }
 
 // Row W10: no part may use `unsafe`.

@@ -16,6 +16,8 @@ Rulings are in `RULINGS.md`; `R4` below means ruling R4 there.
 - **Lead:** Claude, in the owner's conversation. Plans, briefs, checks, merges, and is
   the only writer of the protected documents.
 - **Auditor:** an agent the lead starts, one per step (R7).
+- **Code reviewer:** an agent the lead starts, one per step, that reads the code for
+  correctness, structure and cleanliness (R9).
 - **Worker:** an agent the lead starts only when the owner has said so.
 
 ## What is being built
