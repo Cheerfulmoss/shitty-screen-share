@@ -179,8 +179,8 @@ pub fn refusal(bad: Bad) -> Vec<u8> {
 /// HTTPS. The address is this program's own, never one the request named.
 pub fn https_redirect(host: &str) -> Vec<u8> {
     format!(
-        "HTTP/1.1 301 Moved Permanently\r\nLocation: https://{host}/\r\n\
-         Content-Length: 0\r\nConnection: close\r\n\r\n"
+        "HTTP/1.1 307 Temporary Redirect\r\nLocation: https://{host}/\r\n\
+         Cache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
     )
     .into_bytes()
 }

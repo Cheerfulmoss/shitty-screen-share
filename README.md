@@ -28,8 +28,12 @@ to continue. The terminal then asks whether to let the phone in:
 | `stop` | end the session that is running |
 | `quit` | end the session and close the program |
 
+Ctrl+C does the same as `quit`. If closing takes more than three seconds, or you press
+Ctrl+C again, the program is cut off at once.
+
 If the computer is on more than one home network, name the one to serve:
 `--network 192.168.20.180/24` (this computer's address on it, and its prefix).
+`--port 9000` listens on another port than 8443.
 
 The program keeps three files of its own in `~/.config/shitty-screen-share/`: its
 certificate, the key for it, and `record.log`, one line for everything that was asked,

@@ -218,3 +218,37 @@ then speaks plain HTTP to a port that only speaks HTTPS, gets an HTTPS error bac
 cannot read it, while laptop browsers switch to HTTPS by themselves. Not confirmed: the
 lead has no iPhone. Change made: a plain-HTTP request is now answered with a redirect
 to the same address over HTTPS (design 01, row E9).
+
+## O2. The phone works
+When: 2026-12-12 14:11 and 14:12.
+
+> Yup! Seems to work, safari is a but temperamental
+
+> Temperamental cause I needed to reload it a couple times to presumably not load an
+> incorrectly cached website. After connecting everything seems to work
+
+Reading (lead): the cause in O1 is confirmed: with `https://` the iPhone connects. The
+whole practice path works on the owner's iPhone: certificate warning, page, approval,
+test card, touch. This answers open question D1.6: Safari on the iPhone does open the
+channel to a self-made certificate. Safari held on to the earlier failed load for a
+couple of reloads. Change made: the redirect from plain HTTP is now a temporary one that
+says not to be stored, so the phone cannot hold on to it either.
+
+## R10. Ctrl+C, main, the KDE part
+When: 2026-12-12 14:12.
+
+> 1) It should try, but if it takes too long for a client or something to respond it
+> just cuts it off, 2) Sure, 3) Yup.
+
+The three questions these answer, as the lead asked them: "Ctrl+C: should it end a
+session cleanly? That needs one more small library, which I'd check first." "`main`:
+should this branch go onto it?" "KDE part: shall I start it next?"
+
+Reading (lead):
+
+1. D1.8 ruled. Ctrl+C ends the session the clean way (the phone is told, the record
+   gets its line), but never waits long: whatever has not finished in a short, fixed
+   time is cut off, and a second Ctrl+C ends the program at once. The library for it is
+   allowed once checked.
+2. The work goes onto `main`.
+3. The KDE part is next. Its design comes first.

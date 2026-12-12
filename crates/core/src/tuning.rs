@@ -56,6 +56,10 @@ pub const FRAME_LONGEST_SIDE: u32 = 1_600;
 /// waits to leave.
 pub const LOOK_AGAIN: Duration = Duration::from_millis(5);
 
+/// How long the program may take to close after Ctrl+C before it is cut
+/// off (ruling R10).
+pub const CLOSING_WAIT: Duration = Duration::from_secs(3);
+
 /// How long the door waits before asking the system again, after the
 /// system would not hand over a connection.
 pub const ACCEPT_PAUSE: Duration = Duration::from_millis(50);

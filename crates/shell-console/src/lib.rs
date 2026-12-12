@@ -5,4 +5,5 @@
 pub mod files;
 pub mod networks;
 pub mod prompt;
+pub mod signals;
 pub mod wording;

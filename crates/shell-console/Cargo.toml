@@ -9,3 +9,4 @@ workspace = true
 
 [dependencies]
 sss-core = { path = "../core" }
+signal-hook = "0.4.6"

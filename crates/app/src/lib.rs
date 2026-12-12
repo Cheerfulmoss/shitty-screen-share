@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
+use sss_core::console::Word;
 use sss_core::desk::{Desk, SessionNo};
 use sss_core::desktop::{Desktop, Hands, Opened};
 use sss_core::frame::Jpeg;
@@ -20,6 +21,7 @@ use sss_core::signal::{Action, Event, Moment};
 use sss_core::tuning::LAST_WORDS_WAIT;
 use sss_shell_console::files::OwnFolder;
 use sss_shell_console::prompt::read_words;
+use sss_shell_console::signals::stop_when_asked;
 use sss_shell_console::wording::wording;
 use sss_shell_net::{Door, Opening};
 
@@ -82,6 +84,8 @@ pub fn run(parts: Parts) -> io::Result<()> {
     running.greet()?;
     let for_words = inbox.clone();
     read_words(parts.typed, move |word| for_words.send(Message::Core(Event::Typed(word))).is_ok());
+    let for_signals = inbox.clone();
+    stop_when_asked(move || drop(for_signals.send(Message::Core(Event::Typed(Word::Quit)))))?;
     let tick_every = parts.tick_every;
     thread::spawn(move || {
         while inbox.send(Message::Core(Event::Tick)).is_ok() {

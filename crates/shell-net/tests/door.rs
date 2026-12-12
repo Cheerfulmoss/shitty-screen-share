@@ -133,7 +133,8 @@ fn a_request_without_https_is_pointed_to_https() {
     let _ = stream.write_all(b"GET /x HTTP/1.1\r\nHost: evil.example\r\n\r\n");
     let answer = read_to_close(&mut stream);
     let wanted = format!("Location: https://{}/\r\n", fixture.door.host());
-    assert!(answer.starts_with("HTTP/1.1 301 "), "{answer}");
+    assert!(answer.starts_with("HTTP/1.1 307 "), "{answer}");
+    assert!(answer.contains("Cache-Control: no-store\r\n"), "{answer}");
     assert!(answer.contains(&wanted), "{answer}");
     assert!(answer.ends_with("\r\n\r\n") && !answer.contains("evil"), "{answer}");
     assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::NotHttps, .. }));

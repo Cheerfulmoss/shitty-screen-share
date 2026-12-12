@@ -67,6 +67,7 @@ Notes:
 | `rustls` | `shell-net` | HTTPS, TLS 1.3 only | 0.23.49 |
 | `aws-lc-rs` | `shell-net` | The arithmetic under `rustls`; also the two fingerprints the door needs (SHA-256 of the page's script, SHA-1 for the channel's handshake) | 1.20 |
 | `jpeg-encoder` | `shell-jpeg` | Turning a frame into a JPEG picture | 0.7.1 |
+| `signal-hook` | `shell-console` | Hearing Ctrl+C, so a session can be ended the clean way (R10) | 0.4.6 |
 
 Changed from the proposal, 2026-12-12: `rustls` now marks its `ring` back end as
 deprecated ("no support for post-quantum algorithms"), so the back end is `aws-lc-rs`,
@@ -74,6 +75,11 @@ the one `rustls` recommends. Checked the same way: 18 crates with `rustls`; MIT-
 licences (ISC, Apache-2.0, MIT, OpenSSL); five advisories on record for `aws-lc-sys`,
 all fixed by 0.39, and the version taken is 0.48. It builds C code, so a build needs a
 C compiler and `cmake`.
+
+`signal-hook`, checked 2026-12-12 before use: 4 crates (`signal-hook`,
+`signal-hook-registry`, `libc`, `errno`); MIT or Apache-2.0; newest release 2026-10-31;
+no advisories on record. The other candidate, `ctrlc`, brings 6 crates and was not
+taken. It cannot be written here: catching a signal needs `unsafe`, which W10 forbids.
 
 `ashpd` and `pipewire` are still only proposed: the KDE part is not built yet.
 

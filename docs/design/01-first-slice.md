@@ -49,7 +49,7 @@ waits.
 | Row | Promise |
 | --- | --- |
 | C1 | From Asked to Ended, the console shows the session with the phone's address and its state. |
-| C2 | `stop`, `quit`, the phone closing the page, or KDE ending the share each move Live to Ended. Ctrl+C is open question D1.8. |
+| C2 | `stop`, `quit`, Ctrl+C, the phone closing the page, or KDE ending the share each move Live to Ended. |
 | C3 | Ended means: the desktop session is closed first, so KDE itself takes away the screen and the input; then the connection is closed. |
 | C4 | After Ended, no frame is sent and no input applied, even if one was already on its way. |
 
@@ -141,6 +141,7 @@ Rows added or sharpened. Each has its test and its break.
 | C6 | `quit` tells the phone, then the door shuts for good; nothing is sent or answered afterwards. |
 | C4 | Sharpened: a picture already waiting for a slow phone is thrown away when a later status is sent, so no picture can follow the ending. |
 | E5 | Sharpened: the limit holds in any one second, not in seconds counted from fixed marks. |
+| C7 | Ctrl+C, the terminal closing, or the system asking the program to end all count as `quit`: the phone is told and the record gets its lines. Whatever has not finished within 3 seconds is cut off, and a second Ctrl+C ends the program at once (R10). |
 | E7 | A phone that breaks the channel's framing is still told why (status 16) before the door closes. |
 | E8 | The whole request head must arrive within 5 seconds, however it is sent: a byte at a time earns no extra time. |
 | G4 | Every refusal at the door is recorded, including a connection that sent nothing, too slowly, or not HTTPS. |
@@ -188,8 +189,8 @@ Carried forward to the next step, on purpose:
   seconds, the thread asking stays blocked, and later approvals queue behind it. Safe
   (a late yes is closed at once) but stale questions would pile up. The KDE part needs
   a way to withdraw the question; it is designed with that part.
-- **Decisions still in `app`:** reading the arguments and choosing the first network.
-  They move into the core, as pure functions with tests, with the next step.
+- **A decision still in `app`:** choosing the first network when none is named.
+  (Reading the arguments has moved into the core, with tests.)
 - **The frame rate is kept by a pause in `app`,** not decided by the desk.
 - **Two names for a session's stages** (`Step` inside the desk, `Stage` on the console)
   and "frame" used for both a picture and a piece of the channel's framing.
@@ -229,17 +230,14 @@ login. Lower delay through a video codec.
   across restarts, and it weakens L2. Lean: not in this slice; a ruling before it is
   ever added.
 - **D1.6 Will the iPhone's browser open the message channel to a self-made
-  certificate?** Not known, and it cannot be tried in the workspace. Some browsers
+  certificate?** Answered on the owner's iPhone, 2026-12-12: yes (rulings log O2).
+  As first written: not known, and it cannot be tried in the workspace. Some browsers
   accept the page after the warning but still refuse the channel. It is the first
   thing the owner's scripted check tries. Fallback if it refuses: frames as one long
   HTTPS answer and input as small HTTPS requests; the rows above do not change.
 - **D1.7 The channel's opening handshake needs a SHA-1 sum.** Taken from `aws-lc-rs`,
   which `rustls` already brings in, and kept inside `shell-net`; `core` only checks
   the request and is handed the sum.
-- **D1.8 Ctrl+C.** Rows C2 and G3 promise that Ctrl+C ends a session like `stop` does,
-  with its line in the record. Today Ctrl+C kills the program outright: the phone is
-  cut off and the screen share dies with the program, but no ENDED line is written
-  and the phone is not told why. Catching Ctrl+C needs either one more library
-  (`signal-hook`, to be checked) or `unsafe` code, which row W10 forbids. Lean: take
-  the library with the KDE step. Until ruled, `stop` and `quit` are the clean ways out.
+- **D1.8 Ctrl+C.** Ruled (R10): it ends the session the clean way but never waits
+  long. Built as row C7.
 - **D1.5 What the tool is called on the command line.** Lean: `shitty-screen-share`.

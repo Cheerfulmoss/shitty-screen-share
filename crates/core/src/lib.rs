@@ -1,6 +1,7 @@
 //! Every decision the program makes. No network, no files, no clock of its
 //! own, no outside library (design 00, row W1).
 
+pub mod arguments;
 pub mod channel;
 pub mod console;
 pub mod desk;
