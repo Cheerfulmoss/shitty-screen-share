@@ -9,11 +9,13 @@ use shitty_screen_share::{Parts, run};
 use sss_core::arguments::{self, Asked, help};
 use sss_core::desktop::Desktop;
 use sss_core::peer::Net;
+use sss_core::phrase::Phrase;
 use sss_core::signal::Moment;
 use sss_practice::PracticeDesktop;
 use sss_shell_console::files::OwnFolder;
 use sss_shell_console::networks::networks;
 use sss_shell_console::signals::stop_when_asked;
+use sss_shell_net::random_numbers;
 
 fn main() -> ExitCode {
     let given: Vec<String> = std::env::args().skip(1).collect();
@@ -23,7 +25,7 @@ fn main() -> ExitCode {
             print!("{}", help());
             return ExitCode::SUCCESS;
         }
-        Ok(Asked::Run { practice, network, port }) => share(practice, network, port),
+        Ok(Asked::Run { practice, open, network, port }) => share(practice, open, network, port),
         Err(why) => Err(io::Error::other(format!("{}\n\n{}", why.0, help()))),
     };
     match started {
@@ -35,13 +37,15 @@ fn main() -> ExitCode {
     }
 }
 
-fn share(practice: bool, network: Option<Net>, port: u16) -> io::Result<()> {
+fn share(practice: bool, open: bool, network: Option<Net>, port: u16) -> io::Result<()> {
     if cfg!(feature = "test-peers") {
         println!("TEST BUILD: this program also answers this computer itself.");
     }
     // Before anything else: which desktop is shared is said, or refused,
     // whatever the rest of the command line is.
-    let desktop = desktop(practice)?;
+    let desktop = desktop(practice, open)?;
+    // Open mode's passphrase is made here, once, and never again.
+    let phrase = if open { Some(Phrase::from_numbers(random_numbers()?)) } else { None };
     let network = match network {
         Some(named) => named,
         None => first_network()?,
@@ -52,6 +56,7 @@ fn share(practice: bool, network: Option<Net>, port: u16) -> io::Result<()> {
         folder: OwnFolder::open()?,
         network,
         port,
+        phrase,
         typed: Box::new(BufReader::new(io::stdin())),
         console: Box::new(io::stdout()),
         clock: Box::new(move || Moment(started.elapsed())),
@@ -61,19 +66,27 @@ fn share(practice: bool, network: Option<Net>, port: u16) -> io::Result<()> {
 }
 
 /// The desktop to share: the drawn test card, or the real one through KDE.
-fn desktop(practice: bool) -> io::Result<Box<dyn Desktop>> {
+fn desktop(practice: bool, open: bool) -> io::Result<Box<dyn Desktop>> {
     if practice {
         println!("PRACTICE: sharing a test card, not the real screen.");
         return Ok(Box::new(PracticeDesktop));
     }
     #[cfg(feature = "kde")]
     {
-        let kde = sss_shell_desktop::kde::KdeDesktop::reach().map_err(io::Error::other)?;
-        println!("Sharing the REAL screen and pointer, once allowed here and in KDE's dialog.");
+        let kde = sss_shell_desktop::kde::KdeDesktop::reach(open).map_err(io::Error::other)?;
+        if open {
+            println!("Sharing the REAL screen and pointer. KDE asks now, once: say yes to go on.");
+        } else {
+            println!("Sharing the REAL screen and pointer, once allowed here and in KDE's dialog.");
+        }
         Ok(Box::new(kde))
     }
     #[cfg(not(feature = "kde"))]
-    Err(io::Error::other("this build has no KDE part: only --practice works"))
+    {
+        // Only the KDE part has a share to keep in open mode.
+        let _ = open;
+        Err(io::Error::other("this build has no KDE part: only --practice works"))
+    }
 }
 
 fn first_network() -> io::Result<Net> {

@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 use shitty_screen_share::{Parts, run};
 use sss_core::desktop::Desktop;
 use sss_core::peer::Net;
+use sss_core::phrase::Phrase;
 use sss_core::signal::Moment;
 use sss_practice::PracticeDesktop;
 use sss_shell_console::files::OwnFolder;
@@ -107,6 +108,18 @@ pub fn start(name: &str) -> Program {
 /// Starts the program with a desktop of the test's choosing and a clock
 /// that runs `speed` times as fast as the real one.
 pub fn start_with(name: &str, desktop: Box<dyn Desktop>, speed: u32) -> Program {
+    start_in(name, desktop, speed, None)
+}
+
+/// As `start_with`; with a passphrase, in open mode. The program's `host`
+/// is then its address and port only, as ever: the passphrase is not part
+/// of it.
+pub fn start_in(
+    name: &str,
+    desktop: Box<dyn Desktop>,
+    speed: u32,
+    phrase: Option<Phrase>,
+) -> Program {
     let dir = std::env::temp_dir().join(format!("sss-whole-{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     let folder = OwnFolder::at(dir.clone()).unwrap();
@@ -118,6 +131,7 @@ pub fn start_with(name: &str, desktop: Box<dyn Desktop>, speed: u32) -> Program 
         folder,
         network: Net::new(Ipv4Addr::LOCALHOST, 8).unwrap(),
         port: 0,
+        phrase,
         typed: Box::new(Typed { lines, waiting: Vec::new() }),
         console: Box::new(shown.clone()),
         clock: Box::new(move || Moment(began.elapsed() * speed)),
@@ -126,7 +140,8 @@ pub fn start_with(name: &str, desktop: Box<dyn Desktop>, speed: u32) -> Program 
     };
     let running = thread::spawn(move || run(parts));
     let banner = shown.wait_for("Words:");
-    let host = banner.split_once("https://").unwrap().1.lines().next().unwrap().to_owned();
+    let address = banner.split_once("https://").unwrap().1.lines().next().unwrap();
+    let host = address.split('/').next().unwrap().to_owned();
     let certificate = fs::read(dir.join("certificate.pem")).unwrap();
     Program { host, certificate, dir, shown, keys, running }
 }

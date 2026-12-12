@@ -31,7 +31,9 @@ home network only (R1, R2).
 What the product must never do. Ruled in R4, in these words.
 
 - **L1.** It never answers anything outside the home network.
-- **L2.** No screen is shown and no input accepted until approved on the computer.
+- **L2.** No screen is shown and no input accepted until approved on the computer. In
+  open mode, which is chosen only when the program starts, the phone's passphrase
+  approves in place of a person (ruling R13, design 05).
 - **L3.** A session is always visible on the computer and can be stopped there at once.
 - **L4.** It never reads, writes or sends files.
 - **L5.** Nothing of the screen is stored.
@@ -41,7 +43,7 @@ Following principle 1, each law is first a shape in the code, and only then a te
 | Law | The shape that makes it impossible |
 | --- | --- |
 | L1 | Request handling takes a `LanPeer`. The only way to make one is the address check. No shipped part names anything that opens an outgoing connection. |
-| L2 | A picture reaches the phone only as an `Outgoing`, and an input reaches the pointer only as a `PassedInput`. Only the desk can make either, and it makes them only for a live session, which exists only after `allow` is typed and the desktop has said yes. |
+| L2 | A picture reaches the phone only as an `Outgoing`, and an input reaches the pointer only as a `PassedInput`. Only the desk can make either, and it makes them only for a live session, which exists only after `allow` is typed and the desktop has said yes. In open mode the desk approves at once a phone that asks, and a phone can ask only if its request carried the passphrase: the door reads no request further without it. |
 | L3 | Every change of a session's stage comes out of the desk together with the line that shows it on the console. When the keyboard goes away, the session is ended. This law is kept by tests more than by shape. |
 | L4 | File access exists in one module, which can name only the program's own three files. No other part may name the file system. |
 | L5 | A frame is a type with no way to turn into bytes on disk; the file module takes only record lines. |

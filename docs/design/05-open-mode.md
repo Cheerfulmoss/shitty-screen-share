@@ -1,58 +1,66 @@
-# Design 05: an "open" mode with a passphrase
+# Design 05: open mode, with a passphrase in place of "allow"
 
-State: **Proposed. Not ruled, nothing built.** Asked for by the owner (rulings log
-O6). This changes law L1, so it waits for the owner's ruling on the questions below.
+State: **Ruled** (R13, 2026-12-12). The first version of this page asked four
+questions; the owner's answers are in the rulings log, and this page is rewritten on
+them.
 
-## What was asked
+## What it is
 
-A mode, chosen only when the program starts, in which the program answers phones
-that are not on the home network, if they give a passphrase of English words. HTTPS
-only. A phone that gives the wrong phrase, or none, is refused at once, at whatever
-point it is, so that a fault deeper in the program cannot be reached without it.
+For when the owner is at home but not at the computer. Started with `--open`, the
+program lets in a phone that gives a passphrase, with nobody typing `allow`. It still
+answers the home network only: law L1 does not change. What changes, in open mode
+only, is law L2: the passphrase approves a session, not a person at the computer.
 
-## What the lead can promise, and what it cannot
+## What the owner does
 
-Can:
+1. At the computer, start `shitty-screen-share --open`. KDE asks once, then, whether
+   to share the screen; the owner says yes. That yes lasts until the program is quit.
+2. The terminal shows an address ending in six words. The owner opens that address
+   on the phone, now or later, from anywhere in the house.
+3. Sessions come and go without anyone at the computer. The terminal still shows
+   each one, and `stop` and `quit` still work.
 
-- Open mode is a word on the command line and cannot be switched on or off while the
-  program runs. Without it, law L1 stands exactly as now.
-- The phrase is the first thing looked at in every request, the page's and the
-  channel's alike, before anything else in the request is acted on. Without the right
-  phrase the connection is closed with no answer at all: no page, no error, no
-  redirect.
-- The phrase is compared in a way that does not tell a guesser how much of it was
-  right, and wrong guesses are slowed and recorded.
-- Five words drawn from a list of 7,776 give one chance in 28 million million million
-  for each guess.
+## Rows
 
-Cannot:
+| Row | Promise |
+| --- | --- |
+| O1 | Open mode is chosen by `--open` on the command line and by nothing else. It cannot be turned on or off while the program runs. Without it, nothing in this design applies and the program behaves as before. |
+| O2 | The passphrase is six words drawn, each with an even chance, from a list of 2,048, by the system's own randomness: one chance in 73 million million million for a guess. It is made when the program starts, shown once on the console, and held in memory only: never recorded, never stored, never printed anywhere else. |
+| O3 | In open mode every request must carry the passphrase as the first part of its path: the page is `/<phrase>` and the channel `/<phrase>/channel`. It is looked for before anything else in the request is read, and compared in a way that takes the same time however much of it is right. |
+| O4 | A request without the right passphrase gets no answer at all: the connection is closed. So does anything sent in plain HTTP. (Without open mode, these are answered as before.) |
+| O5 | A request with the right passphrase is read as strictly as ever (rows E1, E2; the channel's Host and Origin). |
+| O6 | A phone that asks with the right passphrase is approved at once, without `allow`. The record says so. One phone at a time, as ever; `stop` ends its session; `deny` has nothing to deny. |
+| O7 | KDE's own dialog is asked once, when the program starts, of the owner who starts it. The share it grants is kept for as long as the program runs: each phone's session takes the frames anew and gives them up when it ends, and the pointer's button is let up (K4), but KDE is not asked again. No token is asked for, kept or used (K2 otherwise unchanged). If KDE ends the share, later phones are told the computer did not share its screen, and the console says to start the program again. |
+| O8 | The page takes the passphrase from its own address, uses it for the channel, and takes it out of the address bar. |
+| O9 | A request refused for its passphrase is recorded like any refused request, within the same ration, without what it sent. |
 
-- **The phrase cannot guard everything.** Before a phone can say anything, the
-  secure connection itself has to be set up, and the request has to be read far
-  enough to find the phrase. That part of the program (the TLS library and the first
-  lines of our own request reader) is reachable by anyone who can reach the port. It
-  is small and it is the most tested part, but it is not behind the phrase.
-- **The phone cannot tell it is really talking to this computer.** The certificate is
-  self-made, so Safari warns and the owner taps through, as now. At home that takes
-  someone already on the Wi-Fi to abuse. Away from home it takes only someone on the
-  path, a café's Wi-Fi for one, who can then stand in the middle and read the phrase
-  as it is sent. A real certificate needs a domain name; the other cure is a private
-  network (below).
+## What the passphrase cannot do
 
-## Questions for the owner
+- **It cannot guard what comes before it.** The secure connection has to be set up
+  and the first line of the request read before the phrase can be looked at. That part
+  (the TLS library and a few lines of our own) is reachable by any device on the home
+  network. It always was.
+- **It cannot tell the phone that this is the right computer.** The certificate is
+  self-made. The first time, the owner taps through Safari's warning; someone already
+  on the Wi-Fi and intercepting at that moment could read the phrase. After that,
+  Safari warns again if another certificate turns up: a second warning must not be
+  tapped through.
+- **Nobody is watching.** In open mode the terminal still shows every session (L3),
+  but the owner is not there to see it. Whoever has the six words and the Wi-Fi has
+  the pointer.
 
-1. **What is open mode for?** Using the computer from somewhere else while someone
-   is at it; or with nobody at it; or only from another network at home.
-2. **Do `allow` at the computer and KDE's own dialog stay** (laws L2 and L3, row
-   K2)? Both need a person at the computer for every session. If open mode is for
-   when nobody is there, they would have to go too, and the phrase would be the only
-   thing between the internet and the pointer. That is a much larger change than L1.
-3. **Where does the phrase come from?** Made anew each time the program starts and
-   shown on the console (nothing stored, but it must be read off the computer each
-   time); or chosen once and kept (a new file, which law L4 would have to allow).
-4. **Would a private network do instead?** With a VPN such as Tailscale or WireGuard
-   on the phone and the computer, the phone is on a network of the owner's own
-   wherever it is, nothing is opened to the internet, and both ends are sure of each
-   other. The program would only need to be told that network counts as home, which
-   `--network` nearly does already. The lead's advice is this, unless the owner
-   wants open mode for its own sake.
+## What the owner should know
+
+- The screen must not lock. A locked screen is what the phone will see, and there is
+  no keyboard yet to unlock it.
+- The six words stay on the terminal for anyone at the computer to read.
+- The words are in the address the phone opens. The page takes them out of the
+  address bar at once, but Safari may already have noted the address in its history.
+  They are worth nothing after the program is quit.
+
+## Unknown until tried
+
+`[ASSUMED]` That KDE hands over the frames a second and a third time within one
+share (row O7). The portal's own source does so for every asking; KDE's side has not
+been tried. If it does not, the second phone session of a run is told the computer
+did not share its screen.

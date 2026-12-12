@@ -40,7 +40,7 @@ pub fn serve(stream: TcpStream, peer: LanPeer, shared: &Arc<Shared>) {
         Ok(read) => read,
         Err(why) => return refuse(&mut tls, why, peer, shared),
     };
-    match request::read(&head, &shared.host) {
+    match request::read(&head, &shared.host, shared.phrase.as_ref()) {
         Ok(Request::Page) => {
             let answer = request::page_answer(&shared.page, &shared.script_hash, &shared.host);
             if tls.write_all(&answer).is_ok() {
@@ -97,13 +97,17 @@ fn first_byte(stream: &TcpStream, give_up: Instant) -> Option<u8> {
 /// Answers a request made in plain HTTP by pointing at the same address
 /// over HTTPS. The request itself is not read, only thrown away.
 fn redirect_to_https(mut stream: TcpStream, peer: LanPeer, shared: &Shared) {
-    let _ = stream.write_all(&request::https_redirect(&shared.host));
+    if let Some(answer) = request::https_redirect(&shared.host, shared.phrase.is_some()) {
+        let _ = stream.write_all(&answer);
+    }
     (shared.report)(Event::BadRequest { peer, why: Bad::NotHttps });
     drain(&mut stream);
 }
 
 fn refuse(tls: &mut Tls, why: Bad, peer: LanPeer, shared: &Shared) {
-    let _ = tls.write_all(&request::refusal(why));
+    if let Some(answer) = request::refusal(why) {
+        let _ = tls.write_all(&answer);
+    }
     (shared.report)(Event::BadRequest { peer, why });
 }
 

@@ -148,7 +148,7 @@ fn noise_at_the_door_is_rationed_but_a_session_is_always_recorded() {
     let asked = desk.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(2));
     assert!(!asked.iter().any(|a| matches!(a, Action::Record(_))), "{asked:?}");
     let allowed = desk.handle(Event::Typed(Word::Allow), at(3));
-    assert!(allowed.contains(&Action::Record(Line::Allowed { peer: peer(198) })));
+    assert!(allowed.contains(&Action::Record(Line::Allowed { peer: peer(198), by_phrase: false })));
     let session = session_of(&allowed);
     let went_live = desk.handle(Event::DesktopOpened { session }, at(4));
     assert!(went_live.contains(&Action::Record(Line::Live { peer: peer(198) })));

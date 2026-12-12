@@ -3,19 +3,17 @@
 //! nothing itself, so every row can be tested without a phone or a desktop.
 
 use std::collections::VecDeque;
-use std::time::Duration;
 
 use crate::console::Word;
 use crate::frame::Jpeg;
-use crate::input::{self, InputEvent, Point};
+use crate::input::{self, InputEvent};
 use crate::outgoing::{Outgoing, Status};
 use crate::peer::LanPeer;
 use crate::ration::Ration;
 use crate::record::{Ending, Line};
 use crate::signal::{Action, ConnId, Event, Moment, Shown, Stage};
-use crate::tuning::{ANSWER_WAIT, INPUTS_PER_SECOND};
-
-const ONE_SECOND: Duration = Duration::from_secs(1);
+use crate::sitting::{Sitting, Step};
+use crate::tuning::ANSWER_WAIT;
 
 /// Which session, counted from 1. Ties a desktop's answers to the session
 /// that asked, so a late answer cannot be taken for a newer session's.
@@ -40,55 +38,25 @@ impl PassedInput {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Step {
-    Asked,
-    Approved,
-    Live,
-}
-
-#[derive(Debug)]
-struct Sitting {
-    step: Step,
-    session: SessionNo,
-    conn: ConnId,
-    peer: LanPeer,
-    since: Moment,
-    early_inputs: u32,
-    dropped_inputs: u32,
-    /// When each move let through in the last second arrived.
-    recent_inputs: VecDeque<Moment>,
-    /// Where the pointer is while the button is held down (row K4).
-    held_at: Option<Point>,
-}
-
-impl Sitting {
-    /// Mutates. Whether one more move fits in the second ending now; if it
-    /// does, it is counted.
-    fn move_fits(&mut self, now: Moment) -> bool {
-        let recent = &mut self.recent_inputs;
-        while recent.front().is_some_and(|then| now.0.saturating_sub(then.0) >= ONE_SECOND) {
-            recent.pop_front();
-        }
-        let fits = recent.len() < INPUTS_PER_SECOND as usize;
-        if fits {
-            recent.push_back(now);
-        }
-        fits
-    }
-}
-
 /// Holds the one session there may be (row B6).
 #[derive(Debug, Default)]
 pub struct Desk {
     sitting: Option<Sitting>,
     sessions_so_far: u64,
     ration: Ration,
+    /// Open mode (design 05): a phone that asks is approved at once. It
+    /// could only ask because it gave the passphrase.
+    open: bool,
 }
 
 impl Desk {
     pub fn new() -> Desk {
         Desk::default()
+    }
+
+    /// A desk for open mode. There is no way to make a desk open later.
+    pub fn open() -> Desk {
+        Desk { open: true, ..Desk::default() }
     }
 
     /// The one mutator. Takes what happened and when; gives what to do, in
@@ -135,10 +103,12 @@ impl Desk {
             held_at: None,
         });
         let mut actions = self.note(Line::Asked { peer }, now);
-        actions.extend([
-            Action::Tell { conn, message: Outgoing::status(Status::Asked) },
-            Action::Show(Shown::Question(peer)),
-        ]);
+        actions.push(Action::Tell { conn, message: Outgoing::status(Status::Asked) });
+        if self.open {
+            actions.extend(self.approve(now));
+        } else {
+            actions.push(Action::Show(Shown::Question(peer)));
+        }
         actions
     }
 
@@ -172,7 +142,7 @@ impl Desk {
         sitting.since = now;
         let (conn, peer, session) = (sitting.conn, sitting.peer, sitting.session);
         vec![
-            Action::Record(Line::Allowed { peer }),
+            Action::Record(Line::Allowed { peer, by_phrase: self.open }),
             Action::Tell { conn, message: Outgoing::status(Status::Approved) },
             Action::OpenDesktop { session },
             Action::Show(Shown::Stage { peer, stage: Stage::Approved }),

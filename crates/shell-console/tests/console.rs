@@ -128,7 +128,7 @@ fn record_lines_are_added_with_their_time() {
     let dir = scratch("record");
     let folder = OwnFolder::at(dir.clone()).unwrap();
     folder.record(&Line::Asked { peer: peer() }).unwrap();
-    folder.record(&Line::Allowed { peer: peer() }).unwrap();
+    folder.record(&Line::Allowed { peer: peer(), by_phrase: false }).unwrap();
     let text = fs::read_to_string(dir.join("record.log")).unwrap();
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines.len(), 2);

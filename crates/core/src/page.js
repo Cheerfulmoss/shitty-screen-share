@@ -20,6 +20,11 @@ const whole = document.getElementById("whole");
 const part = document.getElementById("part");
 const fitMark = document.getElementById("fit");
 document.getElementById("micro").textContent = (location.host + " ").repeat(90);
+// In open mode the page's own address carries the passphrase (design 05,
+// row O8). It is kept here for the channel and taken out of the address
+// bar, where it would stay on show and be noted down.
+const passage = location.pathname === "/" ? "" : location.pathname;
+if (passage) history.replaceState(null, "", "/");
 let live = false;
 let over = false;
 let triesLeft = 3;
@@ -104,7 +109,7 @@ function show(bytes) {
 // has said anything is tried again a few times.
 function open() {
   let heard = false;
-  channel = new WebSocket("wss://" + location.host + "/channel");
+  channel = new WebSocket("wss://" + location.host + passage + "/channel");
   channel.binaryType = "arraybuffer";
   channel.onmessage = (message) => {
     heard = true;

@@ -10,6 +10,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
 use sss_core::peer::Net;
+use sss_core::phrase::Phrase;
 use sss_core::signal::Event;
 use sss_shell_net::{Door, Opening};
 use sss_test_phone::Phone;
@@ -17,7 +18,7 @@ use sss_test_phone::Phone;
 pub struct Fixture {
     pub door: Door,
     pub events: Receiver<Event>,
-    certificate: Vec<u8>,
+    pub certificate: Vec<u8>,
 }
 
 pub fn loopback() -> Net {
@@ -49,9 +50,14 @@ fn certificate_and_key() -> &'static (Vec<u8>, Vec<u8>) {
 
 /// Opens a door on a free loopback port, admitting peers inside `nets`.
 pub fn open(nets: Vec<Net>) -> Fixture {
+    open_with(nets, None)
+}
+
+/// As `open`; with a passphrase, in open mode.
+pub fn open_with(nets: Vec<Net>, phrase: Option<Phrase>) -> Fixture {
     let (certificate, key) = certificate_and_key().clone();
-    let opening =
-        Opening { listen_on: loopback(), nets, port: 0, certificate: certificate.clone(), key };
+    let (listen_on, certificate_too) = (loopback(), certificate.clone());
+    let opening = Opening { listen_on, nets, port: 0, certificate: certificate_too, key, phrase };
     let (send, events) = mpsc::channel();
     let door = Door::open(opening, move |event| drop(send.send(event))).unwrap();
     Fixture { door, events, certificate }

@@ -37,7 +37,7 @@ fn page(name: &str) {
 #[test]
 fn every_case_is_run() {
     let here = include_str!("touch_js.rs");
-    for (script, call, count) in [("touch.test.js", "case", 19), ("page.test.js", "page", 5)] {
+    for (script, call, count) in [("touch.test.js", "case", 19), ("page.test.js", "page", 6)] {
         let Some(names) = node(script, "--names") else { return };
         assert_eq!(names.lines().count(), count, "{script}");
         for name in names.lines() {
@@ -177,4 +177,9 @@ fn the_picture_sent_later_decides_whatever_loads_first() {
 #[test]
 fn the_addresses_of_old_pictures_are_given_back() {
     page("the_addresses_of_old_pictures_are_given_back");
+}
+
+#[test]
+fn the_passphrase_goes_to_the_channel_and_out_of_the_address() {
+    page("the_passphrase_goes_to_the_channel_and_out_of_the_address");
 }

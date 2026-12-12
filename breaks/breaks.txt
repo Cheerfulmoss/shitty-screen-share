@@ -263,8 +263,8 @@ put: Bad::Target => "200 OK",
 test: sss-core request the_other_answers_say_what_they_are
 
 file: crates/core/src/desk.rs
-find: Action::Show(Shown::Question(peer)),
-put: Action::Show(Shown::Words),
+find: actions.push(Action::Show(Shown::Question(peer)));
+put: actions.push(Action::Show(Shown::Words));
 test: sss-core desk_stages a_request_puts_the_question_on_the_computer
 
 file: crates/core/src/desk.rs
@@ -347,7 +347,7 @@ find: vec![Action::Apply(PassedInput { event, session: sitting.session })]
 put: vec![Action::Apply(PassedInput { event, session: SessionNo(0) })]
 test: sss-core desk_stages a_good_input_in_a_live_session_is_applied
 
-file: crates/core/src/desk.rs
+file: crates/core/src/sitting.rs
 find: let fits = recent.len() < INPUTS_PER_SECOND as usize;
 put: let fits = true;
 test: sss-core desk_limits inputs_over_the_limit_are_dropped_not_queued
@@ -627,12 +627,12 @@ find: if !(8..=32).contains(&prefix) {
 put: if prefix > 32 {
 test: sss-core peer a_network_must_be_private_and_no_wider_than_a_private_range
 
-file: crates/core/src/desk.rs
+file: crates/core/src/sitting.rs
 find: now.0.saturating_sub(then.0) >= ONE_SECOND
 put: now.0.saturating_sub(then.0) >= ONE_SECOND * 2
 test: sss-core desk_limits inputs_over_the_limit_are_dropped_not_queued
 
-file: crates/core/src/desk.rs
+file: crates/core/src/sitting.rs
 find: recent.pop_front();
 put: recent.clear();
 test: sss-core desk_limits the_input_limit_holds_across_any_one_second
@@ -698,8 +698,8 @@ put: drop(tell);
 test: shitty-screen-share endings the_keyboard_going_away_ends_everything
 
 file: crates/app/src/lib.rs
-find: running.door.see_out_and_shut(LAST_WORDS_WAIT);
-put: running.door.see_out_and_shut(std::time::Duration::ZERO);
+find: self.door.see_out_and_shut(LAST_WORDS_WAIT);
+put: self.door.see_out_and_shut(std::time::Duration::ZERO);
 test: shitty-screen-share endings quit_tells_the_phone_before_the_program_goes
 
 # --- For the tests added after the code review.
@@ -805,8 +805,8 @@ put: first_byte != 0
 test: sss-shell-net door a_request_without_https_is_pointed_to_https
 
 file: crates/core/src/arguments.rs
-find: Ok(Asked::Run { practice, network, port: port.unwrap_or(PORT) })
-put: Ok(Asked::Run { practice, network, port: port.unwrap_or(PORT).min(PORT) })
+find: Ok(Asked::Run { practice, open, network, port: port.unwrap_or(PORT) })
+put: Ok(Asked::Run { practice, open, network, port: port.unwrap_or(PORT).min(PORT) })
 test: sss-core arguments what_is_asked_for_is_what_is_read
 
 file: crates/core/src/arguments.rs
@@ -1113,13 +1113,13 @@ put: InputEvent::Press(point) => sitting.held_at.or(Some(point)),
 test: sss-core desk_limits a_held_button_is_let_up_where_the_pointer_really_is
 
 file: crates/core/src/arguments.rs
-find: Ok(Asked::Run { practice, network, port: port.unwrap_or(PORT) })
-put: let practice = practice || (port.is_some() && network.is_none());<NL>Ok(Asked::Run { practice, network, port: port.unwrap_or(PORT) })
+find: Ok(Asked::Run { practice, open, network, port: port.unwrap_or(PORT) })
+put: let practice = practice || (port.is_some() && network.is_none());<NL>Ok(Asked::Run { practice, open, network, port: port.unwrap_or(PORT) })
 test: sss-core arguments what_is_asked_for_is_what_is_read
 
 file: crates/app/src/main.rs
-find: let desktop = desktop(practice)?;
-put: let desktop = desktop(practice || network.is_none())?;
+find: let desktop = desktop(practice, open)?;
+put: let desktop = desktop(practice || network.is_none(), open)?;
 test: shitty-screen-share real_program a_build_without_the_kde_part_says_so
 
 file: x
@@ -1637,3 +1637,136 @@ file: crates/core/src/view.js
 find: const free = room * view * Math.min(1, zoom.scale - 1);
 put: const free = room * view * (zoom.scale < 4 ? Math.min(0.5, zoom.scale - 1) : 1);
 test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
+
+# --- Design 05: open mode.
+
+file: crates/core/src/phrase.rs
+find: let picked: Vec<&str> = numbers.iter().map(|n| all[usize::from(*n) % all.len()]).collect();
+put: let picked: Vec<&str> = numbers.iter().map(|n| all[usize::from(*n) % 2047]).collect();
+test: sss-core open a_passphrase_is_six_words_each_picked_by_one_number
+
+file: crates/core/src/phrase.rs
+find: write!(f, "Phrase(hidden)")
+put: write!(f, "Phrase({})", self.0)
+test: sss-core open a_passphrase_is_not_printed_by_accident
+
+file: crates/core/src/phrase.rs
+find: own.len() == given.len() && differing == 0
+put: differing == 0
+test: sss-core open only_the_whole_passphrase_is_the_passphrase
+
+file: crates/core/src/phrase.rs
+find: own.len() == given.len() && differing == 0
+put: own.len() == given.len()
+test: sss-core open only_the_whole_passphrase_is_the_passphrase
+
+file: crates/core/src/phrase.rs
+find: _ => return None,
+put: _ => rest,
+test: sss-core open in_open_mode_every_request_carries_the_passphrase
+
+file: crates/core/src/phrase.rs
+find: self.is(given).then(|| [b"GET /", rest].concat())
+put: Some([b"GET /", rest].concat())
+test: sss-core open in_open_mode_every_request_carries_the_passphrase
+
+file: crates/core/src/phrase.rs
+find: [b'/', path @ ..] => path,
+put: [b'/', ..] => rest,
+test: sss-core open in_open_mode_every_request_carries_the_passphrase
+
+file: crates/core/src/request.rs
+find: Some(phrase) => read_plain(&phrase.taken_from(head).ok_or(Bad::NoPhrase)?, host),
+put: Some(phrase) => read_plain(&phrase.taken_from(head).unwrap_or(head.to_vec()), host),
+test: sss-core open in_open_mode_every_request_carries_the_passphrase
+
+file: crates/core/src/request.rs
+find: Some(phrase) => read_plain(&phrase.taken_from(head).ok_or(Bad::NoPhrase)?, host),
+put: Some(phrase) => {<NL>            read_plain(head, host).ok();<NL>            if head.len() > HEAD_MAX {<NL>                return Err(Bad::TooLong);<NL>            }<NL>            read_plain(&phrase.taken_from(head).ok_or(Bad::NoPhrase)?, host)<NL>        }
+test: sss-core open the_passphrase_is_looked_for_first
+
+file: crates/core/src/request.rs
+find: Bad::NoPhrase => return None,
+put: Bad::NoPhrase => "403 Forbidden",
+test: sss-core open nothing_is_answered_without_the_passphrase
+
+file: crates/core/src/request.rs
+find: (!open).then(|| answer.into_bytes())
+put: Some(answer.into_bytes())
+test: sss-core open nothing_is_answered_without_the_passphrase
+
+file: crates/core/src/desk.rs
+find: if self.open {<NL>            actions.extend(self.approve(now));
+put: if false {<NL>            actions.extend(self.approve(now));
+test: sss-core open at_an_open_desk_a_phone_is_approved_at_once
+
+file: crates/core/src/desk.rs
+find: Desk { open: true, ..Desk::default() }
+put: Desk { open: false, ..Desk::default() }
+test: sss-core open at_an_open_desk_a_phone_is_approved_at_once
+
+file: crates/core/src/desk.rs
+find: Action::Record(Line::Allowed { peer, by_phrase: self.open }),
+put: Action::Record(Line::Allowed { peer, by_phrase: false }),
+test: sss-core open at_an_open_desk_a_phone_is_approved_at_once
+
+file: crates/core/src/arguments.rs
+find: "--open" => std::mem::replace(&mut open, true),
+put: "--open" => std::mem::replace(&mut open, true) && false,
+test: sss-core open open_mode_is_asked_for_on_the_command_line
+
+file: crates/core/src/arguments.rs
+find: let (mut practice, mut open, mut network, mut port) = (false, false, None, None);
+put: let (mut practice, mut open, mut network, mut port) = (false, true, None, None);
+test: sss-core open open_mode_is_asked_for_on_the_command_line
+
+file: crates/core/src/record.rs
+find: write!(f, "ALLOWED {} (open mode: by its passphrase)", peer.addr())
+put: write!(f, "ALLOWED {}", peer.addr())
+test: sss-core open the_record_says_open_mode_and_never_the_passphrase
+
+file: crates/shell-net/src/conn.rs
+find: match request::read(&head, &shared.host, shared.phrase.as_ref()) {
+put: match request::read(&head, &shared.host, None) {
+test: sss-shell-net door in_open_mode_nothing_is_said_without_the_passphrase
+
+file: crates/shell-net/src/conn.rs
+find: if let Some(answer) = request::https_redirect(&shared.host, shared.phrase.is_some()) {
+put: if let Some(answer) = request::https_redirect(&shared.host, false) {
+test: sss-shell-net door in_open_mode_nothing_is_said_without_the_passphrase
+
+file: crates/shell-net/src/lib.rs
+find: phrase: opening.phrase,
+put: phrase: opening.phrase.filter(|_| false),
+test: sss-shell-net door in_open_mode_nothing_is_said_without_the_passphrase
+
+file: crates/app/src/lib.rs
+find: let desk = if parts.phrase.is_some() { Desk::open() } else { Desk::new() };
+put: let desk = Desk::new();
+test: shitty-screen-share open in_open_mode_the_passphrase_lets_a_phone_in_and_nothing_else_does
+
+file: crates/app/src/lib.rs
+find: if parts.phrase.is_some() {<NL>        start::ask_desktop_now(&mut *parts.desktop)?;<NL>    }
+put: let _ = start::ask_desktop_now;
+test: shitty-screen-share open in_open_mode_the_passphrase_lets_a_phone_in_and_nothing_else_does
+
+file: crates/app/src/lib.rs
+find: if parts.phrase.is_some() {<NL>        start::ask_desktop_now(&mut *parts.desktop)?;<NL>    }
+put: let _ = start::ask_desktop_now;
+test: shitty-screen-share open open_mode_does_not_start_without_the_screen_shared
+
+file: crates/app/src/lib.rs
+find: self.folder.record(&Line::Listening { host, open: phrase.is_some() })
+put: self.folder.record(&Line::Listening { host: format!("{host}/{}", phrase.map_or("", Phrase::words)), open: phrase.is_some() })
+test: shitty-screen-share open in_open_mode_the_passphrase_lets_a_phone_in_and_nothing_else_does
+
+file: crates/core/src/page.js
+find: channel = new WebSocket("wss://" + location.host + passage + "/channel");
+put: channel = new WebSocket("wss://" + location.host + "/channel");
+test: sss-core touch_js the_passphrase_goes_to_the_channel_and_out_of_the_address
+
+file: crates/core/src/page.js
+find: if (passage) history.replaceState(null, "", "/");
+put: if (!passage) history.replaceState(null, "", "/");
+test: sss-core touch_js the_passphrase_goes_to_the_channel_and_out_of_the_address
+

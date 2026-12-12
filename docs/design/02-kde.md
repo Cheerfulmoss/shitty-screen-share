@@ -72,7 +72,7 @@ things without KDE. Without it, the program shares the real screen.
 | Row | Promise |
 | --- | --- |
 | K1 | The program asks KDE for one screen, with the pointer drawn into the picture, and for the pointer only: no keyboard, no touch, no clipboard. |
-| K2 | KDE's dialog is shown for every session. No token to skip it is asked for, kept or used. (L2) |
+| K2 | KDE's dialog is shown for every session. No token to skip it is asked for, kept or used. (L2) In open mode (design 05, row O7) it is shown once, when the program starts, and the share it grants is kept until the program is quit; still no token. |
 | K3 | A touch at a share of the picture lands on the same share of the shared screen, whatever that screen's size, scaling or place among several monitors. |
 | K4 | A press is the left button going down; a release is it going up. If a session ends while the button is down, the button is let up first. |
 | K5 | A frame from KDE becomes a picture only if its size and byte count agree with what the stream said: neither too few bytes nor more than its rows can account for. Anything else is dropped and counted, never guessed at. A buffer that carries no picture at all is passed over. |

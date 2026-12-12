@@ -7,16 +7,20 @@ use std::io::{Read, Write};
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::{Duration, Instant};
 
-use common::{loopback, open};
+use common::{loopback, open, open_with};
 use sss_core::channel::base64;
 use sss_core::console::Word;
 use sss_core::desk::Desk;
 use sss_core::peer::{Net, TurnedAway};
+use sss_core::phrase::Phrase;
 use sss_core::request::Bad;
 use sss_core::signal::{Action, Event, Moment};
 use sss_core::tuning::{CONNECTIONS_PER_ADDRESS, HEAD_MAX, HEAD_WAIT, PHONE_SILENCE_MAX};
 use sss_shell_net::Door;
-use sss_test_phone::{read_any_frame, read_frame, read_to_close, send_message};
+use sss_test_phone::{
+    ask, channel_at, channel_request, page_request, read_any_frame, read_frame, read_to_close,
+    send_message,
+};
 
 const LOCAL: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
 
@@ -286,4 +290,45 @@ fn connections_over_the_limit_are_turned_away_until_a_place_is_free() {
         assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::Unreadable, .. }));
     }
     assert!(fixture.ask(&fixture.page_request()).starts_with("HTTP/1.1 200 OK"));
+}
+
+// Design 05, rows O3 to O5: in open mode a request without the right
+// passphrase is given no answer at all, over HTTPS or not, whatever it
+// asks for; it is still reported. With the passphrase, the page and the
+// channel are given as ever.
+// BREAK: something is said to a phone that did not give the passphrase.
+#[test]
+fn in_open_mode_nothing_is_said_without_the_passphrase() {
+    let phrase = Phrase::from_numbers([1, 2, 3, 4, 5, 6]);
+    let (words, wrong) = (phrase.words().to_owned(), Phrase::from_numbers([1, 2, 3, 4, 5, 7]));
+    let fixture = open_with(vec![loopback()], Some(phrase));
+    let host = fixture.door.host().to_owned();
+    let silent = [
+        page_request(&host),
+        format!("GET /{} HTTP/1.1\r\nHost: {host}\r\n\r\n", wrong.words()),
+        format!("GET /{words}x HTTP/1.1\r\nHost: {host}\r\n\r\n"),
+        format!("POST /{words} HTTP/1.1\r\nHost: {host}\r\n\r\n"),
+        channel_request(&host, "/channel"),
+        channel_request(&host, &format!("/{}/channel", wrong.words())),
+        "rubbish\r\n\r\n".to_owned(),
+    ];
+    for request in silent {
+        assert_eq!(ask(&host, &fixture.certificate, &request), "", "for {request:?}");
+        let event = fixture.next_event();
+        assert!(matches!(event, Event::BadRequest { why: Bad::NoPhrase, .. }), "{event:?}");
+    }
+    let mut plain = fixture.tcp();
+    plain.write_all(b"GET / HTTP/1.1\r\n\r\n").unwrap();
+    assert_eq!(read_to_close(&mut plain), "");
+    assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::NotHttps, .. }));
+    // With the passphrase: the page, and the channel; and a request that
+    // has it but is wrong otherwise is answered as any wrong request is.
+    let page = format!("GET /{words} HTTP/1.1\r\nHost: {host}\r\n\r\n");
+    assert!(ask(&host, &fixture.certificate, &page).starts_with("HTTP/1.1 200 OK\r\n"));
+    assert!(matches!(fixture.next_event(), Event::PageServed { .. }));
+    let elsewhere = format!("GET /{words} HTTP/1.1\r\nHost: evil.example\r\n\r\n");
+    assert!(ask(&host, &fixture.certificate, &elsewhere).starts_with("HTTP/1.1 400 "));
+    assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::Host, .. }));
+    let _phone = channel_at(&host, &fixture.certificate, &format!("/{words}/channel"));
+    assert!(matches!(fixture.next_event(), Event::Ask { .. }));
 }

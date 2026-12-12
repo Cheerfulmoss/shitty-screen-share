@@ -3,6 +3,7 @@
 
 mod inbox;
 mod pump;
+mod start;
 
 use std::collections::HashMap;
 use std::io::{self, BufRead, Write};
@@ -16,13 +17,14 @@ use sss_core::desktop::{Desktop, Hands, Opened, Withdrawal};
 use sss_core::frame::Jpeg;
 use sss_core::newest::Newest;
 use sss_core::peer::Net;
+use sss_core::phrase::Phrase;
 use sss_core::record::Line;
 use sss_core::signal::{Action, Event, Moment};
 use sss_core::tuning::LAST_WORDS_WAIT;
 use sss_shell_console::files::OwnFolder;
 use sss_shell_console::prompt::read_words;
 use sss_shell_console::wording::wording;
-use sss_shell_net::{Door, Opening};
+use sss_shell_net::Door;
 
 use crate::inbox::Inbox;
 
@@ -33,6 +35,9 @@ pub struct Parts {
     /// The one network listened on and admitted.
     pub network: Net,
     pub port: u16,
+    /// Open mode (design 05): the passphrase that lets a phone in with
+    /// nobody typing `allow`. Without one, the program is not in open mode.
+    pub phrase: Option<Phrase>,
     pub typed: Box<dyn BufRead + Send>,
     pub console: Box<dyn Write + Send>,
     /// The time since the program started. The program's only clock.
@@ -85,7 +90,7 @@ struct Running {
 
 /// Runs until told to quit, by the keyboard or by the system. Mutates the
 /// world: this is the program.
-pub fn run(parts: Parts) -> io::Result<()> {
+pub fn run(mut parts: Parts) -> io::Result<()> {
     let inbox = Inbox::new();
     // Before anything is opened or recorded, so that there is no moment at
     // which being asked to stop would kill the program without a trace.
@@ -94,8 +99,12 @@ pub fn run(parts: Parts) -> io::Result<()> {
         for_signals.ahead(Message::Core(Event::Typed(Word::Quit)));
     };
     (parts.when_asked_to_stop)(Box::new(quit))?;
+    if parts.phrase.is_some() {
+        start::ask_desktop_now(&mut *parts.desktop)?;
+    }
+    let phrase = parts.phrase.clone();
     let mut running = Running {
-        door: open_door(&parts.folder, parts.network, parts.port, &inbox)?,
+        door: start::open_door(&parts.folder, parts.network, parts.port, phrase, &inbox)?,
         folder: parts.folder,
         console: parts.console,
         desktop: Arc::new(Mutex::new(parts.desktop)),
@@ -105,22 +114,10 @@ pub fn run(parts: Parts) -> io::Result<()> {
         inbox: inbox.clone(),
         console_gone: false,
     };
-    running.greet()?;
+    running.greet(parts.phrase.as_ref())?;
     feed(&inbox, parts.typed, parts.tick_every);
-    let mut desk = Desk::new();
-    loop {
-        let Some(event) = running.take_in(inbox.next())? else { continue };
-        for action in desk.handle(event, (parts.clock)()) {
-            if action == Action::Quit {
-                // Closed first, so that no part of the door is left
-                // waiting for room in it.
-                inbox.close();
-                running.door.see_out_and_shut(LAST_WORDS_WAIT);
-                return Ok(());
-            }
-            running.carry_out(action)?;
-        }
-    }
+    let desk = if parts.phrase.is_some() { Desk::open() } else { Desk::new() };
+    running.serve(desk, &inbox, &*parts.clock)
 }
 
 /// Starts feeding the inbox what is typed and the passing of time. Both
@@ -136,33 +133,47 @@ fn feed(inbox: &Inbox<Message>, typed: Box<dyn BufRead + Send>, tick_every: Dura
     });
 }
 
-/// Makes the certificate if need be and opens the door on the one network.
-fn open_door(
-    folder: &OwnFolder,
-    network: Net,
-    port: u16,
-    inbox: &Inbox<Message>,
-) -> io::Result<Door> {
-    let certificate = folder.certificate(network.addr())?;
-    let opening = Opening {
-        listen_on: network,
-        nets: vec![network],
-        port,
-        certificate: certificate.certificate,
-        key: certificate.key,
-    };
-    let inbox = inbox.clone();
-    Door::open(opening, move |event| inbox.in_turn(Message::Core(event))).map_err(|why| {
-        io::Error::other(format!("cannot listen on {}, port {port}: {why}", network.addr()))
-    })
-}
-
 impl Running {
-    fn greet(&mut self) -> io::Result<()> {
+    /// The program's loop: the desk is told what happened, and what it
+    /// says to do is done, until it says to quit.
+    fn serve(
+        mut self,
+        mut desk: Desk,
+        inbox: &Inbox<Message>,
+        clock: &dyn Fn() -> Moment,
+    ) -> io::Result<()> {
+        loop {
+            let Some(event) = self.take_in(inbox.next())? else { continue };
+            for action in desk.handle(event, clock()) {
+                if action == Action::Quit {
+                    // Closed first, so that no part of the door is left
+                    // waiting for room in it.
+                    inbox.close();
+                    self.door.see_out_and_shut(LAST_WORDS_WAIT);
+                    return Ok(());
+                }
+                self.carry_out(action)?;
+            }
+        }
+    }
+
+    /// Says where the phone is to go, and records that the door is open.
+    /// The passphrase is shown here and nowhere else (row O2).
+    fn greet(&mut self, phrase: Option<&Phrase>) -> io::Result<()> {
         let host = self.door.host().to_owned();
-        writeln!(self.console, "On the phone, open  https://{host}")?;
-        writeln!(self.console, "Words: allow, deny, stop, quit.")?;
-        self.folder.record(&Line::Listening { host })
+        match phrase {
+            None => {
+                writeln!(self.console, "On the phone, open  https://{host}")?;
+                writeln!(self.console, "Words: allow, deny, stop, quit.")?;
+            }
+            Some(phrase) => {
+                writeln!(self.console, "OPEN MODE: nobody needs to be at this computer.")?;
+                writeln!(self.console, "Whoever opens this address on the home network gets in:")?;
+                writeln!(self.console, "On the phone, open  https://{host}/{}", phrase.words())?;
+                writeln!(self.console, "Words: stop, quit.")?;
+            }
+        }
+        self.folder.record(&Line::Listening { host, open: phrase.is_some() })
     }
 
     /// Shows a line on the console. If the console is gone, nobody can

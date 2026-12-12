@@ -2,6 +2,7 @@
 //! real pointer behind the three interfaces the practice desktop also
 //! implements. Built only with the `capture` feature.
 
+use std::os::fd::OwnedFd;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
@@ -16,33 +17,82 @@ use crate::frames::{Ended, Frames};
 use crate::portal::{Failure, Portal, Sharing};
 
 /// The KDE desktop, reached through its portal.
-pub struct KdeDesktop(Arc<Portal>);
+pub struct KdeDesktop {
+    portal: Arc<Portal>,
+    kept: Kept,
+}
+
+/// Whether the share KDE grants is kept from one phone's session to the
+/// next (open mode: design 05, row O7), and if so, where that stands.
+enum Kept {
+    /// Not kept: KDE is asked for every session (row K2).
+    Never,
+    /// To be kept, once KDE has been asked the one time.
+    NotYetAsked,
+    Share(Arc<Sharing>),
+    /// It was kept and is gone. KDE is not asked again: nobody is there.
+    Gone,
+}
 
 impl KdeDesktop {
     /// Reaches the portal and asks what it offers, so that a computer
     /// without one says so when the program starts, not at the first
-    /// phone.
-    pub fn reach() -> Result<KdeDesktop, Failure> {
+    /// phone. With `keep`, the share KDE grants at the first opening is
+    /// kept for every later one.
+    pub fn reach(keep: bool) -> Result<KdeDesktop, Failure> {
         let portal = Portal::reach()?;
         portal.offered()?;
-        Ok(KdeDesktop(portal))
+        let kept = if keep { Kept::NotYetAsked } else { Kept::Never };
+        Ok(KdeDesktop { portal, kept })
     }
-}
 
-impl Desktop for KdeDesktop {
-    /// Shows KDE's own dialog, every time (row K2), and waits for it.
-    fn open(&mut self, withdrawal: &Withdrawal) -> Result<Opened, Declined> {
-        let question = self.0.prepare().map_err(Declined)?;
+    /// Shows KDE's own dialog and waits for it.
+    fn ask(&self, withdrawal: &Withdrawal) -> Result<(Sharing, OwnedFd), Declined> {
+        let question = self.portal.prepare().map_err(Declined)?;
         let mut sharing = question.wait_for_answer(withdrawal).map_err(Declined)?;
         // If there is no handle, `sharing` is dropped here, which closes
         // the session again.
         let handle =
             sharing.take_frames_handle().ok_or_else(|| Declined("no frames were given".into()))?;
+        Ok((sharing, handle))
+    }
+
+    /// The share and a handle to its frames: asked of KDE, or the one kept.
+    fn share(&mut self, withdrawal: &Withdrawal) -> Result<(Arc<Sharing>, OwnedFd), Declined> {
+        let gone = "the screen share this program started with has ended; start it again";
+        match &self.kept {
+            Kept::Never => {
+                self.ask(withdrawal).map(|(sharing, handle)| (Arc::new(sharing), handle))
+            }
+            Kept::NotYetAsked => {
+                let (sharing, handle) = self.ask(withdrawal)?;
+                let sharing = Arc::new(sharing);
+                self.kept = Kept::Share(sharing.clone());
+                Ok((sharing, handle))
+            }
+            Kept::Share(sharing) => match sharing.frames_again() {
+                Ok(handle) => Ok((sharing.clone(), handle)),
+                Err(why) => {
+                    self.kept = Kept::Gone;
+                    Err(Declined(format!("{gone} ({why})")))
+                }
+            },
+            Kept::Gone => Err(Declined(gone.into())),
+        }
+    }
+}
+
+impl Desktop for KdeDesktop {
+    /// Shows KDE's own dialog, every time (row K2); or, where the share is
+    /// kept, the first time only.
+    fn open(&mut self, withdrawal: &Withdrawal) -> Result<Opened, Declined> {
+        let (sharing, handle) = self.share(withdrawal)?;
         let frames = Frames::watch(handle, sharing.screen().stream);
         let (over, wanted) = (Over::default(), Wanted::new());
         let began = Instant::now();
+        let kept = !matches!(self.kept, Kept::Never);
         let screen = KdeScreen { frames, over: over.clone(), wanted: wanted.clone(), began };
-        let hands = KdeHands { sharing, over, wanted, scroll_owed: ScrollOwed::new() };
+        let hands = KdeHands { sharing, kept, over, wanted, scroll_owed: ScrollOwed::new() };
         Ok(Opened { screen: Box::new(screen), hands: Box::new(hands) })
     }
 }
@@ -103,7 +153,9 @@ impl Screen for KdeScreen {
 }
 
 struct KdeHands {
-    sharing: Sharing,
+    sharing: Arc<Sharing>,
+    /// Whether the share outlives this session (row O7).
+    kept: bool,
     over: Over,
     wanted: Wanted,
     scroll_owed: ScrollOwed,
@@ -122,10 +174,10 @@ impl KdeHands {
 impl Hands for KdeHands {
     /// Only a position inside the screen, or how far to scroll, and one
     /// of four kinds ever reaches KDE (row K9); the fifth, which part of
-    /// the screen to show, stays in this program. Once the session is over there is nothing to
-    /// apply an input to, and none is sent. A failure ends the session
-    /// here too, so that inputs already on their way do not each wait for
-    /// a desktop that has stopped answering.
+    /// the screen to show, stays in this program. Once the session is
+    /// over there is nothing to apply an input to, and none is sent. A
+    /// failure ends the session here too, so that inputs already on their
+    /// way do not each wait for a desktop that has stopped answering.
     fn apply(&mut self, input: PassedInput) -> Result<(), String> {
         if self.over.is_set() {
             return Ok(());
@@ -148,9 +200,11 @@ impl Hands for KdeHands {
         self.ended_if_failed(moved.and(used))
     }
 
+    /// Ends this session: its frames stop. The share itself is ended
+    /// too, unless it is kept for the next phone.
     fn close(self: Box<Self>) -> Result<(), String> {
         self.over.set();
-        self.sharing.close()
+        if self.kept { Ok(()) } else { self.sharing.close_shared() }
     }
 }
 

@@ -8,7 +8,8 @@ interruption, with the latest entries of `RULINGS.md` and your own notes.
 ## Laws (the product must never)
 
 - L1. Answer anything outside the home network.
-- L2. Show the screen or accept input before approval on the computer.
+- L2. Show the screen or accept input before approval on the computer; or, in open
+  mode (`--open`, design 05), before the phone has given the passphrase.
 - L3. Run a session that is not visible on the computer and stoppable there at once.
 - L4. Read, write or send files, other than its own certificate, key and log.
 - L5. Store anything of the screen.

@@ -209,6 +209,19 @@ impl Sharing {
         self.frames.take()
     }
 
+    /// Another handle to the same frames, for a share that is kept from
+    /// one phone's session to the next (design 05, row O7).
+    pub fn frames_again(&self) -> Result<OwnedFd, Failure> {
+        let handing = self.portal.cast.open_pipe_wire_remote(&self.session, Default::default());
+        soon("getting the screen's frames again", handing)
+    }
+
+    /// Ends the session as `close` does, for a share that is held in more
+    /// than one place and so cannot be given up whole.
+    pub fn close_shared(&self) -> Result<(), Failure> {
+        close_within(&self.session, DESKTOP_CLOSE_WAIT)
+    }
+
     /// Moves the pointer to a place on the shared screen, counted in that
     /// screen's own points from its top left corner. The desktop accepts
     /// only places inside the screen.

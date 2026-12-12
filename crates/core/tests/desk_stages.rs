@@ -42,7 +42,7 @@ fn nothing_but_allow_on_the_computer_approves() {
         assert!(!opens && !applies, "{actions:?}");
     }
     let actions = desk.handle(Event::Typed(Word::Allow), at(2));
-    assert_eq!(actions[0], Action::Record(Line::Allowed { peer: peer(198) }));
+    assert_eq!(actions[0], Action::Record(Line::Allowed { peer: peer(198), by_phrase: false }));
     assert_eq!(statuses(&actions), [(PHONE, vec![2, 2])]);
     assert!(matches!(actions[2], Action::OpenDesktop { .. }));
     assert_eq!(actions[3], Action::Show(Shown::Stage { peer: peer(198), stage: Stage::Approved }));

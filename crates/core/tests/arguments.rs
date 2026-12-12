@@ -12,7 +12,7 @@ fn home() -> Net {
 // BREAK: the network or the port given is not the one used.
 #[test]
 fn what_is_asked_for_is_what_is_read() {
-    let run = |practice, network, port| Ok(Asked::Run { practice, network, port });
+    let run = |practice, network, port| Ok(Asked::Run { practice, open: false, network, port });
     assert_eq!(read(&[]), run(false, None, 8443));
     assert_eq!(read(&["--practice"]), run(true, None, 8443));
     let full = ["--port", "9000", "--practice", "--network", "192.168.20.180/24"];

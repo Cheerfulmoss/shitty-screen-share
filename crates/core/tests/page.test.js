@@ -13,7 +13,7 @@ const SCRIPT = read("view.js") + read("touch.js") + read("page.js");
 
 // A page with the script run in it. The picture is laid out as on a phone
 // held upright: 400 wide and 229 high with its border of 2, at 0, 285.
-function browser() {
+function browser(pathname = "/") {
   const heard = {};
   const listen = (kind, heed) => (heard[kind] = heed);
   const start = { screen: true, part: true, fit: true };
@@ -27,10 +27,11 @@ function browser() {
   };
   const names = ["pass", "says", "screen", "whole", "part", "fit", "micro"];
   const parts = Object.fromEntries(names.map((id) => [id, made(id)]));
-  const b = { parts, heard, sent: [], given: [], back: [], frames: [], now: 0 };
+  const b = { parts, heard, sent: [], given: [], back: [], frames: [], replaced: [], now: 0 };
   const world = {
     document: { getElementById: (id) => parts[id], addEventListener: listen, hidden: false },
-    location: { host: "computer:8443" },
+    location: { host: "computer:8443", pathname },
+    history: { replaceState: (...put) => b.replaced.push(put) },
     window: { innerWidth: 400, innerHeight: 800 },
     WebSocket: function (address) {
       Object.assign(this, { address, readyState: 1, send: (bytes) => b.sent.push(bytes) });
@@ -91,6 +92,17 @@ const cases = {
     b.parts.whole.onload();
     assert.deepEqual([b.parts.screen.hidden, b.parts.pass.hidden], [false, true]);
     assert.equal(b.parts.part.hidden, true);
+  },
+
+  // Design 05, row O8: in open mode the page's address carries the
+  // passphrase. The channel is opened under it, and it is taken out of
+  // the address bar. With no passphrase, the address is left alone.
+  the_passphrase_goes_to_the_channel_and_out_of_the_address() {
+    const b = browser("/apple-river-stone-cloud-green-seven");
+    const under = "wss://computer:8443/apple-river-stone-cloud-green-seven/channel";
+    assert.equal(b.channel.address, under);
+    assert.deepEqual(b.replaced, [[null, "", "/"]]);
+    assert.deepEqual(browser().replaced, []);
   },
 
   // What the fingers mean is sent as bytes: the kind, then each number as

@@ -53,13 +53,23 @@ pub fn page_request(host: &str) -> String {
     format!("GET / HTTP/1.1\r\nHost: {host}\r\n\r\n")
 }
 
-/// Opens the channel and gives the phone once the other side has agreed.
-pub fn channel(host: &str, certificate: &[u8]) -> Phone {
-    let head = format!(
-        "GET /channel HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\n\
+/// The request that asks to open the channel, at a path.
+pub fn channel_request(host: &str, path: &str) -> String {
+    format!(
+        "GET {path} HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\n\
          Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\nOrigin: https://{host}\r\n\
          Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n"
-    );
+    )
+}
+
+/// Opens the channel and gives the phone once the other side has agreed.
+pub fn channel(host: &str, certificate: &[u8]) -> Phone {
+    channel_at(host, certificate, "/channel")
+}
+
+/// As `channel`, at a path of the caller's choosing.
+pub fn channel_at(host: &str, certificate: &[u8], path: &str) -> Phone {
+    let head = channel_request(host, path);
     let mut phone = phone(host, certificate);
     phone.write_all(head.as_bytes()).unwrap();
     let mut answer = Vec::new();

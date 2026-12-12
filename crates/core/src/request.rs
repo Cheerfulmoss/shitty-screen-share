@@ -1,6 +1,7 @@
 //! The only two requests answered, read strictly (rows E1, E2).
 //! Everything here is pure.
 
+use crate::phrase::Phrase;
 use crate::tuning::{HEAD_MAX, REQUEST_LINE_MAX};
 
 /// A request this program answers.
@@ -49,6 +50,8 @@ pub enum Bad {
     Unreadable,
     /// A request in plain HTTP, sent to this HTTPS-only door.
     NotHttps,
+    /// In open mode: the request did not carry the passphrase.
+    NoPhrase,
 }
 
 enum Target {
@@ -58,8 +61,17 @@ enum Target {
 
 /// Reads a whole request head, up to and including its blank line. `host`
 /// is this program's own address and port: a request that names any other
-/// host, or a channel request from any other page, is refused.
-pub fn read(head: &[u8], host: &str) -> Result<Request, Bad> {
+/// host, or a channel request from any other page, is refused. In open
+/// mode there is a `phrase`, and it is looked for before anything else of
+/// the request is read (design 05, row O3).
+pub fn read(head: &[u8], host: &str, phrase: Option<&Phrase>) -> Result<Request, Bad> {
+    match phrase {
+        Some(phrase) => read_plain(&phrase.taken_from(head).ok_or(Bad::NoPhrase)?, host),
+        None => read_plain(head, host),
+    }
+}
+
+fn read_plain(head: &[u8], host: &str) -> Result<Request, Bad> {
     if head.len() > HEAD_MAX {
         return Err(Bad::TooLong);
     }
@@ -165,14 +177,17 @@ pub fn page_answer(html: &str, script_hash: &str, host: &str) -> Vec<u8> {
     .into_bytes()
 }
 
-/// The short answer to a request that is refused.
-pub fn refusal(bad: Bad) -> Vec<u8> {
+/// The short answer to a request that is refused; none at all to one that
+/// came without the passphrase (row O4).
+pub fn refusal(bad: Bad) -> Option<Vec<u8>> {
     let status = match bad {
+        Bad::NoPhrase => return None,
         Bad::Target => "404 Not Found",
         Bad::Method => "405 Method Not Allowed",
         _ => "400 Bad Request",
     };
-    format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").into_bytes()
+    let answer = format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+    Some(answer.into_bytes())
 }
 
 /// Whether a connection that starts with this byte can be HTTPS. Every
@@ -184,12 +199,14 @@ pub fn is_https_start(first_byte: u8) -> bool {
 
 /// The answer to a request made in plain HTTP: go to the same place over
 /// HTTPS. The address is this program's own, never one the request named.
-pub fn https_redirect(host: &str) -> Vec<u8> {
-    format!(
+/// In open mode there is no answer: plain HTTP cannot carry the passphrase
+/// safely, and nothing is said without it (row O4).
+pub fn https_redirect(host: &str, open: bool) -> Option<Vec<u8>> {
+    let answer = format!(
         "HTTP/1.1 307 Temporary Redirect\r\nLocation: https://{host}/\r\n\
          Cache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-    )
-    .into_bytes()
+    );
+    (!open).then(|| answer.into_bytes())
 }
 
 /// The answer that opens the message channel.

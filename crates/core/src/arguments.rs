@@ -12,8 +12,11 @@ pub enum Asked {
     /// Run. With `practice`, a drawn test card stands in for the real
     /// screen. Without a network, the first home network the computer is
     /// on is served.
+    /// With `open`, a phone is let in by a passphrase and not by a person
+    /// at the computer (design 05).
     Run {
         practice: bool,
+        open: bool,
         network: Option<Net>,
         port: u16,
     },
@@ -26,11 +29,16 @@ pub struct NotUnderstood(pub String);
 /// The words shown for `--help`.
 pub fn help() -> String {
     format!(
-        "shitty-screen-share [--practice] [--network ADDRESS/PREFIX] [--port PORT]\n\n  \
+        "shitty-screen-share [--practice] [--open] [--network ADDRESS/PREFIX] [--port PORT]\n\n  \
          Shares this computer's screen and pointer with a phone on the home\n  \
          network, once allowed here and in KDE's own dialog.\n\n  \
          --practice   Share a drawn test card and a dot instead of the real screen\n               \
          and pointer.\n  \
+         --open       Open mode, for when nobody is at this computer: a phone is\n               \
+         let in by a passphrase, shown here when the program starts,\n               \
+         with nobody typing allow. KDE's dialog is answered once, at\n               \
+         the start. Less safe: whoever has the passphrase and is on\n               \
+         the home network has the pointer.\n  \
          --network    The home network to serve, as this computer's address on it\n               \
          and its prefix, for example 192.168.20.180/24. Without it,\n               \
          the first home network the computer is on is used.\n  \
@@ -45,11 +53,12 @@ pub fn read(arguments: &[&str]) -> Result<Asked, NotUnderstood> {
     if matches!(arguments, ["--help"]) {
         return Ok(Asked::Help);
     }
-    let (mut practice, mut network, mut port) = (false, None, None);
+    let (mut practice, mut open, mut network, mut port) = (false, false, None, None);
     let mut rest = arguments.iter().copied();
     while let Some(word) = rest.next() {
         let twice = match word {
             "--practice" => std::mem::replace(&mut practice, true),
+            "--open" => std::mem::replace(&mut open, true),
             "--network" => network.replace(network_of(value_of(word, rest.next())?)?).is_some(),
             "--port" => port.replace(port_of(value_of(word, rest.next())?)?).is_some(),
             "--help" => return Err(NotUnderstood("--help must be given alone".into())),
@@ -59,7 +68,7 @@ pub fn read(arguments: &[&str]) -> Result<Asked, NotUnderstood> {
             return Err(NotUnderstood(format!("{word} is given twice")));
         }
     }
-    Ok(Asked::Run { practice, network, port: port.unwrap_or(PORT) })
+    Ok(Asked::Run { practice, open, network, port: port.unwrap_or(PORT) })
 }
 
 /// The value after a word. The next word of the command line is not one.

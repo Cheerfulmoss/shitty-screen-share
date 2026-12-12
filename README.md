@@ -29,6 +29,23 @@ to continue. The terminal then asks whether to let the phone in:
 | `stop` | end the session that is running |
 | `quit` | end the session and close the program |
 
+### Open mode: when nobody is at the computer
+
+```sh
+./shitty-screen-share --open
+```
+
+KDE asks once, at the start, whether to share the screen. The terminal then shows an
+address that ends in six words, such as
+`https://192.168.20.180:8443/apple-river-stone-cloud-green-seven`. Whoever opens that
+address on the home network gets the screen and the pointer, with nobody typing
+`allow`. The words are new every time the program starts. Without them the computer
+answers nothing at all.
+
+This is less safe than the ordinary way, and is meant for being elsewhere in the
+house. Keep the screen from locking: there is no keyboard yet to unlock it with. If
+Safari shows its certificate warning a second time for the same address, do not go on.
+
 On the phone:
 
 | Fingers | What happens |

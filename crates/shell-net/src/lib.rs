@@ -19,6 +19,7 @@ use sss_core::channel::base64;
 use sss_core::outgoing::Outgoing;
 use sss_core::page;
 use sss_core::peer::{LanPeer, Net, TurnedAway};
+use sss_core::phrase::{PHRASE_WORDS, Phrase};
 use sss_core::seats::Seats;
 use sss_core::signal::{ConnId, Event};
 use sss_core::tuning::{ACCEPT_PAUSE, LOOK_AGAIN};
@@ -34,6 +35,8 @@ pub struct Opening {
     pub port: u16,
     pub certificate: Vec<u8>,
     pub key: Vec<u8>,
+    /// In open mode, the passphrase every request must carry.
+    pub phrase: Option<Phrase>,
 }
 
 /// One phone's open channel, as the rest of the door sees it.
@@ -45,6 +48,7 @@ struct Phone {
 struct Shared {
     tls: Arc<ServerConfig>,
     host: String,
+    phrase: Option<Phrase>,
     nets: Vec<Net>,
     page: String,
     script_hash: String,
@@ -53,6 +57,16 @@ struct Shared {
     seats: Mutex<Seats>,
     shut: AtomicBool,
     next_conn: AtomicU64,
+}
+
+/// Numbers for a passphrase, from the system's own randomness (design 05,
+/// row O2).
+pub fn random_numbers() -> io::Result<[u16; PHRASE_WORDS]> {
+    use aws_lc_rs::rand::{SecureRandom, SystemRandom};
+    let mut bytes = [0u8; 2 * PHRASE_WORDS];
+    let unusable = |_| io::Error::other("the system gave no randomness");
+    SystemRandom::new().fill(&mut bytes).map_err(unusable)?;
+    Ok(std::array::from_fn(|n| u16::from_be_bytes([bytes[2 * n], bytes[2 * n + 1]])))
 }
 
 /// The open door.
@@ -72,6 +86,7 @@ impl Door {
         let shared = Arc::new(Shared {
             tls: tls::config(&opening.certificate, &opening.key)?,
             host,
+            phrase: opening.phrase,
             nets: opening.nets,
             page: page::html(),
             script_hash: base64(script.as_ref()),

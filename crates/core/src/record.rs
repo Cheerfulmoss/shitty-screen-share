@@ -26,6 +26,7 @@ pub enum Ending {
 pub enum Line {
     Listening {
         host: String,
+        open: bool,
     },
     TurnedAway {
         addr: IpAddr,
@@ -46,6 +47,8 @@ pub enum Line {
     },
     Allowed {
         peer: LanPeer,
+        /// In open mode: by its passphrase, not by a person here.
+        by_phrase: bool,
     },
     Live {
         peer: LanPeer,
@@ -66,13 +69,19 @@ pub enum Line {
 impl fmt::Display for Line {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Line::Listening { host } => write!(f, "LISTENING on https://{host}"),
+            Line::Listening { host, open: false } => write!(f, "LISTENING on https://{host}"),
+            Line::Listening { host, open: true } => {
+                write!(f, "LISTENING on https://{host} in OPEN MODE: a passphrase lets a phone in")
+            }
             Line::TurnedAway { addr, why } => write!(f, "TURNED-AWAY {addr} ({why:?})"),
             Line::BadRequest { peer, why } => write!(f, "BAD-REQUEST {} ({why:?})", peer.addr()),
             Line::PageServed { peer } => write!(f, "PAGE {}", peer.addr()),
             Line::Asked { peer } => write!(f, "ASKED {}", peer.addr()),
             Line::Busy { peer } => write!(f, "BUSY {} (another session is open)", peer.addr()),
-            Line::Allowed { peer } => write!(f, "ALLOWED {}", peer.addr()),
+            Line::Allowed { peer, by_phrase: false } => write!(f, "ALLOWED {}", peer.addr()),
+            Line::Allowed { peer, by_phrase: true } => {
+                write!(f, "ALLOWED {} (open mode: by its passphrase)", peer.addr())
+            }
             Line::Live { peer } => write!(f, "LIVE {}", peer.addr()),
             Line::Ended { peer, why, early_inputs, dropped_inputs } => write!(
                 f,
