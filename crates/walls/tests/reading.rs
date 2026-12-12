@@ -2,7 +2,7 @@
 //! reading to account: ordinary Rust must not make it miss code, take a
 //! comment for code, or lose a function.
 
-use sss_walls::{code_only, functions};
+use sss_walls::{code_only, depends_on, functions};
 
 fn kept(source: &str) -> String {
     code_only(source).split_whitespace().collect::<Vec<_>>().join(" ")
@@ -72,4 +72,30 @@ fn what_is_not_a_function_body_is_not_measured() {
     ];
     let source = lines.join("\n");
     assert_eq!(functions(&code_only(&source)), [(3, 3)]);
+}
+
+// Rows W2, W4, W5: a dependency is seen however the manifest writes it.
+// BREAK: a dependency written as a table of its own, or for one kind of
+// machine only, is not seen.
+#[test]
+fn every_form_of_dependency_is_seen() {
+    let manifest = [
+        "[package]",
+        "name = \"x\"",
+        "[dependencies]",
+        "plain = \"1\"",
+        "# not-this = \"1\"",
+        "[dependencies.tabled]",
+        "path = \"../tabled\"",
+        "[target.'cfg(unix)'.dependencies]",
+        "for-unix = \"1\"",
+        "[build-dependencies]",
+        "at-build = \"1\"",
+        "[dev-dependencies]",
+        "only-for-tests = \"1\"",
+        "[features]",
+        "extra = []",
+    ];
+    let seen = depends_on(&manifest.join("\n"));
+    assert_eq!(seen, ["plain", "tabled", "for-unix", "at-build"]);
 }

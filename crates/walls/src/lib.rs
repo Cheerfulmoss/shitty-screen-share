@@ -157,6 +157,33 @@ pub fn manifest_section(manifest: &str, section: &str) -> Vec<String> {
     names
 }
 
+/// Everything a manifest makes its package depend on when it ships: in
+/// whatever form the manifest writes it (`[dependencies]`, a table of its
+/// own such as `[dependencies.name]`, per-target tables, build
+/// dependencies). Dependencies for tests only are left out.
+pub fn depends_on(manifest: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut listing = false;
+    for line in manifest.lines().map(str::trim) {
+        if let Some(header) = line.strip_prefix('[') {
+            let header = header.trim_end_matches(']').trim_matches('[');
+            let parts: Vec<&str> = header.split('.').collect();
+            let kind = |part: &&str| *part == "dependencies" || *part == "build-dependencies";
+            listing = parts.last().is_some_and(kind);
+            // `[dependencies.name]`: the table itself is one dependency.
+            if parts.len() >= 2 && kind(&parts[parts.len() - 2]) {
+                names.push(parts[parts.len() - 1].to_owned());
+            }
+        } else if listing
+            && !line.starts_with('#')
+            && let Some((name, _)) = line.split_once('=')
+        {
+            names.push(name.trim().to_owned());
+        }
+    }
+    names
+}
+
 /// Each function in `code` (already through `code_only`): the line it
 /// starts on, counted from 1, and how many lines it runs to.
 pub fn functions(code: &str) -> Vec<(usize, usize)> {

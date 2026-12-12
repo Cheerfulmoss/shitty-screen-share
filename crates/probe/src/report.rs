@@ -36,11 +36,16 @@ impl Report {
     }
 }
 
-/// Asks the person a yes-or-no question. Anything but `y` or `yes` is no.
-pub fn asked_yes(question: &str) -> bool {
-    print!("{question} (y/n) ");
+/// Asks the person a question and gives the line typed in answer.
+pub fn asked(question: &str) -> String {
+    print!("{question} ");
     let _ = io::stdout().flush();
     let mut answer = String::new();
     let _ = io::stdin().lock().read_line(&mut answer);
-    matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes")
+    answer.trim().to_owned()
+}
+
+/// Asks the person a yes-or-no question. Anything but `y` or `yes` is no.
+pub fn asked_yes(question: &str) -> bool {
+    matches!(asked(&format!("{question} (y/n)")).to_ascii_lowercase().as_str(), "y" | "yes")
 }

@@ -69,7 +69,7 @@ Notes:
 | `jpeg-encoder` | `shell-jpeg` | Turning a frame into a JPEG picture | 0.7.1 |
 | `signal-hook` | `shell-console` | Hearing Ctrl+C, so a session can be ended the clean way (R10) | 0.4.6 |
 | `ashpd` | `shell-desktop` | The conversation with the desktop's portal: asking for a screen and the pointer | 0.14.3 |
-| `async-io` | `shell-desktop` | Waiting for `ashpd`'s answers. Already brought in by `ashpd`; named because it is called directly | 2 |
+| `async-io` | `shell-desktop` | Waiting for `ashpd`'s answers, and the timer by which a waiting question notices it was withdrawn | 2 |
 | `pipewire` | `shell-desktop` | Receiving the screen's frames. Only in builds with the frames half | 0.10.1 |
 
 Changed from the proposal, 2026-12-12: `rustls` now marks its `ring` back end as
@@ -83,6 +83,10 @@ C compiler and `cmake`.
 `signal-hook-registry`, `libc`, `errno`); MIT or Apache-2.0; newest release 2026-10-31;
 no advisories on record. The other candidate, `ctrlc`, brings 6 crates and was not
 taken. It cannot be written here: catching a signal needs `unsafe`, which W10 forbids.
+
+`async-io` (MIT or Apache-2.0, no advisories on record) is not brought in by `ashpd` as
+first written here; it is a dependency of this project's own, and adds about nine
+crates. It is kept for its timer, which is what lets a withdrawn question stop waiting.
 
 `ashpd` and `pipewire`, checked again 2026-12-12 before use: `ashpd` is taken with its
 `async-io` back end, not `tokio`. No advisories on record for either. The count of

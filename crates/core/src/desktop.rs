@@ -36,3 +36,56 @@ pub trait Hands: Send {
     /// desktop takes no more input.
     fn close(self: Box<Self>);
 }
+
+/// The screen the desktop agreed to share.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SharedScreen {
+    /// Which stream of frames it is.
+    pub stream: u32,
+    /// Its size in the desktop's own points, which is what pointer
+    /// positions are counted in. The frames may have more pixels than this.
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Why a yes from the desktop cannot be used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotUsable {
+    PointerNotAllowed,
+    NotOneScreen { shared: usize },
+    NoUsableSize,
+}
+
+impl std::fmt::Display for NotUsable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            NotUsable::PointerNotAllowed => write!(f, "the pointer was not allowed"),
+            NotUsable::NotOneScreen { shared } => {
+                write!(f, "{shared} screens were shared, not one")
+            }
+            NotUsable::NoUsableSize => write!(f, "the shared screen has no usable size"),
+        }
+    }
+}
+
+/// Reads the desktop's yes: the pointer must be allowed, and exactly one
+/// screen shared, with a size (design 02, row K1). Pure. `screens` holds,
+/// for each shared screen, its stream and the size the desktop gave.
+pub fn usable_answer(
+    pointer_allowed: bool,
+    screens: &[(u32, Option<(i32, i32)>)],
+) -> Result<SharedScreen, NotUsable> {
+    if !pointer_allowed {
+        return Err(NotUsable::PointerNotAllowed);
+    }
+    let &[(stream, size)] = screens else {
+        return Err(NotUsable::NotOneScreen { shared: screens.len() });
+    };
+    let size = size.and_then(|(w, h)| Some((u32::try_from(w).ok()?, u32::try_from(h).ok()?)));
+    match size {
+        Some((width, height)) if width > 0 && height > 0 => {
+            Ok(SharedScreen { stream, width, height })
+        }
+        _ => Err(NotUsable::NoUsableSize),
+    }
+}

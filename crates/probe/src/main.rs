@@ -8,11 +8,11 @@ mod report;
 mod seeing;
 
 use std::process::ExitCode;
-use std::sync::Arc;
+use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use report::{Report, asked_yes};
+use report::{Report, asked, asked_yes};
 use sss_shell_desktop::portal::{Portal, Sharing};
 
 /// How far from the middle the pointer is moved, in points, and how long
@@ -20,7 +20,7 @@ use sss_shell_desktop::portal::{Portal, Sharing};
 const SQUARE_REACH: f64 = 60.0;
 const SQUARE_REST: Duration = Duration::from_millis(300);
 /// How long the second question is left on the screen before it is
-/// withdrawn, and how long its withdrawal may take.
+/// withdrawn, and how long the wait for its answer may then still take.
 const WITHDRAW_AFTER: Duration = Duration::from_secs(3);
 const WITHDRAW_WITHIN: Duration = Duration::from_secs(10);
 
@@ -38,15 +38,19 @@ fn main() -> ExitCode {
 }
 
 fn probe(report: &mut Report) {
-    let portal = match Portal::reach() {
-        Ok(portal) => portal,
+    let offered = Portal::reach().and_then(|portal| Ok((portal.offered()?, portal)));
+    let (offered, portal) = match offered {
+        Ok(reached) => reached,
         Err(why) => return report.fail("P1", &why),
     };
-    let (remote, cast) = portal.versions();
-    report.pass(
-        "P1",
-        &format!("the portal answers: remote control v{remote}, screen sharing v{cast}"),
-    );
+    let said = format!("the portal offers: {offered:?}");
+    if offered.pointer && offered.pointer_drawn_in && offered.whole_screens {
+        report.pass("P1", &said);
+    } else {
+        report.fail("P1", &said);
+    }
+    let monitors = asked("How many monitors are switched on right now?");
+    println!("monitors switched on, the owner says: {monitors}");
     if let Some(sharing) = share_a_screen(report, &portal) {
         look_and_move(report, sharing);
         withdraw_a_question(report, &portal);
@@ -55,8 +59,8 @@ fn probe(report: &mut Report) {
 
 /// P2: KDE asks, and the owner says yes.
 fn share_a_screen(report: &mut Report, portal: &Arc<Portal>) -> Option<Sharing> {
-    println!("\nKDE will now ask to share a screen and allow control.");
-    println!("Pick ONE screen, allow it, and confirm.");
+    println!("\nKDE will now ask to let this program see the screen and control input.");
+    println!("Allow it. If it lets you choose a screen, choose one.");
     match portal.prepare().and_then(|question| question.wait_for_answer()) {
         Ok(sharing) => {
             report.pass("P2", "KDE's dialog was answered with yes");
@@ -116,7 +120,8 @@ fn move_in_a_square(report: &mut Report, sharing: &Sharing) {
     }
 }
 
-/// P8: a question that is asked and then taken back goes away by itself.
+/// P8: a question that is asked and then taken back goes away by itself,
+/// and the program does not wait for ever for its answer.
 fn withdraw_a_question(report: &mut Report, portal: &Arc<Portal>) {
     println!("\nKDE will ask once more. Do NOT answer this one.");
     println!("It should go away by itself after about 3 seconds.");
@@ -125,26 +130,31 @@ fn withdraw_a_question(report: &mut Report, portal: &Arc<Portal>) {
         Err(why) => return report.fail("P8", &why),
     };
     let withdrawer = question.withdrawer();
-    let taking_back = thread::spawn(move || {
-        thread::sleep(WITHDRAW_AFTER);
-        withdrawer.withdraw()
-    });
+    let (answered, answer) = mpsc::channel();
     let began = Instant::now();
-    let answer = question.wait_for_answer();
+    thread::spawn(move || drop(answered.send(question.wait_for_answer())));
+    thread::sleep(WITHDRAW_AFTER);
+    let taken_back = withdrawer.withdraw();
+    let Ok(answer) = answer.recv_timeout(WITHDRAW_WITHIN) else {
+        return report.fail("P8", "the wait for an answer never ended after the withdrawal");
+    };
     let took = began.elapsed();
-    let taken_back =
-        taking_back.join().unwrap_or_else(|_| Err("the withdrawing thread failed".into()));
     let said = format!("waited {:.1} s; withdrawing said {taken_back:?}", took.as_secs_f64());
+    let went_away = || asked_yes("Did that dialog go away by itself, without you touching it?");
     match answer {
-        Ok(sharing) => {
-            let _ = sharing.close();
-            report.fail("P8", &format!("the question was answered with yes instead ({said})"));
+        Ok(_sharing) => {
+            report.fail("P8", &format!("the question was answered yes instead ({said})"))
         }
-        Err(_) if took > WITHDRAW_WITHIN => report.fail("P8", &format!("too slow ({said})")),
-        Err(why) if asked_yes("Did that dialog go away by itself?") => {
+        Err(why) if took < WITHDRAW_AFTER => {
+            report
+                .fail("P8", &format!("the question ended before it was withdrawn: {why} ({said})"));
+        }
+        Err(why) if taken_back.is_ok() && went_away() => {
             report
                 .pass("P8", &format!("a withdrawn question goes away ({said}; ended with: {why})"));
         }
-        Err(why) => report.fail("P8", &format!("the dialog stayed ({said}; ended with: {why})")),
+        Err(why) => {
+            report.fail("P8", &format!("not withdrawn cleanly ({said}; ended with: {why})"))
+        }
     }
 }

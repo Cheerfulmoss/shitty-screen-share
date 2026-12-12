@@ -292,3 +292,27 @@ where it is?" "Can the keyboard wait for its own step after this one?"
 Reading (lead): design 02 is ruled with its leans. D2.1: the probe is built and run
 first. D2.4 and D2.5: KDE's dialog every session, and `allow` in the terminal as well.
 D2.2: the pointer is drawn into the picture. D2.3: the keyboard is a later step.
+
+## A4. Audit and code review of the KDE probe step
+When: 2026-12-12, late afternoon.
+
+This step cannot be run here at all, so its two reviewers mattered more than usual.
+
+- The code reviewer read the probe against the source of the libraries it calls, and
+  against the source of KDE's portal and window manager, which it fetched. The calls
+  were right. Three of the probe's eight lines could have misled: P1 would have said
+  PASS with no portal there at all (the reviewer ran that); P7 could have said FAIL
+  when closing worked; P8 could have waited for ever. A failed P3 would have said
+  nothing about why. It also found that KDE offers no choice of screen in such a
+  session and shares several monitors as one picture (design 02, D2.6).
+- The auditor swept `Frame::from_rows` with 3.4 million inputs and found no fault in
+  it, but 14 of its 26 breaks survived: five promises of that function no test held,
+  and nine ways past the wall tests from the new parts, among them dialling out
+  through the message bus library, running another program, and pulling code in from
+  outside a part's own source.
+
+All of it is fixed: the probe's lines, the frames kept newest-first, sessions closed
+on every failure path, a withdrawn question that stops waiting by itself, and the
+walls (rows W4, W8, W11, W12). The auditor's breaks are in `breaks.txt`, aimed at the
+tests written to catch them. The fixes have not been read by a third reviewer, and
+nothing of the KDE part has run on a desktop.

@@ -16,6 +16,16 @@ kde_can_build() {
     pkg-config --exists libpipewire-0.3 2>/dev/null
 }
 
+# Says the frames half was left out. Where it must not be (GitHub's build
+# sets SSS_NEED_KDE), leaving it out is a failure, not a remark.
+kde_left_out() {
+    echo "x: $1: no PipeWire files here" >&2
+    if [ -n "${SSS_NEED_KDE:-}" ]; then
+        echo "x: SSS_NEED_KDE is set, so this is a failure" >&2
+        exit 1
+    fi
+}
+
 case "${1:-}" in
 check)
     cargo fmt --all --check
@@ -27,7 +37,7 @@ check)
     if kde_can_build; then
         cargo clippy -p sss-probe --features kde --all-targets --locked -- -D warnings
     else
-        echo "x: the frames half of the KDE part was not checked: no PipeWire files here" >&2
+        kde_left_out "the frames half of the KDE part was not checked"
     fi
     ;;
 test)
@@ -40,7 +50,7 @@ build)
         cargo build --release --locked -p sss-probe --features kde
         echo "built: target/release/sss-probe"
     else
-        echo "x: sss-probe was not built: no PipeWire files here" >&2
+        kde_left_out "sss-probe was not built"
     fi
     ;;
 prove)

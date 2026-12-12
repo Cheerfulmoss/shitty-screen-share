@@ -45,6 +45,21 @@ computer, it does this and prints one line for each, ending in PASS or FAIL:
 The owner pastes the output back. Every later decision in this design that says
 "assumed" is settled by a line of the probe.
 
+### What reading KDE's own source showed, before the probe was run
+
+The code reviewer read the source of KDE's portal and window manager (not run here):
+
+- **KDE offers no choice of screen in a remote-control session.** With one monitor it
+  shares that monitor. With several, it shares them all as one wide picture, unless the
+  program asks for several streams. So K1's "one screen" does not hold as written on a
+  computer with several monitors. See D2.6.
+- **A pointer position on the far edge is refused.** Positions must be inside the
+  screen, the last point not included. Step 2b keeps positions inside.
+- **KDE says nothing when it cannot move the pointer.** So only the owner's eyes can
+  confirm P6, which is why the probe asks.
+- **The portal's version numbers come back even when there is no portal.** P1 therefore
+  asks the portal a real question (what it offers) and does not trust the versions.
+
 ## Step 2b: the real desktop in the program
 
 `shell-desktop` takes the practice desktop's place behind the same three interfaces
@@ -59,7 +74,7 @@ things without KDE. Without it, the program shares the real screen.
 | K2 | KDE's dialog is shown for every session. No token to skip it is asked for, kept or used. (L2) |
 | K3 | A touch at a share of the picture lands on the same share of the shared screen, whatever that screen's size, scaling or place among several monitors. |
 | K4 | A press is the left button going down; a release is it going up. If a session ends while the button is down, the button is let up first. |
-| K5 | A frame from KDE becomes a picture only if its size and byte count agree with what the stream said; anything else is dropped and counted, never guessed at. |
+| K5 | A frame from KDE becomes a picture only if its size and byte count agree with what the stream said: neither too few bytes nor more than its rows can account for. Anything else is dropped and counted, never guessed at. A buffer that carries no picture at all is passed over. |
 | K6 | Closing the session (C3) is asked of KDE and waited for at most 2 seconds; then the connection to KDE is dropped, which ends the session on KDE's side whatever state it was in. |
 | K7 | If the person does not answer KDE's dialog within the 60 seconds (B5), the question is withdrawn: the dialog goes away. No question is ever left on the screen for a session that has ended. |
 | K8 | If KDE ends the session (the tray icon, logging out, the screen going away), the program's session ends at once (C2). |
@@ -108,5 +123,10 @@ virtual monitor. Remembering an approval. Lower delay through a video codec.
 - **D2.4 KDE's dialog every time (K2).** It is one more click on the computer at the
   start of every session, on top of typing `allow`. Lean: keep it; it is what makes L2
   true even if this program has a bug.
+- **D2.6 Several monitors.** KDE would share all of them as one wide picture, or, if
+  asked for several streams, each as its own. Options: (a) accept the wide picture; the
+  phone shows everything, small. (b) ask for each monitor separately and let the phone
+  switch between them. Lean: wait for the probe (it reports the size KDE gives and the
+  owner says how many monitors are on); if the owner has one monitor, nothing to do yet.
 - **D2.5 With KDE's own dialog in place, is typing `allow` still wanted?** KDE's dialog
   does not say which phone is asking; the terminal does. Lean: keep both.

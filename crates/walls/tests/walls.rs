@@ -4,10 +4,11 @@
 //! called.
 
 use std::path::Path;
+use std::process::Command;
 
 use sss_walls::{
-    PROGRAMS, SHIPPED, code_only, files_under, functions, manifest_section, name_of, read, root,
-    source_of,
+    PROGRAMS, SHIPPED, code_only, depends_on, files_under, functions, manifest_section, name_of,
+    read, root, source_of,
 };
 
 fn manifest(part: &str) -> String {
@@ -48,8 +49,18 @@ fn holding(part: &str, texts: &[&str], allowed: impl Fn(&Path) -> bool) -> Vec<S
 
 const FILE_SYSTEM: [&str; 8] =
     ["fs", "File", "OpenOptions", "DirBuilder", "Path", "PathBuf", "read_dir", "read_to_string"];
-const OUTGOING: [&str; 4] = ["connect", "connect_timeout", "UdpSocket", "ToSocketAddrs"];
-const SOCKETS: [&str; 3] = ["TcpStream", "TcpListener", "UdpSocket"];
+const OUTGOING: [&str; 2] = ["connect", "connect_timeout"];
+// Every name by which a network socket, or a way to one, can be reached.
+const SOCKETS: [&str; 8] = [
+    "TcpStream",
+    "TcpListener",
+    "UdpSocket",
+    "Incoming",
+    "IntoIncoming",
+    "SocketAddr",
+    "ToSocketAddrs",
+    "zbus",
+];
 const OWN_CLOCK: [&str; 4] = ["SystemTime", "Instant", "thread", "sleep"];
 const OUTSIDE_WORLD: [&str; 3] = ["process", "env", "Command"];
 
@@ -57,7 +68,7 @@ const OUTSIDE_WORLD: [&str; 3] = ["process", "env", "Command"];
 // BREAK: the core takes on a library, a socket, a file or a clock.
 #[test]
 fn w1_the_core_depends_on_nothing_and_touches_nothing() {
-    assert_eq!(manifest_section(&manifest("core"), "dependencies"), Vec::<String>::new());
+    assert_eq!(depends_on(&manifest("core")), Vec::<String>::new());
     let needles = [&FILE_SYSTEM[..], &SOCKETS[..], &OWN_CLOCK[..], &OUTSIDE_WORLD[..]].concat();
     assert_eq!(naming("core", &needles, |_| false), Vec::<String>::new());
 }
@@ -67,7 +78,7 @@ fn w1_the_core_depends_on_nothing_and_touches_nothing() {
 #[test]
 fn w2_no_shell_depends_on_another() {
     for part in SHIPPED.iter().filter(|p| **p != "core" && !PROGRAMS.contains(p)) {
-        let mut needs = manifest_section(&manifest(part), "dependencies");
+        let mut needs = depends_on(&manifest(part));
         needs.retain(|name| name.starts_with("sss-"));
         assert_eq!(needs, ["sss-core"], "{part} must depend on the core and no other part");
     }
@@ -86,20 +97,33 @@ fn w3_only_the_file_module_touches_files() {
 }
 
 // Row W4 (law L1, row A5). Network sockets are named in the door and
-// nowhere else; and nowhere, the door included, is one opened outwards.
-// (The KDE part "connects" a stream of frames to the desktop; that is not
-// a network connection, and it names no socket.)
+// nowhere else, and the door hands none of them out under another name.
+// Nothing "connects" anywhere, with one exception found by its place: the
+// KDE part's frames file connects a stream of frames to the desktop, which
+// is not a network connection and names no socket. The message bus is
+// reached only through the portal library, never by name: it can dial out.
 // BREAK: some shipped code opens an outgoing connection.
 #[test]
 fn w4_nothing_shipped_opens_an_outgoing_connection() {
     let door = root().join("crates/shell-net/src");
+    let frames = root().join("crates/shell-desktop/src/frames.rs");
     for part in SHIPPED {
         let outside_door = naming(part, &SOCKETS, |file| file.starts_with(&door));
         assert_eq!(outside_door, Vec::<String>::new());
-        assert_eq!(naming(part, &OUTGOING, |file| !file.starts_with(&door)), Vec::<String>::new());
-        assert_eq!(naming(part, &["UdpSocket", "ToSocketAddrs"], |_| false), Vec::<String>::new());
-        let depends = manifest_section(&manifest(part), "dependencies");
+        assert_eq!(naming(part, &OUTGOING, |file| file == frames), Vec::<String>::new());
+        assert_eq!(
+            naming(part, &["UdpSocket", "ToSocketAddrs", "zbus"], |_| false),
+            Vec::<String>::new()
+        );
+        let depends = depends_on(&manifest(part));
         assert!(!depends.contains(&"sss-test-phone".to_owned()), "{part} ships the test phone");
+    }
+    for file in files_under(&door, ".rs") {
+        for line in code_only(&read(&file)).lines().map(str::trim) {
+            let hands_out = line.starts_with("pub type") || line.starts_with("pub use");
+            let a_socket = SOCKETS.iter().any(|name| line.contains(name));
+            assert!(!(hands_out && a_socket), "{}: {line}", name_of(&file));
+        }
     }
 }
 
@@ -109,7 +133,7 @@ fn w4_nothing_shipped_opens_an_outgoing_connection() {
 fn w5_every_library_has_its_row() {
     let mut used: Vec<String> = SHIPPED
         .iter()
-        .flat_map(|part| manifest_section(&manifest(part), "dependencies"))
+        .flat_map(|part| depends_on(&manifest(part)))
         .filter(|name| !name.starts_with("sss-"))
         .collect();
     used.sort();
@@ -199,7 +223,24 @@ fn w8_test_peers_is_never_on_by_default() {
         }
     }
     for file in [".github/workflows/build.yml", "README.md", "x"] {
-        assert!(!read(&root().join(file)).contains("test-peers"), "{file} mentions test-peers");
+        let text = read(&root().join(file));
+        assert!(!text.contains("test-peers"), "{file} mentions test-peers");
+        assert!(!text.contains("--all-features"), "{file} turns every feature on");
+        let turned_on = text.matches("--features").count();
+        assert_eq!(turned_on, text.matches("--features kde").count(), "{file} turns a feature on");
+    }
+    // The text can be spelled around; what cargo itself turns on cannot.
+    for (program, with) in [("shitty-screen-share", &[][..]), ("sss-probe", &["--features", "kde"])]
+    {
+        let asked = Command::new(env!("CARGO"))
+            .args(["tree", "-e", "no-dev,features", "-i", "sss-core", "-p", program])
+            .args(with)
+            .current_dir(root())
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&asked.stdout);
+        assert!(asked.status.success() && said.contains("sss-core"), "cargo tree failed: {said}");
+        assert!(!said.contains("test-peers"), "{program} ships with test-peers on:\n{said}");
     }
 }
 
@@ -235,5 +276,40 @@ fn w10_unsafe_code_is_forbidden_everywhere() {
     for manifest in files_under(&root().join("crates"), "Cargo.toml") {
         let text = read(&manifest);
         assert!(text.contains("[lints]\nworkspace = true"), "{}", name_of(&manifest));
+    }
+}
+
+// Row W11 (laws L1, L4, L5): another program can do anything this one may
+// not. Only the console's two files that run `openssl` and `ip` may start
+// one, found by their place.
+// BREAK: some other shipped code runs a program.
+#[test]
+fn w11_only_the_console_runs_other_programs() {
+    let console = root().join("crates/shell-console/src");
+    let may = [console.join("files.rs"), console.join("networks.rs")];
+    for part in SHIPPED {
+        let found =
+            naming(part, &["Command", "Stdio", "Child"], |file| may.iter().any(|m| m == file));
+        assert_eq!(found, Vec::<String>::new());
+    }
+    assert!(!naming("shell-console", &["Command"], |_| false).is_empty());
+}
+
+// Row W12: every wall reads a part's own `src`. So a part's code must all
+// be there: nothing pulled in from another place, and nothing run at
+// build time.
+// BREAK: a shipped part takes code from outside its own source folder.
+#[test]
+fn w12_a_parts_code_is_all_in_its_own_source() {
+    let pulls_in = ["#[path", "include!(", "include_bytes!("];
+    for part in SHIPPED {
+        assert_eq!(holding(part, &pulls_in, |_| false), Vec::<String>::new());
+        let dir = root().join("crates").join(part);
+        assert!(!dir.join("build.rs").exists(), "{part} has a build script");
+        let text = manifest(part);
+        for line in text.lines().map(str::trim) {
+            let elsewhere = line.starts_with("[lib]") || line.starts_with("[[bin]]");
+            assert!(!elsewhere && !line.starts_with("build ="), "{part}: {line}");
+        }
     }
 }

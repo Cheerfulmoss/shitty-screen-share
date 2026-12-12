@@ -5,6 +5,12 @@
 #[derive(Debug)]
 pub struct Newest<T>(Option<T>);
 
+impl<T> Default for Newest<T> {
+    fn default() -> Newest<T> {
+        Newest::empty()
+    }
+}
+
 impl<T> Newest<T> {
     pub const fn empty() -> Newest<T> {
         Newest(None)

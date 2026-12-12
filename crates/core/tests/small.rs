@@ -188,31 +188,73 @@ fn noisy_lines_are_rationed_and_the_rest_counted() {
 
 // Row K5: a screen hands its picture over in rows that may be longer than
 // the picture is wide. A 2 x 2 frame in rows of 12 bytes: 8 bytes of
-// pixels, then 4 unused. The last row may stop after its pixels.
+// pixels, then 4 unused. The last row may stop after its pixels, or be
+// whole. The layout is the one said.
 // BREAK: the unused bytes at the end of each row are taken for pixels.
 #[test]
 fn a_frame_is_cut_out_of_rows_with_unused_ends() {
-    let rows = [1, 1, 1, 1, 2, 2, 2, 2, 9, 9, 9, 9, 3, 3, 3, 3, 4, 4, 4, 4];
-    let frame = Frame::from_rows((2, 2), Layout::Bgrx, 12, &rows).unwrap();
-    assert_eq!((frame.width(), frame.height(), frame.layout()), (2, 2, Layout::Bgrx));
-    assert_eq!(frame.pixels(), [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4]);
+    let rows = [1, 1, 1, 1, 2, 2, 2, 2, 9, 9, 9, 9, 3, 3, 3, 3, 4, 4, 4, 4, 8, 8, 8, 8];
+    for given in [&rows[..20], &rows[..24]] {
+        let frame = Frame::from_rows((2, 2), Layout::Bgrx, 12, given).unwrap();
+        assert_eq!((frame.width(), frame.height(), frame.layout()), (2, 2, Layout::Bgrx));
+        assert_eq!(frame.pixels(), [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4]);
+    }
     let exact = Frame::from_rows((2, 1), Layout::Rgbx, 8, &[5; 8]).unwrap();
-    assert_eq!(exact.pixels(), [5; 8]);
+    assert_eq!((exact.pixels(), exact.layout()), (&[5u8; 8][..], Layout::Rgbx));
 }
 
-// Row K5: rows that cannot hold the frame are refused, never padded out or
+// Row K5: bytes that cannot hold the frame are refused, never padded out or
 // guessed at. Needed for 2 x 2 in rows of 12: 12 + 8 = 20 bytes.
 // BREAK: a frame is made from too few bytes, or from rows narrower than it.
 #[test]
 fn rows_too_short_for_the_frame_are_refused() {
-    assert_eq!(Frame::from_rows((2, 2), Layout::Bgrx, 12, &[0; 19]), Err(BadFrame::RowsTooShort));
+    let short = Err(BadFrame::RowsTooShort);
+    assert_eq!(Frame::from_rows((2, 2), Layout::Bgrx, 12, &[0; 19]), short);
     assert!(Frame::from_rows((2, 2), Layout::Bgrx, 12, &[0; 20]).is_ok());
-    assert_eq!(Frame::from_rows((2, 2), Layout::Bgrx, 7, &[0; 64]), Err(BadFrame::RowsTooShort));
-    assert_eq!(Frame::from_rows((2, 2), Layout::Bgrx, 0, &[0; 64]), Err(BadFrame::RowsTooShort));
-    assert_eq!(Frame::from_rows((0, 2), Layout::Bgrx, 8, &[0; 64]), Err(BadFrame::Empty));
+    assert_eq!(Frame::from_rows((2, 2), Layout::Bgrx, 7, &[0; 14]), short);
+    assert_eq!(Frame::from_rows((2, 2), Layout::Bgrx, 0, &[]), short);
+    // Sums that do not fit in a number at all are too short, not wrapped:
+    // three rows of more than half of everything.
+    let half = usize::MAX / 2 + 1;
+    assert_eq!(Frame::from_rows((2, 3), Layout::Bgrx, half, &[0; 64]), short);
+    assert_eq!(Frame::from_rows((2, 2), Layout::Bgrx, usize::MAX, &[0; 64]), short);
+}
+
+// Row K5: "its size and byte count agree". Bytes beyond the frame's rows
+// are refused too: 2 x 2 in rows of 12 is at most 24 bytes.
+// BREAK: extra rows are quietly ignored.
+#[test]
+fn more_rows_than_the_frame_has_are_refused() {
+    assert!(Frame::from_rows((2, 2), Layout::Bgrx, 12, &[0; 24]).is_ok());
+    assert_eq!(Frame::from_rows((2, 2), Layout::Bgrx, 12, &[0; 25]), Err(BadFrame::TooManyRows));
+    assert_eq!(Frame::from_rows((2, 2), Layout::Bgrx, 12, &[0; 1200]), Err(BadFrame::TooManyRows));
+}
+
+// Row K5: the same limits on size as any frame, for width and for height.
+// BREAK: a frame of no height, or taller than a picture can be, is made.
+#[test]
+fn a_frame_from_rows_keeps_the_size_limits() {
+    assert_eq!(Frame::from_rows((0, 2), Layout::Bgrx, 8, &[0; 16]), Err(BadFrame::Empty));
+    assert_eq!(Frame::from_rows((2, 0), Layout::Bgrx, 8, &[]), Err(BadFrame::Empty));
     assert_eq!(Frame::from_rows((70_000, 1), Layout::Bgrx, 8, &[]), Err(BadFrame::TooLarge));
-    assert_eq!(
-        Frame::from_rows((2, 2), Layout::Bgrx, usize::MAX, &[0; 64]),
-        Err(BadFrame::RowsTooShort)
-    );
+    assert_eq!(Frame::from_rows((1, 70_000), Layout::Bgrx, 4, &[]), Err(BadFrame::TooLarge));
+}
+
+// Design 02, row K1: the desktop's yes is used only if the pointer is
+// allowed and exactly one screen with a size is shared.
+// BREAK: a yes without the pointer, or with no or several screens, is used.
+#[test]
+fn only_a_yes_with_the_pointer_and_one_sized_screen_is_usable() {
+    use sss_core::desktop::{NotUsable, SharedScreen, usable_answer};
+    let one = [(77, Some((2560, 1440)))];
+    let screen = SharedScreen { stream: 77, width: 2560, height: 1440 };
+    assert_eq!(usable_answer(true, &one), Ok(screen));
+    assert_eq!(usable_answer(false, &one), Err(NotUsable::PointerNotAllowed));
+    assert_eq!(usable_answer(true, &[]), Err(NotUsable::NotOneScreen { shared: 0 }));
+    let two = [(1, Some((10, 10))), (2, Some((10, 10)))];
+    assert_eq!(usable_answer(true, &two), Err(NotUsable::NotOneScreen { shared: 2 }));
+    for size in [None, Some((0, 1440)), Some((2560, 0)), Some((-1, 1440)), Some((2560, -5))] {
+        assert_eq!(usable_answer(true, &[(77, size)]), Err(NotUsable::NoUsableSize), "{size:?}");
+    }
+    assert_eq!(NotUsable::NotOneScreen { shared: 2 }.to_string(), "2 screens were shared, not one");
 }

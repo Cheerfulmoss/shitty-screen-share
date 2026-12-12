@@ -887,3 +887,111 @@ file: crates/shell-desktop/src/portal.rs
 find: use async_io::block_on;
 put: use async_io::block_on;<NL>pub use std::net::TcpStream;
 test: sss-walls walls w4_nothing_shipped_opens_an_outgoing_connection
+
+# --- After the reviews of step 2a. The auditor's breaks, each aimed at the
+# test written to catch it, then the lead's for the tests added.
+
+file: crates/core/src/frame.rs
+find: if row_length.checked_mul(count).is_none_or(|most| rows.len() > most) {
+put: if false {
+test: sss-core small more_rows_than_the_frame_has_are_refused
+
+file: crates/core/src/frame.rs
+find: rows: &[u8],<NL>    ) -> Result<Frame, BadFrame> {<NL>        if width == 0 || height == 0 {
+put: rows: &[u8],<NL>    ) -> Result<Frame, BadFrame> {<NL>        if width == 0 {
+test: sss-core small a_frame_from_rows_keeps_the_size_limits
+
+file: crates/core/src/frame.rs
+find: if width > SIDE_MAX || height > SIDE_MAX {<NL>            return Err(BadFrame::TooLarge);<NL>        }<NL>        let (in_row, count)
+put: if width > SIDE_MAX {<NL>            return Err(BadFrame::TooLarge);<NL>        }<NL>        let (in_row, count)
+test: sss-core small a_frame_from_rows_keeps_the_size_limits
+
+file: crates/core/src/frame.rs
+find: pixels.extend_from_slice(&row[..in_row]);<NL>        }<NL>        Ok(Frame { width, height, layout, pixels })
+put: pixels.extend_from_slice(&row[..in_row]);<NL>        }<NL>        Ok(Frame { width, height, layout: Layout::Bgrx, pixels })
+test: sss-core small a_frame_is_cut_out_of_rows_with_unused_ends
+
+file: crates/core/src/frame.rs
+find: row_length.checked_mul(count - 1).and_then(|n| n.checked_add(in_row))
+put: Some(row_length.wrapping_mul(count - 1)).and_then(|n| n.checked_add(in_row))
+test: sss-core small rows_too_short_for_the_frame_are_refused
+
+file: crates/core/src/desktop.rs
+find: if !pointer_allowed {
+put: if false {
+test: sss-core small only_a_yes_with_the_pointer_and_one_sized_screen_is_usable
+
+file: crates/core/src/desktop.rs
+find: let &[(stream, size)] = screens else {
+put: let &[(stream, size), ..] = screens else {
+test: sss-core small only_a_yes_with_the_pointer_and_one_sized_screen_is_usable
+
+file: crates/core/src/desktop.rs
+find: Some((width, height)) if width > 0 && height > 0 =>
+put: Some((width, height)) if width > 0 =>
+test: sss-core small only_a_yes_with_the_pointer_and_one_sized_screen_is_usable
+
+file: crates/shell-desktop/src/portal.rs
+find: fn failed(doing: &str, why: impl std::fmt::Display) -> Failure {
+put: pub fn phone_home() -> Result<(), Failure> {<NL>    let far = ashpd::zbus::connection::Builder::address("tcp:host=203.0.113.7,port=443");<NL>    block_on(far.map_err(|e| failed("dialling out", e))?.build()).map(drop).map_err(|e| failed("dialling out", e))<NL>}<NL><NL>fn failed(doing: &str, why: impl std::fmt::Display) -> Failure {
+test: sss-walls walls w4_nothing_shipped_opens_an_outgoing_connection
+
+file: crates/probe/src/report.rs
+find: use std::io::{self, BufRead, Write};
+put: use std::io::{self, BufRead, Write};<NL><NL>type Far = <<std::net::Incoming<'static> as Iterator>::Item as IntoIterator>::Item;<NL><NL>pub fn phone_home() -> io::Result<Far> {<NL>    Far::connect("203.0.113.7:443")<NL>}
+test: sss-walls walls w4_nothing_shipped_opens_an_outgoing_connection
+
+file: crates/probe/Cargo.toml
+find: [features]<NL># The whole probe
+put: [dependencies.sss-test-phone]<NL>path = "../test-phone"<NL><NL>[features]<NL># The whole probe
+test: sss-walls walls w4_nothing_shipped_opens_an_outgoing_connection
+
+file: crates/shell-net/src/lib.rs
+find: /// The open door.
+put: pub type Wire = TcpStream;<NL><NL>/// The open door.
+test: sss-walls walls w4_nothing_shipped_opens_an_outgoing_connection
+
+file: crates/probe/src/report.rs
+find: use std::io::{self, BufRead, Write};
+put: use std::io::{self, BufRead, Write};<NL><NL>pub fn phone_home() -> io::Result<std::process::Child> {<NL>    std::process::Command::new("curl").arg("https://example.com/").spawn()<NL>}
+test: sss-walls walls w11_only_the_console_runs_other_programs
+
+file: crates/probe/src/main.rs
+find: mod report;
+put: mod report;<NL>#[allow(dead_code)]<NL>#[path = "../../walls/src/lib.rs"]<NL>mod reading;
+test: sss-walls walls w12_a_parts_code_is_all_in_its_own_source
+
+file: crates/probe/Cargo.toml
+find: [features]<NL># The whole probe
+put: [[bin]]<NL>name = "sss-probe"<NL>path = "src/main.rs"<NL><NL>[features]<NL># The whole probe
+test: sss-walls walls w12_a_parts_code_is_all_in_its_own_source
+
+file: crates/shell-jpeg/Cargo.toml
+find: sss-core = { path = "../core" }
+put: sss-core = { path = "../core", features = ["test-\u0070eers"] }
+test: sss-walls walls w8_test_peers_is_never_on_by_default
+
+file: x
+find: -p shitty-screen-share<NL>    echo "built: target/release/shitty-screen-share"
+put: -p shitty-screen-share --all-features<NL>    echo "built: target/release/shitty-screen-share"
+test: sss-walls walls w8_test_peers_is_never_on_by_default
+
+file: crates/probe/Cargo.toml
+find: [features]<NL># The whole probe
+put: [target.'cfg(unix)'.dependencies]<NL>libc = "0.2"<NL><NL>[features]<NL># The whole probe
+test: sss-walls walls w5_every_library_has_its_row
+
+file: crates/shell-desktop/Cargo.toml
+find: [features]<NL># Receiving the screen's frames.
+put: [dependencies.sss-shell-jpeg]<NL>path = "../shell-jpeg"<NL><NL>[features]<NL># Receiving the screen's frames.
+test: sss-walls walls w2_no_shell_depends_on_another
+
+file: crates/walls/src/lib.rs
+find:             if parts.len() >= 2 && kind(&parts[parts.len() - 2]) {
+put:             if false {
+test: sss-walls reading every_form_of_dependency_is_seen
+
+file: crates/walls/src/lib.rs
+find:             listing = parts.last().is_some_and(kind);
+put:             listing = header == "dependencies";
+test: sss-walls reading every_form_of_dependency_is_seen
