@@ -138,5 +138,5 @@ runs, and the computer itself needs it too, along with the `ip` command.
 | `crates/core` | Every decision the program makes; no network, files or clock |
 | `crates/shell-*`, `crates/practice` | The thin parts that touch the world |
 | `crates/app` | Joins the parts |
-| `crates/walls` | Tests that keep the parts apart |
-| `breaks/breaks.txt` | One deliberate break per test; `./x prove` shows each test catches its own |
+| `crates/walls` | Tests of the size limits, the list of libraries, and leftovers |
+| `breaks/breaks.txt` | Deliberate breaks of the code that holds the laws; `./x prove` shows a test catches each |

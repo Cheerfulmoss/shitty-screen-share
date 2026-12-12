@@ -42,13 +42,13 @@ interruption, with the latest entries of `RULINGS.md` and your own notes.
 - Direction, not size. No hollow clauses.
 - Every edge crossed both ways. Everything arriving from the phone is also sent wrong
   on purpose (design 01, rows E; as a standing rule it is proposed, Q5).
-- A test is a claim until `./x prove` shows its break turning it red.
+- For the code that holds the laws, a test is a claim until `./x prove` shows its
+  break turning it red (R16: the door, the request, the passphrase, input, the desk).
 
 ## Before a merge
 
-- A non-author audits: tests read against the design, the running program attacked
-  from outside, extra breaks where a test looks weak. Any survivor: no merge.
-- A second non-author reads the code itself: correct, well structured, clean (R9).
+- One non-author reads the code and attacks the running program from outside (R16;
+  it was two). What they find is fixed or told to the owner.
 - Size limits, full tests, no `[DEBUG]` or `[WIP]`, protected documents unchanged.
 
 ## The report

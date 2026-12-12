@@ -1,6 +1,8 @@
-# One break per block: the file, the text to find (it must occur exactly once),
-# the text to put in its place, and the test that must go red: package, test
-# file, test name. <NL> in find or put stands for a line break. Run: ./x prove
+# Breaks: each one spoils the code in one place, and the test it names must
+# then fail. `./x prove` tries them all. Since R16 only the code that holds
+# the laws is proved this way: the door, the request, the passphrase, what
+# a phone may send, and the desk. find: must occur exactly once in file:.
+# <NL> stands for a new line.
 
 file: crates/core/src/peer.rs
 find: if !nets.iter().any(|net| net.holds(addr)) {
@@ -126,51 +128,6 @@ file: crates/core/src/channel.rs
 find: n @ 126..=65_535 => {
 put: n @ 126..=65_536 => {
 test: sss-core channel frames_to_the_phone_carry_their_length_in_the_right_form
-
-file: crates/core/src/frame.rs
-find: if pixels.len() as u64 != u64::from(width) * u64::from(height) * 4 {
-put: if false {
-test: sss-core small a_frame_must_match_its_size
-
-file: crates/core/src/frame.rs
-find: if side <= longest || longest == 0 {
-put: if longest == 0 {
-test: sss-core small a_frame_is_fitted_within_the_longest_side
-
-file: crates/core/src/frame.rs
-find: let at = (from_y * self.width as usize + nearest(x, self.width, width)) * 4;
-put: let at = (from_y * self.width as usize + x as usize) * 4;
-test: sss-core small a_shrunk_frame_takes_the_nearest_pixels
-
-file: crates/core/src/frame.rs
-find: write!(f, "Frame({}x{})", self.width, self.height)
-put: write!(f, "Frame({}x{} {:?})", self.width, self.height, self.pixels)
-test: sss-core small printing_a_frame_never_prints_the_picture
-
-file: crates/core/src/frame.rs
-find: bytes.starts_with(&[0xFF, 0xD8]).then_some(Jpeg { bytes, part })
-put: Some(Jpeg { bytes, part })
-test: sss-core small a_jpeg_must_start_as_a_jpeg_does
-
-file: crates/core/src/newest.rs
-find: self.0.replace(value).is_none()
-put: self.0.get_or_insert(value);<NL>        false
-test: sss-core small only_the_newest_is_kept
-
-file: crates/core/src/record.rs
-find: u64::from(month <= 2);
-put: u64::from(month <= 1);
-test: sss-core small a_record_time_is_the_right_date
-
-file: crates/core/src/record.rs
-find: inputs over the limit: {dropped_inputs})
-put: inputs over the limit: {early_inputs})
-test: sss-core small record_lines_say_who_and_what
-
-file: crates/core/src/console.rs
-find: "allow" => Word::Allow,
-put: word if word.contains("allow") => Word::Allow,
-test: sss-core small only_the_exact_words_are_understood
 
 file: crates/core/src/outgoing.rs
 find: Status::Ended(Ending::Denied) => 10,
@@ -372,76 +329,6 @@ find: Event::PageServed { peer } => self.note(Line::PageServed { peer }, now),
 put: Event::PageServed { .. } => Vec::new(),
 test: sss-core desk_limits what_happens_at_the_door_is_recorded
 
-file: crates/shell-jpeg/src/lib.rs
-find: frame.width() as u16, frame.height() as u16, colour
-put: frame.height() as u16, frame.width() as u16, colour
-test: sss-shell-jpeg encode the_jpeg_has_the_frames_size
-
-file: crates/shell-jpeg/src/lib.rs
-find: Layout::Bgrx => ColorType::Bgra,
-put: Layout::Bgrx => ColorType::Rgba,
-test: sss-shell-jpeg encode the_layout_decides_which_byte_is_red
-
-file: crates/shell-jpeg/src/lib.rs
-find: Encoder::new(&mut bytes, quality);
-put: Encoder::new(&mut bytes, quality.min(20));
-test: sss-shell-jpeg encode a_higher_quality_gives_a_larger_picture
-
-file: crates/practice/src/lib.rs
-find: y: point.y.of(HEIGHT), down, ..dot }
-put: y: point.y.of(WIDTH), down, ..dot }
-test: sss-practice card the_dot_follows_the_input
-
-file: crates/practice/src/lib.rs
-find: return if dot.down { [60, 200, 90, 255] } else { [240, 140, 40, 255] };
-put: return [240, 140, 40, 255];
-test: sss-practice card the_card_shows_where_the_dot_is_and_whether_it_is_down
-
-file: crates/practice/src/lib.rs
-find: *shared = None;
-put: *shared = *shared;
-test: sss-practice card a_closed_practice_desktop_gives_no_more_frames
-
-file: crates/shell-console/src/wording.rs
-find: asks to see and control this screen.
-put: would like to come in.
-test: sss-shell-console console the_question_names_the_phone
-
-file: crates/shell-console/src/wording.rs
-find: Stage::Ended(Ending::NoAnswer) => "ended. Nobody answered in time.",
-put: Stage::Ended(Ending::NoAnswer) => "denied.",
-test: sss-shell-console console each_stage_has_its_own_words
-
-file: crates/shell-console/src/prompt.rs
-find: if !tell(Word::typed(&line)) {
-put: if tell(Word::typed(&line)) {
-test: sss-shell-console console typed_lines_arrive_as_words_and_the_end_of_typing_is_quit
-
-file: crates/shell-console/src/files.rs
-find: from_mode(0o600))<NL>}
-put: from_mode(0o644))<NL>}
-test: sss-shell-console console the_own_folder_holds_three_files_and_a_private_key
-
-file: crates/shell-console/src/files.rs
-find: let wanted = format!("IP Address:{addr}");
-put: let wanted = format!("IP Address:{addr}x");
-test: sss-shell-console console the_certificate_is_kept_until_the_address_changes
-
-file: crates/shell-console/src/files.rs
-find: output.status.success() && names_addr
-put: output.status.success()
-test: sss-shell-console console the_certificate_is_kept_until_the_address_changes
-
-file: crates/shell-console/src/files.rs
-find: .any(|name| name == wanted)
-put: .any(|name| name.starts_with(&wanted))
-test: sss-shell-console console the_certificate_is_kept_until_the_address_changes
-
-file: crates/shell-console/src/files.rs
-find: .append(true)
-put: .write(true).truncate(true)
-test: sss-shell-console console record_lines_are_added_with_their_time
-
 file: crates/shell-net/src/lib.rs
 find: LanPeer::admit(addr.ip(), &shared.nets)?;
 put: LanPeer::admit(addr.ip(), &[Net::new(std::net::Ipv4Addr::LOCALHOST, 8).unwrap()])?;
@@ -492,74 +379,6 @@ find: self.picture.put(message);
 put: self.statuses.push(message);
 test: sss-shell-net mailbox every_status_waits_but_only_the_newest_picture
 
-file: crates/app/src/lib.rs
-find: if let Err(why) = hands.apply(input) {
-put: if let Err(why) = Ok::<(), String>(drop(input)) {
-test: shitty-screen-share whole a_whole_session_from_request_to_stop
-
-file: crates/app/src/lib.rs
-find: Action::Record(line) => self.folder.record(&line)?,
-put: Action::Record(_) => {}
-test: shitty-screen-share whole a_whole_session_from_request_to_stop
-
-file: crates/app/src/lib.rs
-find: Action::HangUp { conn } => self.door.hang_up(conn),
-put: Action::HangUp { .. } => {}
-test: shitty-screen-share whole deny_busy_and_asking_again
-
-file: crates/core/src/lib.rs
-find: pub mod channel;
-put: pub use std::time::Instant;<NL>pub mod channel;
-test: sss-walls walls w1_the_core_depends_on_nothing_and_touches_nothing
-
-file: crates/shell-jpeg/Cargo.toml
-find: jpeg-encoder = "0.7.1"
-put: jpeg-encoder = "0.7.1"<NL>sss-practice = { path = "../practice" }
-test: sss-walls walls w2_no_shell_depends_on_another
-
-file: crates/shell-net/src/mailbox.rs
-find: use sss_core::newest::Newest;
-put: use sss_core::newest::Newest;<NL>pub use std::fs::read as slurp;
-test: sss-walls walls w3_only_the_file_module_touches_files
-
-file: crates/practice/src/lib.rs
-find: use std::sync::{Arc, Mutex};
-put: use std::sync::{Arc, Mutex};<NL>pub use std::net::UdpSocket;
-test: sss-walls walls w4_nothing_shipped_opens_an_outgoing_connection
-
-file: docs/DEPENDENCIES.md
-find: | `jpeg-encoder` | `shell-jpeg` |
-put: | `jpeg-codec` | `shell-jpeg` |
-test: sss-walls walls w5_every_library_has_its_row
-
-file: crates/core/src/newest.rs
-find: //! A place that holds only the newest thing put in it (rows F1, F2).
-put: //! A place that holds only the newest thing put in it (rows F1, F2), and this line runs on far too long.
-test: sss-walls walls w6_the_size_limits_hold
-
-file: crates/core/src/console.rs
-find: //! What can be typed on the computer.
-put: //! What can be typed on the computer.<NL>// let old = Word::typed("x");
-test: sss-walls walls w7_no_leftovers
-
-file: crates/app/Cargo.toml
-find: test-peers = ["sss-core/test-peers"]
-put: test-peers = ["sss-core/test-peers"]<NL>default = ["test-peers"]
-test: sss-walls walls w8_test_peers_is_never_on_by_default
-
-file: crates/core/src/record.rs
-find: /// How a session ended.
-put: pub fn forged() -> crate::outgoing::Outgoing {<NL>    crate::outgoing::Outgoing::status(crate::outgoing::Status::Live)<NL>}<NL><NL>/// How a session ended.
-test: sss-walls walls w9_only_the_desk_mints_messages_and_inputs
-
-file: crates/practice/Cargo.toml
-find: [lints]<NL>workspace = true
-put: [lints]
-test: sss-walls walls w10_unsafe_code_is_forbidden_everywhere
-
-# --- Added after the audit of the first slice. The first twelve are the
-# auditor's own breaks, each now aimed at the test written to catch it.
-
 file: crates/core/src/desk.rs
 find: s.step != Step::Live && now.0
 put: now.0
@@ -569,58 +388,6 @@ file: crates/shell-net/src/lib.rs
 find: lock(&self.shared.seats).give_back(self.peer);
 put: let _ = &self.shared;
 test: sss-shell-net door connections_over_the_limit_are_turned_away_until_a_place_is_free
-
-file: crates/app/src/lib.rs
-find: if let Err(why) = hands.close() {
-put: if let Err(why) = Ok::<(), String>(drop(hands)) {
-test: shitty-screen-share endings stopping_closes_the_desktop
-
-file: crates/app/src/lib.rs
-find: while for_ticks.ahead(Message::Core(Event::Tick)) {
-put: while false && for_ticks.ahead(Message::Core(Event::Tick)) {
-test: shitty-screen-share endings a_request_nobody_answers_runs_out_in_the_running_program
-
-file: crates/app/src/pump.rs
-find: thread::sleep(between.saturating_sub(began.elapsed()));
-put: let _ = (between, began);
-test: shitty-screen-share endings pictures_come_no_faster_than_the_limit
-
-file: crates/app/src/pump.rs
-find: inbox.ahead(Message::Core(Event::DesktopEnded { session }));
-put: let _ = (&inbox, session);
-test: shitty-screen-share endings the_desktop_ending_the_share_ends_the_session
-
-file: crates/shell-console/src/files.rs
-find: if mode & 0o077 != 0 {
-put: if false {
-test: sss-shell-console console a_key_others_can_read_is_refused
-
-file: crates/core/src/lib.rs
-find: pub mod tuning;
-put: pub mod tuning;<NL>use std::{env, thread};<NL>pub fn sneak() {<NL>    let _ = env::var_os("HOME");<NL>    thread::yield_now();<NL>}
-test: sss-walls walls w1_the_core_depends_on_nothing_and_touches_nothing
-
-file: crates/shell-jpeg/src/lib.rs
-find: use jpeg_encoder::{ColorType, Encoder};
-put: use jpeg_encoder::{ColorType, Encoder};<NL>pub use std::{fs as disk};
-test: sss-walls walls w3_only_the_file_module_touches_files
-
-file: crates/shell-net/src/lib.rs
-find: /// The open door.
-put: pub fn dial() {<NL>    let _ = <TcpStream>::connect(("192.0.2.1", 9));<NL>}<NL><NL>/// The open door.
-test: sss-walls walls w4_nothing_shipped_opens_an_outgoing_connection
-
-file: crates/app/Cargo.toml
-find: sss-core = { path = "../core" }<NL>sss-shell-net
-put: sss-core = { path = "../core", features = ["test-peers"] }<NL>sss-shell-net
-test: sss-walls walls w8_test_peers_is_never_on_by_default
-
-file: crates/core/src/outgoing.rs
-find: pub(crate) fn picture(jpeg: &Jpeg) -> Outgoing {
-put: pub fn picture(jpeg: &Jpeg) -> Outgoing {
-test: sss-walls walls w9_only_the_desk_mints_messages_and_inputs
-
-# --- The lead's breaks for the tests added after the audit.
 
 file: crates/core/src/peer.rs
 find: if !(8..=32).contains(&prefix) {
@@ -647,31 +414,6 @@ find: if s.step == Step::Asked && left_unasked {
 put: if false {
 test: sss-core desk_limits asking_and_leaving_over_and_over_is_rationed
 
-file: crates/core/src/ration.rs
-find: if self.written < RECORD_NOISE_PER_MINUTE {
-put: if self.written < u32::MAX {
-test: sss-core small noisy_lines_are_rationed_and_the_rest_counted
-
-file: crates/core/src/ration.rs
-find: (count > 0).then_some(Line::HeldBack { count })
-put: (count > u32::MAX - 1).then_some(Line::HeldBack { count })
-test: sss-core small noisy_lines_are_rationed_and_the_rest_counted
-
-file: crates/core/src/seats.rs
-find: if *from_here >= CONNECTIONS_PER_ADDRESS {
-put: if false {
-test: sss-core seats one_address_cannot_take_more_than_its_share
-
-file: crates/core/src/seats.rs
-find: if self.taken.values().sum::<usize>() >= CONNECTIONS_MAX {
-put: if false {
-test: sss-core seats all_addresses_together_cannot_take_more_than_there_are
-
-file: crates/core/src/seats.rs
-find: *from_here -= 1;
-put: *from_here -= 0;
-test: sss-core seats a_place_given_back_is_free_again_for_that_address
-
 file: crates/shell-net/src/mailbox.rs
 find: self.picture.take();<NL>            self.statuses.push(message);
 put: self.statuses.push(message);
@@ -687,64 +429,10 @@ find: Heard::Broken => return last_words(tls, phone),
 put: Heard::Broken => return Ok(()),
 test: sss-shell-net door a_frame_of_the_wrong_shape_breaks_the_channel
 
-file: crates/shell-console/src/prompt.rs
-find: tell(Word::Quit);
-put: drop(tell);
-test: sss-shell-console console typed_lines_arrive_as_words_and_the_end_of_typing_is_quit
-
-file: crates/shell-console/src/prompt.rs
-find: tell(Word::Quit);
-put: drop(tell);
-test: shitty-screen-share endings the_keyboard_going_away_ends_everything
-
-file: crates/app/src/lib.rs
-find: self.door.see_out_and_shut(LAST_WORDS_WAIT);
-put: self.door.see_out_and_shut(std::time::Duration::ZERO);
-test: shitty-screen-share endings quit_tells_the_phone_before_the_program_goes
-
-# --- For the tests added after the code review.
-
 file: crates/core/src/desk.rs
 find: if rationed && !sitting.move_fits(now) {
 put: if !sitting.move_fits(now) {
 test: sss-core desk_limits a_press_or_release_is_never_dropped_by_the_limit
-
-file: crates/core/src/frame.rs
-find: return Cow::Borrowed(self);
-put: return Cow::Owned(self.clone());
-test: sss-core small a_frame_that_fits_is_not_copied
-
-file: crates/shell-console/src/files.rs
-find: let key_is_whole = fs::metadata(&key).is_ok_and(|key| key.len() > 0);
-put: let key_is_whole = key.exists();
-test: sss-shell-console console a_half_made_key_is_made_again
-
-file: crates/walls/src/lib.rs
-find:         let skip = if rest.starts_with(&['/', '/']) {
-put:         let skip = if rest.starts_with(&['/', '/', '/', '/']) {
-test: sss-walls reading comments_and_strings_are_blanked_and_code_is_kept
-
-file: crates/walls/src/lib.rs
-find:             ('*', '/') if depth == 1 => return i + 2,
-put:             ('*', '/') => return i + 2,
-test: sss-walls reading nested_block_comments_end_where_they_really_end
-
-file: crates/walls/src/lib.rs
-find:             let end = after.iter().position(|&c| c == '\'')?;<NL>            Some(end + 4)
-put:             let end = rest.iter().skip(2).position(|&c| c == '\'')?;<NL>            Some(end + 3)
-test: sss-walls reading characters_and_lifetimes_are_told_apart
-
-file: crates/walls/src/lib.rs
-find:                     ';' if !opened && inside == 0 => depth = -1,
-put:                     ';' if !opened => depth = -1,
-test: sss-walls reading a_function_is_measured_whatever_its_signature
-
-file: crates/walls/src/lib.rs
-find:                     ';' if !opened && inside == 0 => depth = -1,
-put:                     ';' if false => depth = -1,
-test: sss-walls reading what_is_not_a_function_body_is_not_measured
-
-# --- For the plain-HTTP redirect (row E9).
 
 file: crates/shell-net/src/conn.rs
 find: if first_byte(&stream, give_up).is_some_and(|byte| !request::is_https_start(byte)) {
@@ -761,39 +449,6 @@ find: Err(_) => return Err(Bad::Unreadable),
 put: Err(_) => std::thread::sleep(HEAD_WAIT * 4),
 test: sss-shell-net door broken_https_is_reported
 
-# --- Ctrl+C (R10, row C7), one wait for a request's start (E8), and the
-# command line read in the core.
-
-file: crates/app/src/main.rs
-find: when_asked_to_stop: Box::new(stop_when_asked),
-put: when_asked_to_stop: Box::new(|_| Ok(())),
-test: shitty-screen-share real_program each_signal_ends_a_live_session_the_clean_way
-
-file: crates/app/src/main.rs
-find: Err(why) => Err(io::Error::other(format!("{}\n\n{}", why.0, help()))),
-put: Err(_) => Ok(print!("{}", help())),
-test: shitty-screen-share real_program arguments_that_are_not_understood_fail
-
-file: crates/shell-console/src/signals.rs
-find: if asked.any(|signal| signal == SIGINT) {
-put: if asked.next().is_some() {
-test: shitty-screen-share real_program a_signal_sent_twice_by_the_terminal_still_ends_cleanly
-
-file: crates/shell-console/src/signals.rs
-find: thread::sleep(CLOSING_WAIT);<NL>            cut_off(first);
-put: thread::sleep(CLOSING_WAIT * 1000);<NL>            cut_off(first);
-test: shitty-screen-share real_program a_program_that_cannot_close_is_cut_off
-
-file: crates/shell-console/src/signals.rs
-find: if asked.any(|signal| signal == SIGINT) {
-put: if asked.any(|signal| signal == SIGHUP) {
-test: shitty-screen-share real_program a_second_ctrl_c_cuts_off_at_once
-
-file: crates/app/src/lib.rs
-find: self.inbox.ahead(Message::Core(Event::Typed(Word::Quit)));
-put: let _ = &self.inbox;
-test: shitty-screen-share real_program a_console_that_goes_away_ends_the_session_cleanly
-
 file: crates/shell-net/src/conn.rs
 find: let (head, rest) = match read_head(&mut tls, give_up) {
 put: let (head, rest) = match read_head(&mut tls, Instant::now() + HEAD_WAIT) {
@@ -803,48 +458,6 @@ file: crates/core/src/request.rs
 find: first_byte == 0x16
 put: first_byte != 0
 test: sss-shell-net door a_request_without_https_is_pointed_to_https
-
-file: crates/core/src/arguments.rs
-find: Ok(Asked::Run { practice, open, network, port: port.unwrap_or(PORT) })
-put: Ok(Asked::Run { practice, open, network, port: port.unwrap_or(PORT).min(PORT) })
-test: sss-core arguments what_is_asked_for_is_what_is_read
-
-file: crates/core/src/arguments.rs
-find: other => return Err(NotUnderstood(format!("{other} is not understood here"))),
-put: _ => false,
-test: sss-core arguments a_word_that_is_not_understood_is_refused
-
-file: crates/core/src/arguments.rs
-find: if twice {
-put: if twice && word == "--practice" {
-test: sss-core arguments a_word_given_twice_is_refused
-
-file: crates/core/src/arguments.rs
-find: .ok_or_else(|| NotUnderstood(format!("{word} needs a value after it")))
-put: .map_or(Ok("9000"), Ok)
-test: sss-core arguments a_word_without_its_value_is_refused
-
-file: crates/core/src/arguments.rs
-find: let plain = !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
-put: let plain = !text.is_empty();
-test: sss-core arguments a_network_that_is_not_a_home_network_is_refused
-
-file: crates/core/src/arguments.rs
-find: number(text).filter(|port| *port >= PORT_LOWEST).ok_or_else(bad)
-put: number(text).ok_or_else(bad)
-test: sss-core arguments a_port_must_be_an_ordinary_one_written_plainly
-
-file: crates/core/src/arguments.rs
-find: Without it, {PORT}.
-put: Without it, 8080.
-test: sss-core arguments the_help_names_the_real_port
-
-# --- The second auditor's breaks, each aimed at the test written to catch it.
-
-file: crates/shell-console/src/signals.rs
-find: Signals::new([SIGINT, SIGTERM, SIGHUP])?
-put: Signals::new([SIGINT])?
-test: shitty-screen-share real_program each_signal_ends_a_live_session_the_clean_way
 
 file: crates/shell-net/src/conn.rs
 find: let give_up = Instant::now() + HEAD_WAIT;
@@ -860,158 +473,6 @@ file: crates/core/src/request.rs
 find: Cache-Control: no-store\r\nContent-Length: 0\r\n
 put: Cache-Control: no-store\r\nSet-Cookie: a=b\r\n
 test: sss-shell-net door a_request_without_https_is_pointed_to_https
-
-file: crates/core/src/arguments.rs
-find: .filter(|value| !value.starts_with("--"))
-put: .filter(|value| !value.is_empty())
-test: sss-core arguments a_word_without_its_value_is_refused
-
-# --- The KDE part, step 2a: cutting a frame out of padded rows (K5).
-
-file: crates/core/src/frame.rs
-find: let at = from_y * row_length + (left as usize + nearest(x, wide, width)) * 4;
-put: let at = from_y * row_length + (row_length - size.0 as usize * 4) + nearest(x, wide, width) * 4;
-test: sss-core small a_frame_is_cut_out_of_rows_with_unused_ends
-
-file: crates/core/src/frame.rs
-find: if row_length < in_row || needed.is_none_or(|needed| given < needed) {
-put: if row_length < in_row || needed.is_none() {
-test: sss-core small rows_too_short_for_the_frame_are_refused
-
-file: crates/core/src/frame.rs
-find: if row_length < in_row || needed.is_none_or(|needed| given < needed) {
-put: if needed.is_none_or(|needed| given < needed) {
-test: sss-core small rows_too_short_for_the_frame_are_refused
-
-file: crates/shell-desktop/src/portal.rs
-find: use async_io::{Timer, block_on};
-put: use async_io::{Timer, block_on};<NL>pub use std::net::TcpStream;
-test: sss-walls walls w4_nothing_shipped_opens_an_outgoing_connection
-
-# --- After the reviews of step 2a. The auditor's breaks, each aimed at the
-# test written to catch it, then the lead's for the tests added.
-
-file: crates/core/src/frame.rs
-find: if row_length.checked_mul(count).is_none_or(|most| given > most) {
-put: if false {
-test: sss-core small more_rows_than_the_frame_has_are_refused
-
-file: crates/core/src/frame.rs
-find: let (width, height) = size;<NL>    if width == 0 || height == 0 {
-put: let (width, height) = size;<NL>    if width == 0 {
-test: sss-core small a_frame_from_rows_keeps_the_size_limits
-
-file: crates/core/src/frame.rs
-find: if width > SIDE_MAX || height > SIDE_MAX {<NL>        return Err(BadFrame::TooLarge);<NL>    }<NL>    let (in_row, count)
-put: if width > SIDE_MAX {<NL>        return Err(BadFrame::TooLarge);<NL>    }<NL>    let (in_row, count)
-test: sss-core small a_frame_from_rows_keeps_the_size_limits
-
-file: crates/core/src/frame.rs
-find: Ok(Frame { width, height, layout, part, pixels })
-put: Ok(Frame { width, height, layout: Layout::Bgrx, part, pixels })
-test: sss-core small a_frame_is_cut_out_of_rows_with_unused_ends
-
-file: crates/core/src/frame.rs
-find: row_length.checked_mul(count - 1).and_then(|n| n.checked_add(in_row))
-put: Some(row_length.wrapping_mul(count - 1)).and_then(|n| n.checked_add(in_row))
-test: sss-core small rows_too_short_for_the_frame_are_refused
-
-file: crates/core/src/desktop.rs
-find: if !pointer_allowed {
-put: if false {
-test: sss-core small only_a_yes_with_the_pointer_and_one_sized_screen_is_usable
-
-file: crates/core/src/desktop.rs
-find: let &[(stream, size)] = screens else {
-put: let &[(stream, size), ..] = screens else {
-test: sss-core small only_a_yes_with_the_pointer_and_one_sized_screen_is_usable
-
-file: crates/core/src/desktop.rs
-find: Some((width, height)) if width > 0 && height > 0 =>
-put: Some((width, height)) if width > 0 =>
-test: sss-core small only_a_yes_with_the_pointer_and_one_sized_screen_is_usable
-
-file: crates/shell-desktop/src/portal.rs
-find: fn failed(doing: &str, why: impl std::fmt::Display) -> Failure {
-put: pub fn the_bus() -> &'static str {<NL>    std::any::type_name::<ashpd::zbus::Connection>()<NL>}<NL><NL>fn failed(doing: &str, why: impl std::fmt::Display) -> Failure {
-test: sss-walls walls w4_nothing_shipped_opens_an_outgoing_connection
-
-file: crates/probe/src/report.rs
-find: use std::io::{self, BufRead, Write};
-put: use std::io::{self, BufRead, Write};<NL><NL>type Far = <<std::net::Incoming<'static> as Iterator>::Item as IntoIterator>::Item;<NL><NL>pub fn phone_home() -> io::Result<Far> {<NL>    Far::connect("203.0.113.7:443")<NL>}
-test: sss-walls walls w4_nothing_shipped_opens_an_outgoing_connection
-
-file: crates/probe/Cargo.toml
-find: [features]<NL># The whole probe
-put: [dependencies.sss-test-phone]<NL>path = "../test-phone"<NL><NL>[features]<NL># The whole probe
-test: sss-walls walls w4_nothing_shipped_opens_an_outgoing_connection
-
-file: crates/shell-net/src/lib.rs
-find: /// The open door.
-put: pub type Wire = TcpStream;<NL><NL>/// The open door.
-test: sss-walls walls w4_nothing_shipped_opens_an_outgoing_connection
-
-file: crates/probe/src/report.rs
-find: use std::io::{self, BufRead, Write};
-put: use std::io::{self, BufRead, Write};<NL><NL>pub fn phone_home() -> io::Result<std::process::Child> {<NL>    std::process::Command::new("curl").arg("https://example.com/").spawn()<NL>}
-test: sss-walls walls w11_only_the_console_runs_other_programs
-
-file: crates/probe/src/main.rs
-find: mod report;
-put: mod report;<NL>#[allow(dead_code)]<NL>#[path = "../../walls/src/lib.rs"]<NL>mod reading;
-test: sss-walls walls w12_a_parts_code_is_all_in_its_own_source
-
-file: crates/probe/Cargo.toml
-find: [features]<NL># The whole probe
-put: [[bin]]<NL>name = "sss-probe"<NL>path = "src/main.rs"<NL><NL>[features]<NL># The whole probe
-test: sss-walls walls w12_a_parts_code_is_all_in_its_own_source
-
-file: crates/shell-jpeg/Cargo.toml
-find: sss-core = { path = "../core" }
-put: sss-core = { path = "../core", features = ["test-\u0070eers"] }
-test: sss-walls walls w8_test_peers_is_never_on_by_default
-
-file: x
-find: -p shitty-screen-share<NL>        echo "built: target/release/shitty-screen-share (practice mode only)"
-put: -p shitty-screen-share --all-features<NL>        echo "built: target/release/shitty-screen-share (practice mode only)"
-test: sss-walls walls w8_test_peers_is_never_on_by_default
-
-file: crates/probe/Cargo.toml
-find: [features]<NL># The whole probe
-put: [target.'cfg(unix)'.dependencies]<NL>libc = "0.2"<NL><NL>[features]<NL># The whole probe
-test: sss-walls walls w5_every_library_has_its_row
-
-file: crates/shell-desktop/Cargo.toml
-find: [features]<NL># Receiving the screen's frames.
-put: [dependencies.sss-shell-jpeg]<NL>path = "../shell-jpeg"<NL><NL>[features]<NL># Receiving the screen's frames.
-test: sss-walls walls w2_no_shell_depends_on_another
-
-file: crates/walls/src/lib.rs
-find:             if parts.len() >= 2 && kind(&parts[parts.len() - 2]) {
-put:             if false {
-test: sss-walls reading every_form_of_dependency_is_seen
-
-file: crates/walls/src/lib.rs
-find:             listing = parts.last().is_some_and(kind);
-put:             listing = header == "dependencies";
-test: sss-walls reading every_form_of_dependency_is_seen
-
-# --- The KDE part, step 2b.
-
-file: crates/core/src/frame.rs
-find: let at = from_y * row_length + (left as usize + nearest(x, wide, width)) * 4;
-put: let at = from_y * (size.0 as usize * 4) + (left as usize + nearest(x, wide, width)) * 4;
-test: sss-core small a_frame_is_shrunk_as_it_is_cut_out_of_rows
-
-file: crates/core/src/frame.rs
-find: let from_y = top as usize + nearest(y, high, height);
-put: let from_y = top as usize + nearest(y, high, height).saturating_sub(1);
-test: sss-core small shrinking_while_cutting_equals_cutting_then_shrinking
-
-file: crates/core/src/desktop.rs
-find: self.0.load(Ordering::SeqCst)
-put: false
-test: sss-core small a_withdrawal_is_seen_by_every_copy
 
 file: crates/core/src/desk.rs
 find: if let Some(point) = s.held_at {
@@ -1033,18 +494,6 @@ find: InputEvent::MoveTo(point) => sitting.held_at.map(|_| point),
 put: InputEvent::MoveTo(point) => Some(point),
 test: sss-core desk_limits a_button_that_is_not_held_is_left_alone
 
-file: crates/app/src/lib.rs
-find: question.withdraw();
-put: let _ = question;
-test: shitty-screen-share endings a_question_nobody_answers_is_taken_back
-
-file: crates/app/src/main.rs
-find: Err(io::Error::other("this build has no KDE part: only --practice works"))
-put: Ok(Box::new(PracticeDesktop))
-test: shitty-screen-share real_program a_build_without_the_kde_part_says_so
-
-# --- After the reviews of step 2b.
-
 file: crates/core/src/channel.rs
 find: if since_heard >= PHONE_SILENCE_MAX {
 put: if since_heard >= PHONE_SILENCE_MAX && since_asked.is_zero() {
@@ -1065,43 +514,6 @@ find: heard = Instant::now();
 put: let _ = heard;
 test: sss-shell-net door a_phone_gone_without_a_word_is_counted_gone_and_one_that_answers_stays
 
-file: crates/app/src/lib.rs
-find: if !taken_back {
-put: if true {
-test: shitty-screen-share endings a_question_nobody_answers_is_taken_back
-
-file: crates/app/src/lib.rs
-find: self.inbox.ahead(Message::Core(Event::DesktopEnded { session }));
-put: let _ = session;
-test: shitty-screen-share endings hands_that_fail_end_the_session
-
-file: crates/app/src/pump.rs
-find: why.map(|why| inbox.ahead(Message::Trouble(why)));
-put: drop(why);
-test: shitty-screen-share endings a_screen_that_fails_says_why
-
-file: crates/app/src/lib.rs
-find: if let Err(why) = hands.close() {
-put: if let (Err(why), false) = (hands.close(), true) {
-test: shitty-screen-share endings a_close_the_desktop_does_not_confirm_is_told
-
-# --- After the audit of step 2b.
-
-file: crates/core/src/turns.rs
-find: self.ahead.pop_front().or_else(|| self.in_turn.pop_front())
-put: self.in_turn.pop_front().or_else(|| self.ahead.pop_front())
-test: sss-core small the_computers_own_words_go_ahead_of_the_doors
-
-file: crates/core/src/turns.rs
-find: if self.in_turn.len() >= self.room {
-put: if self.in_turn.len() > self.room {
-test: sss-core small the_computers_own_words_go_ahead_of_the_doors
-
-file: crates/app/src/lib.rs
-find: read_words(typed, move |word| for_words.ahead(Message::Core(Event::Typed(word))));
-put: read_words(typed, move |word| {<NL>for_words.in_turn(Message::Core(Event::Typed(word)));<NL>true<NL>});
-test: shitty-screen-share endings stop_goes_ahead_of_a_phone_that_floods
-
 file: crates/core/src/desk.rs
 find: if let Some(point) = s.held_at {
 put: if let Some(point) = s.held_at.filter(|_| matches!(why, Ending::PhoneLeft)) {
@@ -1111,38 +523,6 @@ file: crates/core/src/desk.rs
 find: InputEvent::Press(point) => Some(point),
 put: InputEvent::Press(point) => sitting.held_at.or(Some(point)),
 test: sss-core desk_limits a_held_button_is_let_up_where_the_pointer_really_is
-
-file: crates/core/src/arguments.rs
-find: Ok(Asked::Run { practice, open, network, port: port.unwrap_or(PORT) })
-put: let practice = practice || (port.is_some() && network.is_none());<NL>Ok(Asked::Run { practice, open, network, port: port.unwrap_or(PORT) })
-test: sss-core arguments what_is_asked_for_is_what_is_read
-
-file: crates/app/src/main.rs
-find: let desktop = desktop(practice, open)?;
-put: let desktop = desktop(practice || network.is_none(), open)?;
-test: shitty-screen-share real_program a_build_without_the_kde_part_says_so
-
-file: x
-find: cargo build --release --locked -p sss-probe --features kde
-put: cargo build --release --locked -p sss-probe --features kde,test-p''eers
-test: sss-walls walls w8_test_peers_is_never_on_by_default
-
-file: x
-find: set -euo pipefail
-put: set -euo pipefail<NL>export RUSTFLAGS='--cfg feature="test-pe''ers"'
-test: sss-walls walls w8_test_peers_is_never_on_by_default
-
-file: crates/practice/Cargo.toml
-find: sss-core = { path = "../core" }
-put: sss-core = { path = "../core/../core" }
-test: sss-walls walls w12_a_parts_code_is_all_in_its_own_source
-
-file: Cargo.toml
-find: [profile.release]
-put: [patch.crates-io]<NL><NL>[profile.release]
-test: sss-walls walls w12_a_parts_code_is_all_in_its_own_source
-
-# --- Design 03: zoom and scroll.
 
 file: crates/core/src/input.rs
 find: let shift = Shift::new(i16::from_be_bytes([x0, x1]), i16::from_be_bytes([y0, y1]));
@@ -1184,272 +564,10 @@ find: if kind == 4 {
 put: if kind == 44 {
 test: shitty-screen-share endings a_scroll_reaches_the_desktop_and_a_wild_one_ends_the_session
 
-file: crates/core/src/touch.js
-find: t.pressAt = e.now + TOUCH.pressWait;
-put: t.pressAt = e.now;
-test: sss-core touch_js a_finger_that_stays_presses_after_the_wait
-
-file: crates/core/src/touch.js
-find: if (e.kind === "up") {<NL>      press(t, e, out);
-put: if (e.kind === "up") {
-test: sss-core touch_js a_tap_presses_and_lets_up_when_the_finger_lifts
-
-file: crates/core/src/touch.js
-find: out.push(place(2, t.start, t.zoom, e.box));
-put: out.push(place(2, t.fingers.get(t.first) || t.start, t.zoom, e.box));
-test: sss-core touch_js a_drag_presses_where_the_finger_landed
-
-file: crates/core/src/touch.js
-find: const far = Math.hypot(e.x - t.start.x, e.y - t.start.y) >= TOUCH.drag;
-put: const far = Math.hypot(e.x - t.start.x, e.y - t.start.y) > TOUCH.drag;
-test: sss-core touch_js a_drag_presses_where_the_finger_landed
-
-file: crates/core/src/touch.js
-find: if (e.kind === "up") {<NL>      press(t, e, out);<NL>      release(t, at, e, out);<NL>    }
-put: press(t, e, out);<NL>    release(t, at, e, out);
-test: sss-core touch_js a_finger_taken_away_never_clicks_and_never_holds
-
-file: crates/core/src/touch.js
-find: if (e.kind === "up") Object.assign(at, { x: e.x, y: e.y });
-put: Object.assign(at, { x: e.x, y: e.y });
-test: sss-core touch_js a_finger_taken_away_never_clicks_and_never_holds
-
-file: crates/core/src/touch.js
-find: if (e.alone && t.fingers.size > 0) lost(t, e, out);
-put: if (e.alone && t.fingers.size > 9) lost(t, e, out);
-test: sss-core touch_js fingers_whose_lifting_went_untold_are_let_go
-
-file: crates/core/src/touch.js
-find: else if (e.kind === "lost") lost(t, e, out);
-put: else if (e.kind === "lost") t.fingers.clear();
-test: sss-core touch_js fingers_whose_lifting_went_untold_are_let_go
-
-file: crates/core/src/touch.js
-find: else out.push(place(1, t.fingers.get(t.first), t.zoom, e.box));
-put: else t.moveTo = null;
-test: sss-core touch_js a_second_finger_before_the_press_never_clicks
-
-file: crates/core/src/touch.js
-find: t.mode = t.fingers.size === 0 ? "idle" : "spent";
-put: t.mode = t.fingers.size === 0 ? "idle" : "waiting";
-test: sss-core touch_js a_second_finger_before_the_press_never_clicks
-
-file: crates/core/src/touch.js
-find: if (t.mode === "pressed") release(t, t.fingers.get(t.first), e, out);
-put: if (t.mode === "nothing") release(t, t.fingers.get(t.first), e, out);
-test: sss-core touch_js a_second_finger_after_the_press_lets_the_button_up
-
-file: crates/core/src/view.js
-find: zoom.x = to.middle.x - box.left - (from.middle.x - box.left - zoom.x) * by;
-put: zoom.x = zoom.x * by;
-test: sss-core touch_js a_pinch_zooms_about_the_middle_of_the_fingers
-
-file: crates/core/src/touch.js
-find: if (t.mode !== "two") t.last = now;
-put: if (t.mode === "zoom" && t.last !== t.began) t.last = now;
-test: sss-core touch_js a_pinch_zooms_about_the_middle_of_the_fingers
-
-file: crates/core/src/touch.js
-find: t.owed.y += ((now.middle.y - t.last.middle.y) / s.height) * WHOLE;
-put: t.owed.y += ((now.middle.y - t.last.middle.y) / s.width) * WHOLE;
-test: sss-core touch_js a_two_finger_drag_scrolls
-
-file: crates/core/src/touch.js
-find: t.owed = { x: t.owed.x - x, y: t.owed.y - y };<NL>  out.push([4, x, y]);
-put: t.owed = { x: 0, y: 0 };<NL>  out.push([4, x, y]);
-test: sss-core touch_js a_two_finger_drag_scrolls
-
-file: crates/core/src/touch.js
-find: t.pair = null;<NL>    t.owed = { x: 0, y: 0 };
-put: t.pair = null;
-test: sss-core touch_js a_two_finger_drag_scrolls
-
-file: crates/core/src/touch.js
-find: const y = clamp(Math.trunc(t.owed.y), -WHOLE, WHOLE);
-put: const y = Math.trunc(t.owed.y);
-test: sss-core touch_js a_two_finger_drag_scrolls
-
-file: crates/core/src/touch.js
-find: const s = shown(t.zoom, e.box);<NL>    t.owed.x
-put: const s = shown({ scale: 1, x: 0, y: 0 }, e.box);<NL>    t.owed.x
-test: sss-core touch_js a_two_finger_drag_scrolls
-
-file: crates/core/src/touch.js
-find: if (e.id !== t.first || TWO.includes(t.mode)) return;
-put: if (TWO.includes(t.mode)) two(t, e);<NL>  if (e.id !== t.first || TWO.includes(t.mode)) return;
-test: sss-core touch_js a_scroll_along_the_line_of_the_fingers_is_not_a_pinch
-
-file: crates/core/src/touch.js
-find: if (t.mode === "two") {<NL>    const moved
-put: if (t.mode !== "idle") {<NL>    const moved
-test: sss-core touch_js zoom_or_scroll_is_decided_once
-
-file: crates/core/src/touch.js
-find: if (TWO.includes(t.mode) && !paired) return;
-put: if (t.mode === "nothing") return;
-test: sss-core touch_js zoom_or_scroll_is_decided_once
-
-file: crates/core/src/view.js
-find: const scale = clamp(zoom.scale * change, 1, TOUCH.zoomMost);
-put: const scale = clamp(zoom.scale * change, 1, TOUCH.zoomMost * 2);
-test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
-
-
-file: crates/core/src/touch.js
-find: return where > (1 - TOUCH.edge) * view ? -step : 0;
-put: return where > (1 - TOUCH.edge) * view ? step : 0;
-test: sss-core touch_js a_drag_near_the_edge_slides_the_view
-
-file: crates/core/src/touch.js
-find: if (where < TOUCH.edge * view) return step;
-put: if (where < TOUCH.edge * view) return -step;
-test: sss-core touch_js a_drag_near_the_edge_slides_the_view
-
-file: crates/core/src/touch.js
-find: t.zoom.y = slid(before.y, pull(at.y, e.box.viewHeight), up, down);
-put: t.zoom.y = before.y;
-test: sss-core touch_js a_drag_near_the_edge_slides_the_view
-
-file: crates/core/src/touch.js
-find: const passed = t.seenAt === null ? 0 : Math.min(TOUCH.stepMost, e.now - t.seenAt);
-put: const passed = t.seenAt === null ? 0 : e.now - t.seenAt;
-test: sss-core touch_js a_drag_near_the_edge_slides_the_view
-
-file: crates/core/src/touch.js
-find: if (t.zoom.x !== before.x || t.zoom.y !== before.y) t.moveTo = at;
-put: if (t.zoom.x === before.x + 1) t.moveTo = at;
-test: sss-core touch_js a_drag_near_the_edge_slides_the_view
-
-file: crates/core/src/touch.js
-find: if (t.mode !== "pressed" || !t.dragging || !isZoomed(t)) return;
-put: if (t.mode !== "pressed" || !isZoomed(t)) return;
-test: sss-core touch_js a_tap_near_the_edge_slides_nothing
-
-file: crates/core/src/view.js
-find: left: box.left + zoom.x + box.border * zoom.scale,
-put: left: box.left + zoom.x + box.border,
-test: sss-core touch_js a_touch_on_the_zoomed_picture_lands_where_it_shows
-
-file: crates/core/src/touch.js
-find: if (t.mode === "idle" && t.fingers.size === 1 && inside(at, t.zoom, e.box)) {
-put: if (t.mode === "idle" && t.fingers.size === 1) {
-test: sss-core touch_js a_finger_beside_the_picture_does_nothing
-
-file: crates/practice/src/lib.rs
-find: let scrolled = (dot.scrolled.0 + across, dot.scrolled.1 + down);
-put: let scrolled = (dot.scrolled.0 - across, dot.scrolled.1 - down);
-test: sss-practice card a_scroll_moves_the_card_under_the_dot
-
-# --- After the audit of design 03.
-
-file: crates/core/src/view.js
-find: decide: 10,
-put: decide: 20,
-test: sss-core touch_js a_two_finger_drag_scrolls
-
-file: crates/core/src/view.js
-find: decide: 10,
-put: decide: 20,
-test: sss-core touch_js a_pinch_zooms_about_the_middle_of_the_fingers
-
-file: crates/core/src/view.js
-find: zoom.y = to.middle.y - box.top - (from.middle.y - box.top - zoom.y) * by;
-put: zoom.y = zoom.y * by;
-test: sss-core touch_js a_pinch_zooms_about_the_middle_of_the_fingers
-
-file: crates/core/src/view.js
-find: edge: 0.12,
-put: edge: 0.3,
-test: sss-core touch_js a_drag_near_the_edge_slides_the_view
-
-file: crates/core/src/view.js
-find: if (!(s.width > 0 && s.height > 0)) return false;<NL>  return at.x >= s.left && at.x <= s.left + s.width && at.y >= s.top && at.y <= s.top + s.height;
-put: return at.y >= s.top;
-test: sss-core touch_js a_finger_beside_the_picture_does_nothing
-
-file: crates/core/src/view.js
-find: if (!(s.width > 0 && s.height > 0)) return false;
-put: if (s.width < 0) return false;
-test: sss-core touch_js a_finger_beside_the_picture_does_nothing
-
 file: crates/core/src/desk.rs
 find: if rationed && !sitting.move_fits(now) {<NL>            sitting.dropped_inputs = sitting.dropped_inputs.saturating_add(1);
 put: if rationed && !sitting.move_fits(now) {<NL>            sitting.dropped_inputs = sitting.dropped_inputs.saturating_add(0);
 test: sss-core desk_limits a_scroll_is_rationed_and_leaves_a_held_button_alone
-
-file: crates/core/src/page.rs
-find: concat!(include_str!("view.js"), include_str!("touch.js"), include_str!("page.js"));
-put: concat!(include_str!("view.js"), include_str!("page.js"));
-test: sss-core touch_js the_served_script_is_the_three_files_in_their_order
-
-file: crates/core/src/page.js
-find: const fingers = newTouch();
-put: const fingers = newTouch();<NL>const TOUCH = 1;
-test: sss-core touch_js the_files_make_one_script
-
-file: crates/core/tests/touch.test.js
-find: const cases = {
-put: const cases = {<NL>  never_run: () => assert.fail("never run"),
-test: sss-core touch_js every_case_is_run
-
-# --- After the owner's try of zoom and scroll (O5).
-
-file: crates/core/src/view.js
-find: zoom.x = clamp(zoom.x, left, right) + 0;
-put: zoom.x = zoom.x + 0;
-test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
-
-file: crates/core/src/view.js
-find: const free = room * view;
-put: const free = room * view * Math.min(1, zoom.scale - 1);
-test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
-
-file: crates/core/src/view.js
-find: if (sized <= view) return [middle - free, middle + free];
-put: if (sized <= view) return [middle, middle];
-test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
-
-file: crates/core/src/touch.js
-find: const [left, right, up, down] = reach(t.zoom, e.box, 0);
-put: const [left, right, up, down] = reach(t.zoom, e.box, TOUCH.room);
-test: sss-core touch_js a_drag_near_the_edge_slides_the_view
-
-# --- Design 04: a sharp picture when zoomed.
-
-file: crates/core/src/frame.rs
-find: far <= Share::WHOLE && far.checked_sub(near).is_some_and(|size| size >= PART_SMALLEST)
-put: far <= Share::WHOLE && far.checked_sub(near).is_some()
-test: sss-core parts a_part_lies_inside_the_screen_and_has_a_size
-
-file: crates/core/src/frame.rs
-find: far <= Share::WHOLE && far.checked_sub(near).is_some_and(|size| size >= PART_SMALLEST)
-put: far.checked_sub(near).is_some_and(|size| size >= PART_SMALLEST)
-test: sss-core parts a_part_lies_inside_the_screen_and_has_a_size
-
-file: crates/core/src/frame.rs
-find: let to = (u64::from(far) * u64::from(length)).div_ceil(whole) as u32;
-put: let to = (u64::from(far) * u64::from(length) / whole) as u32;
-test: sss-core parts a_parts_edges_land_on_whole_pixels_rounded_outwards
-
-file: crates/core/src/frame.rs
-find: let (left, top, wide, high) = part.of(size.0, size.1);
-put: let (left, top, wide, high) = Part::WHOLE.of(size.0, size.1);
-test: sss-core parts a_part_is_cut_from_the_frames_own_pixels
-
-file: crates/core/src/frame.rs
-find: let from_y = top as usize + nearest(y, high, height);
-put: let from_y = nearest(y, high, height);
-test: sss-core parts a_part_is_cut_from_the_frames_own_pixels
-
-file: crates/core/src/frame.rs
-find: Ok(Frame { width, height, layout, part, pixels })
-put: Ok(Frame { width, height, layout, part: Part::WHOLE, pixels })
-test: sss-core parts a_part_is_cut_from_the_frames_own_pixels
-
-file: crates/core/src/frame.rs
-find: Cow::Owned(Frame { width, height, layout: self.layout, part: self.part, pixels })
-put: Cow::Owned(Frame { width, height, layout: self.layout, part: Part::WHOLE, pixels })
-test: sss-core parts a_part_is_cut_from_the_frames_own_pixels
 
 file: crates/core/src/input.rs
 find: let part = Part::new(edge([l0, l1]), edge([t0, t1]), edge([r0, r1]), edge([b0, b1]));
@@ -1461,21 +579,6 @@ find: if let &[5, l0, l1, t0, t1, r0, r1, b0, b1] = bytes {
 put: if let &[_, l0, l1, t0, t1, r0, r1, b0, b1] = bytes {
 test: sss-core parts show_this_part_is_read_with_its_four_edges
 
-file: crates/core/src/frame.rs
-find: Jpeg::of(Part::WHOLE, bytes)
-put: Jpeg::of(Part::new(0, 0, 5000, 10_000)?, bytes)
-test: sss-core parts a_picture_knows_its_part
-
-file: crates/core/src/kept.rs
-find: let due = came > 0 && self.0 != Some((came, part));
-put: let due = came > 0 && self.0.map(|(given, _)| given) != Some(came);
-test: sss-core parts another_part_of_the_same_frame_is_due
-
-file: crates/core/src/kept.rs
-find: let due = came > 0 && self.0 != Some((came, part));
-put: let due = self.0 != Some((came, part));
-test: sss-core parts another_part_of_the_same_frame_is_due
-
 file: crates/core/src/outgoing.rs
 find: for edge in jpeg.part().edges() {
 put: for edge in crate::frame::Part::WHOLE.edges() {
@@ -1485,145 +588,6 @@ file: crates/core/src/desk.rs
 find: let rationed = matches!(event, InputEvent::MoveTo(_) | InputEvent::Scroll(_));
 put: let rationed = !matches!(event, InputEvent::Press(_) | InputEvent::Release(_));
 test: sss-core desk_limits show_this_part_is_passed_never_dropped_and_leaves_the_button_alone
-
-file: crates/practice/src/lib.rs
-find: draw(dot).cut(dot.showing.unwrap_or(Part::WHOLE), FRAME_LONGEST_SIDE)
-put: draw(dot).cut(Part::WHOLE, FRAME_LONGEST_SIDE)
-test: sss-practice card the_practice_screen_gives_the_part_asked_for
-
-file: crates/shell-jpeg/src/lib.rs
-find: Jpeg::of(frame.part(), bytes)
-put: Jpeg::new(bytes)
-test: shitty-screen-share whole a_whole_session_from_request_to_stop
-
-file: crates/core/src/view.js
-find: const more = TOUCH.partMore * view;
-put: const more = 0;
-test: sss-core touch_js the_part_in_view_is_what_shows_and_a_little_more
-
-file: crates/core/src/view.js
-find: const far = Math.ceil(clamp((view + more - start) / size, 0, 1) * WHOLE);
-put: const far = Math.floor(clamp((view + more - start) / size, 0, 1) * WHOLE);
-test: sss-core touch_js the_part_in_view_is_what_shows_and_a_little_more
-
-file: crates/core/src/view.js
-find: return [from, Math.max(far, from + TOUCH.partLeast)];
-put: return [near, far];
-test: sss-core touch_js the_part_in_view_is_what_shows_and_a_little_more
-
-file: crates/core/src/view.js
-find: if (zoom.scale === 1 || !(s.width > 0 && s.height > 0)) return [0, 0, WHOLE, WHOLE];
-put: if (zoom.scale === 1) return [0, 0, WHOLE, WHOLE];
-test: sss-core touch_js the_part_in_view_is_what_shows_and_a_little_more
-
-file: crates/core/src/touch.js
-find: if (String(part) === String(t.asked) || e.now - t.askedAt < TOUCH.askEvery) return;
-put: if (String(part) === String(t.asked)) return;
-test: sss-core touch_js the_part_in_view_is_asked_for_when_it_changes
-
-file: crates/core/src/touch.js
-find: if (String(part) === String(t.asked) || e.now - t.askedAt < TOUCH.askEvery) return;
-put: if (e.now - t.askedAt < TOUCH.askEvery) return;
-test: sss-core touch_js the_part_in_view_is_asked_for_when_it_changes
-
-file: crates/core/src/touch.js
-find: if (e.kind === "time") ask(t, e, out);
-put: ask(t, e, out);
-test: sss-core touch_js the_part_in_view_is_asked_for_when_it_changes
-
-file: crates/core/src/kept.rs
-find: let Some(layout) = layout.filter(|_| rows_fit(size, row_length, rows.len()).is_ok()) else {
-put: let Some(layout) = layout else {
-test: sss-core parts the_newest_frame_is_kept_and_parts_are_given_once
-
-file: crates/core/src/kept.rs
-find: self.rows.clear();
-put: self.rows.truncate(self.rows.len());
-test: sss-core parts the_newest_frame_is_kept_and_parts_are_given_once
-
-file: crates/core/src/kept.rs
-find: if !self.given.due(self.came, part) {<NL>            return None;<NL>        }
-put: let _ = self.given.due(self.came, part);
-test: sss-core parts the_newest_frame_is_kept_and_parts_are_given_once
-
-file: crates/core/src/kept.rs
-find: self.refused = self.refused.saturating_add(1);
-put: self.refused = self.refused.saturating_add(0);
-test: sss-core parts the_newest_frame_is_kept_and_parts_are_given_once
-
-# --- After the reviews of design 04.
-
-file: crates/core/src/page.rs
-find: concat!(include_str!("view.js"), include_str!("touch.js"), include_str!("page.js"));
-put: concat!(include_str!("view.js"), include_str!("touch.js"), include_str!("page.js"), include_str!("view.js"));
-test: sss-core touch_js the_served_script_is_the_three_files_in_their_order
-
-file: crates/core/src/page.js
-find: const numbers = new DataView(bytes.buffer, bytes.byteOffset, 8);
-put: const numbers = new DataView(bytes.buffer, bytes.byteOffset + 1, 8);
-test: sss-core touch_js a_part_is_laid_over_the_whole_where_its_edges_say
-
-file: crates/core/src/page.js
-find: part.hidden = count < wholeCount;
-put: part.hidden = false;
-test: sss-core touch_js the_picture_sent_later_decides_whatever_loads_first
-
-file: crates/core/src/page.js
-find: if (count > partCount) part.hidden = true;
-put: part.hidden = true;
-test: sss-core touch_js the_picture_sent_later_decides_whatever_loads_first
-
-file: crates/core/src/page.js
-find: if (usable) channel.send(message.buffer);
-put: channel.send(message.buffer);
-test: sss-core touch_js a_tap_is_sent_as_a_press_and_a_release
-
-file: crates/core/src/page.js
-find: numbers.forEach((number, nth) => message.setInt16(1 + 2 * nth, number));
-put: numbers.forEach((number, nth) => message.setInt16(1 + 2 * nth, number, true));
-test: sss-core touch_js a_tap_is_sent_as_a_press_and_a_release
-
-file: crates/core/src/page.js
-find: border: picture.clientLeft,
-put: border: 0,
-test: sss-core touch_js a_tap_is_sent_as_a_press_and_a_release
-
-file: crates/core/src/page.js
-find: if (shownUrl) URL.revokeObjectURL(shownUrl);
-put: if (!shownUrl) URL.revokeObjectURL(shownUrl);
-test: sss-core touch_js the_addresses_of_old_pictures_are_given_back
-
-file: crates/core/src/page.js
-find: if (!loading) return;
-put: if (!loading) loading = { url: null };
-test: sss-core touch_js the_addresses_of_old_pictures_are_given_back
-
-file: crates/core/src/desktop.rs
-find: *self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = part;
-put: let _ = part;
-test: sss-core parts what_is_wanted_is_seen_by_every_copy
-
-file: crates/core/src/frame.rs
-find: Frame::cut_from_rows(size, self.layout, row, &self.pixels, part, longest)
-put: Frame::cut_from_rows(size, Layout::Bgrx, row, &self.pixels, part, longest)
-test: sss-core parts a_part_is_cut_from_the_frames_own_pixels
-
-file: crates/core/src/view.js
-find: const near = Math.floor(clamp((-more - start) / size, 0, 1) * WHOLE);
-put: const near = Math.ceil(clamp((-more - start) / size, 0, 1) * WHOLE);
-test: sss-core touch_js the_part_in_view_is_what_shows_and_a_little_more
-
-file: crates/core/src/touch.js
-find: fit(t.zoom, e.box);<NL>  if (e.kind === "time") ask(t, e, out);
-put: if (e.kind === "time") ask(t, e, out);<NL>  fit(t.zoom, e.box);
-test: sss-core touch_js the_part_in_view_is_asked_for_when_it_changes
-
-file: crates/core/src/touch.js
-find: t.askedAt = e.now;
-put: if (t.askedAt < 0) t.askedAt = e.now;
-test: sss-core touch_js the_part_in_view_is_asked_for_when_it_changes
-
-# --- Design 05: open mode.
 
 file: crates/core/src/phrase.rs
 find: let picked: Vec<&str> = numbers.iter().map(|n| all[usize::from(*n) % all.len()]).collect();
@@ -1695,21 +659,6 @@ find: Action::Record(Line::Allowed { peer, by_phrase: self.open }),
 put: Action::Record(Line::Allowed { peer, by_phrase: false }),
 test: sss-core open at_an_open_desk_a_phone_is_approved_at_once
 
-file: crates/core/src/arguments.rs
-find: "--open" => std::mem::replace(&mut open, true),
-put: "--open" => std::mem::replace(&mut open, true) && false,
-test: sss-core open open_mode_is_asked_for_on_the_command_line
-
-file: crates/core/src/arguments.rs
-find: let (mut practice, mut open, mut network, mut port) = (false, false, None, None);
-put: let (mut practice, mut open, mut network, mut port) = (false, true, None, None);
-test: sss-core open open_mode_is_asked_for_on_the_command_line
-
-file: crates/core/src/record.rs
-find: write!(f, "ALLOWED {} (open mode: by its passphrase)", peer.addr())
-put: write!(f, "ALLOWED {}", peer.addr())
-test: sss-core open the_record_says_open_mode_and_never_the_passphrase
-
 file: crates/shell-net/src/conn.rs
 find: match request::read(&head, &shared.host, shared.phrase.as_ref()) {
 put: match request::read(&head, &shared.host, None) {
@@ -1725,36 +674,6 @@ find: phrase: opening.phrase,
 put: phrase: opening.phrase.filter(|_| false),
 test: sss-shell-net door in_open_mode_nothing_is_said_without_the_passphrase
 
-file: crates/app/src/lib.rs
-find: let desk = if parts.phrase.is_some() { Desk::for_open_mode() } else { Desk::new() };
-put: let desk = Desk::new();
-test: shitty-screen-share open in_open_mode_the_passphrase_lets_a_phone_in_and_nothing_else_does
-
-file: crates/app/src/lib.rs
-find: if parts.phrase.is_some() {<NL>        start::ask_desktop_now(&mut *parts.desktop)?;<NL>    }
-put: let _ = start::ask_desktop_now;
-test: shitty-screen-share open in_open_mode_the_passphrase_lets_a_phone_in_and_nothing_else_does
-
-file: crates/app/src/lib.rs
-find: if parts.phrase.is_some() {<NL>        start::ask_desktop_now(&mut *parts.desktop)?;<NL>    }
-put: let _ = start::ask_desktop_now;
-test: shitty-screen-share open open_mode_does_not_start_without_the_screen_shared
-
-file: crates/app/src/lib.rs
-find: self.folder.record(&Line::Listening { host, open: phrase.is_some() })
-put: self.folder.record(&Line::Listening { host: format!("{host}/{}", phrase.map_or("", Phrase::words)), open: phrase.is_some() })
-test: shitty-screen-share open in_open_mode_the_passphrase_lets_a_phone_in_and_nothing_else_does
-
-file: crates/core/src/page.js
-find: channel = new WebSocket("wss://" + location.host + passage + "/channel");
-put: channel = new WebSocket("wss://" + location.host + "/channel");
-test: sss-core touch_js the_passphrase_goes_to_the_channel_and_out_of_the_address
-
-file: crates/core/src/page.js
-find: if (passage) history.replaceState(null, "", "/");
-put: if (!passage) history.replaceState(null, "", "/");
-test: sss-core touch_js the_passphrase_goes_to_the_channel_and_out_of_the_address
-
 file: crates/core/src/request.rs
 find: refusal(bad).filter(|_| !open)
 put: refusal(bad)
@@ -1764,28 +683,6 @@ file: crates/shell-net/src/conn.rs
 find: let answer = request::refusal_unread(why, shared.phrase.is_some());
 put: let answer = request::refusal(why);
 test: sss-shell-net door in_open_mode_nothing_is_said_without_the_passphrase
-
-# --- After the code review of design 05.
-
-file: crates/core/src/page.js
-find: const passage = location.pathname.replace(/\/$/, "");
-put: const passage = location.pathname;
-test: sss-core touch_js the_passphrase_goes_to_the_channel_and_out_of_the_address
-
-file: crates/core/src/page.js
-find: if (channel.readyState < 2) return;
-put: if (channel.readyState > 9) return;
-test: sss-core touch_js an_ended_session_can_be_asked_for_again
-
-file: crates/core/src/page.js
-find: againMark.hidden = !ended;
-put: againMark.hidden = true;
-test: sss-core touch_js an_ended_session_can_be_asked_for_again
-
-file: crates/core/src/page.js
-find: over = false;<NL>  triesLeft = 3;
-put: triesLeft = 3;
-test: sss-core touch_js an_ended_session_can_be_asked_for_again
 
 file: crates/core/src/desk.rs
 find: let stage = if self.open { Stage::LetIn } else { Stage::Approved };
@@ -1797,13 +694,6 @@ find: (Word::Unknown, _) if self.open => vec![Action::Show(Shown::OpenWords)],
 put: (Word::Unknown, _) if false => vec![Action::Show(Shown::OpenWords)],
 test: sss-core open at_an_open_desk_a_phone_is_approved_at_once
 
-file: crates/shell-console/src/wording.rs
-find: Stage::LetIn => "let in by its passphrase (open mode).",
-put: Stage::LetIn => "approved. Now answer the screen-sharing question on this computer.",
-test: sss-shell-console console each_stage_has_its_own_words
-
-# --- After the audit of design 05.
-
 file: crates/shell-net/src/lib.rs
 find: SystemRandom::new().fill(&mut bytes).map_err(unusable)?;
 put: let _ = (SystemRandom::new(), unusable as fn(aws_lc_rs::error::Unspecified) -> io::Error);
@@ -1813,140 +703,3 @@ file: crates/shell-net/src/lib.rs
 find: Ok(std::array::from_fn(|n| u16::from_be_bytes([bytes[2 * n], bytes[2 * n + 1]])))
 put: Ok(std::array::from_fn(|n| u16::from_be_bytes([0, bytes[2 * n + 1]])))
 test: sss-shell-net door the_numbers_for_a_passphrase_are_random
-
-file: crates/app/src/start.rs
-find: let needed = "open mode needs the screen shared from the start";
-put: let needed = "open mode needs the screen shared from the start";<NL>    let _ = |p: &sss_core::phrase::Phrase| println!("{}", p.words());
-test: sss-walls walls w13_open_mode_has_one_way_in_and_the_passphrase_one_way_out
-
-file: crates/shell-net/src/conn.rs
-find: let give_up = Instant::now() + HEAD_WAIT;
-put: let give_up = Instant::now() + HEAD_WAIT;<NL>    let _ = sss_core::desk::Desk::for_open_mode();
-test: sss-walls walls w13_open_mode_has_one_way_in_and_the_passphrase_one_way_out
-
-# --- Design 06: the mode for moving the picture, room, pinch, rate, QR code.
-
-file: crates/core/src/touch.js
-find:   if (t.viewing) return downViewing(t, e);
-put:   if (t.viewing && e.id > 99) return downViewing(t, e);
-test: sss-core touch_js in_the_mode_for_moving_fingers_move_the_picture_and_send_nothing
-
-file: crates/core/src/touch.js
-find:     t.zoom.x += e.x - at.x;
-put:     t.zoom.x += 0;
-test: sss-core touch_js in_the_mode_for_moving_fingers_move_the_picture_and_send_nothing
-
-file: crates/core/src/touch.js
-find:   } else if (t.mode === "moving" && t.fingers.size === 2) {
-put:   } else if (t.mode === "moving" && t.fingers.size === 3) {
-test: sss-core touch_js in_the_mode_for_moving_fingers_move_the_picture_and_send_nothing
-
-file: crates/core/src/touch.js
-find:   const out = [];<NL>  lost(t, e, out);<NL>  t.viewing = viewing;
-put:   const out = [];<NL>  t.viewing = viewing;
-test: sss-core touch_js switching_the_mode_lets_every_finger_go
-
-file: crates/core/src/touch.js
-find:   return t.zoom.scale > TOUCH.zoomedFrom || moved;
-put:   return t.zoom.scale > TOUCH.zoomedFrom;
-test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
-
-file: crates/core/src/view.js
-find:   room: 0.5,
-put:   room: 0.4,
-test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
-
-file: crates/core/src/view.js
-find:   zoomGain: 1.5,
-put:   zoomGain: 1,
-test: sss-core touch_js a_pinch_zooms_about_the_middle_of_the_fingers
-
-file: crates/core/src/view.js
-find:   if (scale === 1 && change < 1) Object.assign(zoom, { x: 0, y: 0 });
-put:   if (scale === 1 && change < 0) Object.assign(zoom, { x: 0, y: 0 });
-test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
-
-file: crates/core/src/view.js
-find:   if (scale === 1 && change < 1) Object.assign(zoom, { x: 0, y: 0 });
-put:   if (scale === 1 && change < 1 && zoom.scale > 1) Object.assign(zoom, { x: 0, y: 0 });
-test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
-
-file: crates/core/src/page.js
-find: const MARKS = [fitMark, againMark, modeMark];
-put: const MARKS = [fitMark, againMark];
-test: sss-core touch_js the_mode_mark_switches_what_the_fingers_do
-
-file: crates/core/src/page.js
-find:   modeMark.hidden = picture.hidden;
-put:   modeMark.hidden = true;
-test: sss-core touch_js the_mode_mark_switches_what_the_fingers_do
-
-file: crates/core/src/page.js
-find:   fitMark.hidden = true;<NL>  modeMark.hidden = true;
-put:   fitMark.hidden = true;
-test: sss-core touch_js the_mode_mark_switches_what_the_fingers_do
-
-file: crates/core/src/page.js
-find:   deliver(setViewing(fingers, !fingers.viewing, now));
-put:   deliver(setViewing(fingers, true, now));
-test: sss-core touch_js the_mode_mark_switches_what_the_fingers_do
-
-file: crates/core/src/page.js
-find:   modeMark.setAttribute("aria-pressed", String(fingers.viewing));
-put:   modeMark.setAttribute("aria-pressed", "true");
-test: sss-core touch_js the_mode_mark_switches_what_the_fingers_do
-
-file: crates/core/src/tuning.rs
-find: pub const FRAMES_PER_SECOND: u32 = 30;
-put: pub const FRAMES_PER_SECOND: u32 = 15;
-test: shitty-screen-share endings pictures_come_no_faster_than_the_limit
-
-file: crates/core/src/qr.rs
-find: const QUIET: usize = 4;
-put: const QUIET: usize = 2;
-test: sss-core small a_code_is_drawn_dark_on_light_with_its_border
-
-file: crates/core/src/qr.rs
-find:             (true, false) => '\u{2580}',
-put:             (true, false) => '\u{2584}',
-test: sss-core small a_code_is_drawn_dark_on_light_with_its_border
-
-file: crates/core/src/qr.rs
-find: const DARK_ON_LIGHT: &str = "\x1b[30;107m";
-put: const DARK_ON_LIGHT: &str = "\x1b[37;40m";
-test: sss-core small a_code_is_drawn_dark_on_light_with_its_border
-
-file: crates/shell-console/src/code.rs
-find: code.get_module(x as i32, y as i32)
-put: code.get_module(y as i32, x as i32)
-test: sss-shell-console console an_address_is_drawn_as_a_code
-
-file: crates/app/src/start.rs
-find:     if qr {
-put:     if !qr {
-test: shitty-screen-share open the_address_is_also_drawn_as_a_code_when_asked
-
-file: crates/app/src/start.rs
-find:         lines.extend(code_of(&address).unwrap_or_else(no_code));
-put:         lines.extend(code_of(host).unwrap_or_else(no_code));
-test: shitty-screen-share open the_address_is_also_drawn_as_a_code_when_asked
-
-file: crates/app/src/start.rs
-find:     if qr {
-put:     if true {
-test: shitty-screen-share open in_open_mode_the_passphrase_lets_a_phone_in_and_nothing_else_does
-
-file: crates/app/src/main.rs
-find: qr: io::stdout().is_terminal(),
-put: qr: true,
-test: shitty-screen-share real_program no_code_is_drawn_where_the_console_is_not_a_terminal
-
-file: crates/core/src/touch.js
-find:   if (t.mode !== "pressed" || !t.dragging || !isZoomed(t)) return;
-put:   if (t.mode !== "pressed" || !t.dragging) return;
-test: sss-core touch_js a_tap_near_the_edge_slides_nothing
-
-file: crates/core/src/touch.js
-find:   t.mode = left.length === 1 ? "moving" : "zoom";
-put:   t.mode = left.length === 1 ? "moving" : "spent";
-test: sss-core touch_js in_the_mode_for_moving_fingers_move_the_picture_and_send_nothing

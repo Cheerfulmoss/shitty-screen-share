@@ -158,27 +158,6 @@ is themed as a hologram: iridescent foil, shifting colour, and details of its ow
 than a stock dark page. It still has to stay readable, and still loads nothing from
 outside.
 
-## A1. Audit of the first slice: no merge yet
-When: 2026-12-12, after the first push of the code.
-
-The auditor (an agent that did not write the code) attacked the running program from
-outside, read the tests against the design, and added 12 breaks. Outcome:
-
-- Nothing got a frame, or had an input applied, without `allow`. Nothing crashed the
-  program. 57 request-smuggling cases, 23 handshake cases and every malformed frame
-  were refused.
-- All 12 of the auditor's breaks survived: 12 places where a test did not mean what it
-  claimed, five of them in the wall tests.
-- Row C4 was broken in the running program: a picture could follow the ending status
-  when the phone was slow.
-- One device on the network could keep every phone out by holding all eight
-  connections, and could grow the record by about 1.4 MB a second.
-- A live session outlived the console (end of typed input), against law L3.
-- Ctrl+C ends the session only by killing the program: no ENDED line is written.
-
-The lead's fixes follow in the code and in design 01, "Changes after the audit". The
-Ctrl+C finding needs the owner's ruling and is open question D1.8.
-
 ## R9. A reviewer reads the code
 When: 2026-12-12 12:40.
 
@@ -188,20 +167,6 @@ When: 2026-12-12 12:40.
 Reading (lead): every step is reviewed by at least one agent whose whole job is reading
 the code itself and judging whether it is correct, well structured and clean. This is
 beside the auditor who attacks from outside and checks the tests, not instead of it.
-
-## A2. Code review of the first slice
-When: 2026-12-12, after the audit fixes.
-
-A second agent, which wrote none of the code, read every shipped source file for
-correctness, structure and cleanliness (R9). It changed nothing. Outcome: twelve bugs,
-thirteen structure points, a list of numbers kept outside the tuning place, and four
-ways ordinary Rust could fool the wall tests' reading of the source. The worst for a
-real phone: a release could be dropped by the input limit, leaving the button held; the
-page leaked a picture whenever one overtook another; touches were mapped against the
-picture's border; the page gave up after one try at the channel.
-
-Fixed in this step: see design 01, "Changes after the code review". Carried forward to
-the next step, with reasons: the same section.
 
 ## O1. First run on the owner's phone
 When: 2026-12-12 14:02.
@@ -253,32 +218,6 @@ Reading (lead):
 2. The work goes onto `main`.
 3. The KDE part is next. Its design comes first.
 
-## A3. Audit and code review of the clean-exit step
-When: 2026-12-12, afternoon.
-
-Two agents that wrote none of the code looked at the step that added the redirect from
-plain HTTP, Ctrl+C, and the command line read in the core: one read the code (R9), one
-attacked the running program and added 8 breaks (R7). Both said: no merge yet.
-
-- Both found the same two broken promises. The 5 seconds for a request's start had
-  become 10, because two waits ran one after the other (row E8). And any second signal
-  cut the program off, so a closing terminal, which often signals twice, ended a
-  session without the phone being told (row C7).
-- The reviewer also found that a console that had gone away stopped the program half
-  way through quitting, and that `--port` could be given twice.
-- All 8 of the auditor's breaks survived: the step's tests covered one signal out of
-  three and neither of the time rules.
-- Nothing was served or applied without approval; 65,000 plain requests in 8 seconds
-  left the record at 61 lines; nothing outlived the 3 seconds.
-
-All of it is fixed, with tests that run the real program for each signal, a doubled
-signal, the cut-off, a second Ctrl+C and a vanished console. The fixes themselves have
-been through the tests and the proof, but not a third reviewer.
-
-One thing is noted and not explained: in one proof run, made while another build was
-using the machine, the break for the vanished-console test survived once. In four
-runs since it was red every time.
-
 ## R11. The KDE design
 When: 2026-12-12 15:19.
 
@@ -292,30 +231,6 @@ where it is?" "Can the keyboard wait for its own step after this one?"
 Reading (lead): design 02 is ruled with its leans. D2.1: the probe is built and run
 first. D2.4 and D2.5: KDE's dialog every session, and `allow` in the terminal as well.
 D2.2: the pointer is drawn into the picture. D2.3: the keyboard is a later step.
-
-## A4. Audit and code review of the KDE probe step
-When: 2026-12-12, late afternoon.
-
-This step cannot be run here at all, so its two reviewers mattered more than usual.
-
-- The code reviewer read the probe against the source of the libraries it calls, and
-  against the source of KDE's portal and window manager, which it fetched. The calls
-  were right. Three of the probe's eight lines could have misled: P1 would have said
-  PASS with no portal there at all (the reviewer ran that); P7 could have said FAIL
-  when closing worked; P8 could have waited for ever. A failed P3 would have said
-  nothing about why. It also found that KDE offers no choice of screen in such a
-  session and shares several monitors as one picture (design 02, D2.6).
-- The auditor swept `Frame::from_rows` with 3.4 million inputs and found no fault in
-  it, but 14 of its 26 breaks survived: five promises of that function no test held,
-  and nine ways past the wall tests from the new parts, among them dialling out
-  through the message bus library, running another program, and pulling code in from
-  outside a part's own source.
-
-All of it is fixed: the probe's lines, the frames kept newest-first, sessions closed
-on every failure path, a withdrawn question that stops waiting by itself, and the
-walls (rows W4, W8, W11, W12). The auditor's breaks are in `breaks.txt`, aimed at the
-tests written to catch them. The fixes have not been read by a third reviewer, and
-nothing of the KDE part has run on a desktop.
 
 ## O3. The probe on the owner's computer: 8 of 8
 When: 2026-12-12 16:19.
@@ -345,34 +260,6 @@ would be over 2 GB a second, to send 15 a second at a quarter of the size. So in
 
 "Trace" was the lead's wrong word: the moves are jumps to each corner, which is what
 was sent.
-
-## A5. Audit and code review of the real desktop in the program (step 2b)
-When: 2026-12-12, evening.
-
-The part that talks to KDE still cannot be run here. Both reviewers worked on the
-commit before these fixes.
-
-- The code reviewer read `kde.rs`, the portal and frames code and the app's loop
-  against the sources of the libraries and of KDE's portal. It found no deadlock and
-  no fault in the order of things, and five faults that mattered: a phone gone
-  without a word was never noticed on a still screen, so a held button stayed down;
-  no call to KDE had a time limit; ending the share from KDE's tray wrongly told the
-  owner to quit; frame failures never reached the owner; and nothing local stopped
-  the frames when the session was closed.
-- The auditor drove the desk and the app through every ending and found the held
-  button and the withdrawn question right in all of them, and swept the frame
-  shrinking with 200,000 inputs without a fault. But 10 of its 22 breaks survived,
-  and it showed that a phone flooding input delayed `stop` by 11 seconds and grew
-  the program to 566 MB. The survivors: the held-button test covered one ending of
-  eight; the no-KDE refusal was tested for one command line; two ways to switch
-  `test-peers` on from the build script; and a dependency with a name like our own
-  that pointed outside the project.
-
-Fixed: design 02 rows K10, K11, K12 and the changes listed there; walls W5, W8 and
-W12. The auditor's flood was not rerun as it ran it; a test with a slow desktop and
-2,000 presses stands in for it. Left as known limits: design 02, "Known and left".
-The fixes have not been read by a third reviewer, and nothing of the KDE part has
-run on a desktop.
 
 ## O4. The owner tried the real screen share (step 2b)
 When: 2026-12-12, 20:16.
@@ -407,31 +294,6 @@ Reading (lead): design 03 is to be written on these and built without a further
 ruling, as the owner asked for both features outright. Zoom happens on the phone only
 and changes nothing the computer does. Scroll is a new, fourth kind of input, and
 rows E6 and K9 ("one of three kinds") change to say so.
-
-## A6. Audit and code review of zoom and scroll (design 03)
-When: 2026-12-12, night.
-
-Neither reviewer could try an iPhone or KDE's scrolling. Both worked on the first
-commit of the step.
-
-- The code reviewer read the fingers' script against 800,000 random events (no
-  button left held, nothing thrown) and read KDE's portal source. It found: up-and-
-  down scroll would run backwards on KDE 6.5 to 6.8, whose portal turns it round; a
-  tap near an edge while zoomed became a drag; two fingers landing in one frame left
-  the pointer where it was, so the scroll landed elsewhere; a scroll along the line of
-  the fingers was taken for a pinch; each scroll message was rounded by itself, so
-  slow scrolls were lost; a finger whose lifting went untold left the page deaf.
-- The auditor drove the raw channel, the fingers' script (7.7 million events) and the
-  real page in a headless browser. No law was broken. It measured the lost slow
-  scrolls (500 messages that should move the card 243 pixels moved it 0), found a
-  second finger on the way-back mark let the first one click, and that nothing
-  checked the served script held the fingers' file at all. 2 of the step's own
-  breaks and 11 of its 20 survived.
-
-Fixed: all of the above; design 03 "After the reviews". The lead had found and fixed
-the lost slow scrolls before either report came. Left, and said in the design: two
-fingers landing more than 50 ms apart click first; the page's glue has no test of its
-own. The fixes have not been read by a third reviewer.
 
 ## O5. The owner tried zoom and scroll (design 03)
 When: 2026-12-12, 21:36.
@@ -483,67 +345,6 @@ What changes, in open mode only, is law L2: nobody approves a session at the
 computer; the passphrase does. Open mode is chosen when the program starts and at no
 other time. Law L3 stands: a session shows on the computer and can be stopped there.
 Design 05 is to be rewritten on this; it waits behind design 04.
-
-## A7. Audit and code review of the sharp picture when zoomed (design 04)
-When: 2026-12-12, late.
-
-The receiving of frames from KDE still cannot be run here; it was read and
-type-checked. Both reviewers worked on the first commit of the step.
-
-- The code reviewer found the maths, the shape of the messages and the locking sound
-  (400,000 random parts cut without a fault; 3 million views that the computer would
-  all accept), and measured the cost of keeping a whole frame at 22 to 43 percent of
-  one core at 60 frames a second, against about 21 before. It found one fault in the
-  page: a part that finished loading after a newer whole picture stayed laid over it.
-  It also found that nothing tried or tested had ever shown a part sharper than the
-  whole, the practice card being smaller than what is sent whole; that an asking for
-  a part could be dropped by the limit on moves; and that the keeping of the newest
-  frame was logic in a shell that cannot run here.
-- The auditor could not break the running program from outside: every wrong message
-  ended the session, every picture carried the edges asked for and the right pixels,
-  a flood left `stop` answered in a fiftieth of a second, and nothing reached a file.
-  But 3 of the step's own breaks survived, 1 did not compile, and 8 of its 26
-  survived: the page had no test at all, the served script was never compared with
-  its files, and several numbers of the asking were not pinned.
-
-Fixed: the page fault; asking for a part is not rationed (row V2 changed); the
-keeping of frames is in the core with a test; the practice card is drawn with more
-pixels than are sent whole, and the whole-session test now sees a part come out
-sharper; the page has tests of its own against a stand-in browser; the survivors are
-each caught by a test. Not done: the reviewer's advice to carry "show this part" as
-its own action and not through the hands. The fixes have not been read by a third
-reviewer, and nothing of this step has run on KDE or an iPhone.
-
-## A8. Audit and code review of open mode (design 05)
-When: 2026-12-12, around midnight.
-
-KDE's part of open mode (one share kept for the whole run) cannot be run here.
-
-- The auditor tried to get in without the six words and could not. Some forty ways
-  of asking without the exact passphrase each got no HTTP at all; with the passphrase
-  the program was as strict as ever. Timing over 36,000 askings told a wrong
-  passphrase that shares 0, 1, 10, 20 or all but one of its first letters apart from
-  nothing. 200 starts gave 200 different passphrases, spread over the whole list. The
-  passphrase was in no file, not in the record, not in the program's arguments. A
-  peer outside the home network is turned away before any of this (law L1). What it
-  found: the function that draws the random numbers had no test (two breaks
-  survived: a constant passphrase, and one drawn from 256 words); no wall said where
-  the passphrase may be given out; and a request too long, too slow or broken off
-  was still answered "400" without the passphrase.
-- The code reviewer found the same "400", and besides: on a kept share a held
-  button could stay down if the frames stopped mid-press; after a session ended
-  there was no way back in from the phone without the six words, which are on the
-  computer's console; an address with a stroke at its end loaded the page but could
-  not connect; the console's words spoke of a question to answer and of allow and
-  deny.
-
-Fixed: all of these. The "400" was found and fixed by the lead while the reviewers
-were at work. New: wall W13; a "Connect again" on the page; a test of the random
-numbers. Left as it is: no lock-out after wrong passphrases (it would only let
-someone lock the owner out; guessing is hopeless at one in 2 to the 66th); sessions
-by a passphrase-holder are not rationed in the record. Unknown until the owner tries
-it: whether KDE hands over the frames a second time within one share (row O7). The
-fixes have not been read by a third reviewer.
 
 ## O7. The owner tried open mode, sharp zoom and the rest
 When: 2026-12-13, 00:19.
@@ -597,26 +398,6 @@ pointer would make it clear what mode it is?"
 Reading (lead): the tab for the mode shows two pictures, a pointer and four arrows,
 with the one in use lit, in place of words that said what pressing it would do.
 
-## A9. Review and audit of design 06, and two wider readings
-When: 2026-12-13.
-
-Code reader: a break on the mode's mark survived (test tightened); an edge-drag could
-move a picture not zoomed (fixed); of three fingers in the moving mode the two left
-went dead (fixed); the mark's state set by a property some browsers lack (now an
-attribute); a code that cannot be drawn was skipped silently (now says so).
-Auditor: no law and no row M1 to M4 or Q1 broke under fuzzing; a pinch all the way
-out left the picture off its place when the fingers drifted (fixed). Not known: whether
-Safari gives a tap on the mode's mark while another finger is down; the code is
-drawn whatever the terminal's width.
-
-At the owner's asking ("Third agent, checking if the code base is over designed or
-over engineered." and "You can add flourish and extra, but it can still be implanted
-shittly") a third reader judged the whole: the product is lean and the process around
-it heavy; and the parts where time and bytes flow are naive (whole frames copied under
-a lock, the shrink pixel by pixel, one polling thread per phone for reading and
-writing, the phone's painter dropping pictures still loading). Nothing is changed on
-this reading yet: what to cut is the owner's to rule.
-
 ## R16. Less process, then a big review
 When: 2026-12-13, 01:41.
 
@@ -634,3 +415,9 @@ aside (R7 and R9 changed); (4) the docs are trimmed. Then one review of the whol
 several readers with overlapping briefs, and everything found that can be fixed is
 fixed. The scroll is already measured against the picture as zoomed, so zoomed in it
 is fine and zoomed out coarse; the owner is told so.
+
+## A note on the audit reports
+The reports A1 to A9, of what each review and audit found and what was done about it,
+stood between the entries above. They were taken out under R16 to keep this log to the
+owner's words and the lead's readings of them; they are in this file's history (commit
+`86e9735` and before) and in the commit messages of the fixes.

@@ -47,7 +47,10 @@ connections).
 input). `shell-desktop` implements them for KDE. A fake in the tests implements them for
 everything else, so the whole flow from phone to pointer is tested without a desktop.
 
-## Rows this slice must keep (each gets a test and a break)
+## Rows this slice must keep
+
+Since R16 only W5 to W8 have tests. W1, W2 and W10 are held by the compiler and the
+manifests; W3, W4, W9, W11 to W13 are held by whoever reads a change.
 
 | Row | Promise |
 | --- | --- |

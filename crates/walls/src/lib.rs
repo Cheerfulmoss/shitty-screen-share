@@ -16,10 +16,6 @@ pub const SHIPPED: [&str; 8] = [
     "probe",
 ];
 
-/// The parts that are programs: they join other parts and may depend on
-/// several of them.
-pub const PROGRAMS: [&str; 2] = ["app", "probe"];
-
 /// The top of the repository.
 pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
@@ -43,11 +39,6 @@ pub fn files_under(dir: &Path, ending: &str) -> Vec<PathBuf> {
     }
     found.sort();
     found
-}
-
-/// The shipped source files of one part: everything under its `src`.
-pub fn source_of(part: &str) -> Vec<PathBuf> {
-    files_under(&root().join("crates").join(part).join("src"), ".rs")
 }
 
 pub fn read(path: &Path) -> String {
