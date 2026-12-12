@@ -16,10 +16,11 @@ use crate::inbox::Inbox;
 /// who started the program is still at the computer to answer, and the
 /// session that opens is closed again at once. A desktop that keeps its
 /// share keeps it from here on.
-pub fn ask_desktop_now(desktop: &mut dyn Desktop) -> io::Result<()> {
+/// Being asked to stop takes the question back (`stopped`).
+pub fn ask_desktop_now(desktop: &mut dyn Desktop, stopped: &Withdrawal) -> io::Result<()> {
     let needed = "open mode needs the screen shared from the start";
     let opened = desktop
-        .open(&Withdrawal::new())
+        .open(stopped)
         .map_err(|Declined(why)| io::Error::other(format!("{needed}: {why}")))?;
     drop(opened.screen);
     opened.hands.close().map_err(|why| io::Error::other(format!("{needed}: {why}")))

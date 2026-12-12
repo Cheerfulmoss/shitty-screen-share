@@ -344,3 +344,20 @@ fn a_scroll_reaches_the_desktop_and_a_wild_one_ends_the_session() {
     assert_eq!(watch.applied.load(Ordering::SeqCst), 1);
     program.quit();
 }
+
+// A record that can no longer be written must not drop a session where it
+// stands: the ending is carried through, the phone is told, and the
+// program then closes as if `quit` had been typed, saying why.
+// BREAK: a full disk kills the program mid-session without a word.
+#[test]
+fn a_record_that_cannot_be_written_ends_the_program_cleanly() {
+    let program = start("no-record");
+    let mut phone = go_live(&program);
+    let record = program.dir.join("record.log");
+    std::fs::remove_file(&record).unwrap();
+    std::fs::create_dir(&record).unwrap();
+    program.type_line("stop");
+    assert_eq!(next_status(&mut phone), 12);
+    program.running.join().unwrap().unwrap();
+    program.shown.wait_for("The record cannot be written");
+}

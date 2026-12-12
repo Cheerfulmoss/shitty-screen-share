@@ -2,6 +2,10 @@
 
 use std::net::{IpAddr, Ipv4Addr};
 
+/// Whether this build also takes this computer itself for a phone, as the
+/// tests need. Said out loud by the program when it starts.
+pub const TEST_PEERS: bool = cfg!(feature = "test-peers");
+
 /// One network this computer is on. Pure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Net {

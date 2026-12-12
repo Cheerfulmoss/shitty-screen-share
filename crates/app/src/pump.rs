@@ -38,6 +38,7 @@ pub fn start(
             // here, which then does nothing, is the one place that makes
             // sure whatever the screen.
             let Some(jpeg) = encode(&frame.shrunk_to(FRAME_LONGEST_SIDE), JPEG_QUALITY) else {
+                inbox.ahead(Message::Trouble("a picture could not be made of the screen".into()));
                 break;
             };
             let Ok(mut place) = waiting.lock() else { break };

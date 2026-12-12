@@ -89,6 +89,7 @@ struct Running {
     picture: Waiting,
     inbox: Inbox<Message>,
     console_gone: bool,
+    record_gone: bool,
 }
 
 /// Runs until told to quit, by the keyboard or by the system. Mutates the
@@ -97,13 +98,17 @@ pub fn run(mut parts: Parts) -> io::Result<()> {
     let inbox = Inbox::new();
     // Before anything is opened or recorded, so that there is no moment at
     // which being asked to stop would kill the program without a trace.
-    let for_signals = inbox.clone();
+    let (for_signals, stopped) = (inbox.clone(), Withdrawal::new());
+    let starting = stopped.clone();
     let quit = move || {
+        // While the desktop is still being asked at the start, nobody
+        // reads the inbox: the question itself is taken back.
+        starting.withdraw();
         for_signals.ahead(Message::Core(Event::Typed(Word::Quit)));
     };
     (parts.when_asked_to_stop)(Box::new(quit))?;
     if parts.phrase.is_some() {
-        start::ask_desktop_now(&mut *parts.desktop)?;
+        start::ask_desktop_now(&mut *parts.desktop, &stopped)?;
     }
     let phrase = parts.phrase.clone();
     let mut running = Running {
@@ -116,6 +121,7 @@ pub fn run(mut parts: Parts) -> io::Result<()> {
         picture: Arc::new(Mutex::new(Newest::empty())),
         inbox: inbox.clone(),
         console_gone: false,
+        record_gone: false,
     };
     running.greet(parts.phrase.as_ref(), parts.qr)?;
     feed(&inbox, parts.typed, parts.tick_every);
@@ -180,6 +186,18 @@ impl Running {
         }
     }
 
+    /// Writes a line of the record. If it cannot be written, that is said
+    /// and counts as `quit`: the session is ended the clean way, with the
+    /// button let up and the phone told, not dropped where it stands.
+    fn record(&mut self, line: &Line) {
+        if let Err(why) = self.folder.record(line)
+            && !std::mem::replace(&mut self.record_gone, true)
+        {
+            self.show(&format!("The record cannot be written ({why}): stopping."));
+            self.inbox.ahead(Message::Core(Event::Typed(Word::Quit)));
+        }
+    }
+
     /// Turns a message into the event the desk is told. Keeps the hands of
     /// a desktop that opened, so the desk's next word can reach them.
     fn take_in(&mut self, message: Message) -> io::Result<Option<Event>> {
@@ -213,7 +231,7 @@ impl Running {
 
     fn carry_out(&mut self, action: Action) -> io::Result<()> {
         match action {
-            Action::Record(line) => self.folder.record(&line)?,
+            Action::Record(line) => self.record(&line),
             Action::Show(shown) => self.show(&wording(shown)),
             Action::Tell { conn, message } => self.door.tell(conn, message),
             Action::HangUp { conn } => self.door.hang_up(conn),

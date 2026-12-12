@@ -201,9 +201,14 @@ impl Hands for KdeHands {
         };
         let (x, y) = self.place(point);
         let moved = self.sharing.move_to(x, y);
-        // The button is used even if the move failed: letting go matters
-        // more than where.
-        let used = button.map_or(Ok(()), |down| self.sharing.left_button(down));
+        // The button is let up even if the move failed: letting go
+        // matters more than where. It is not pressed after a failed move:
+        // a desktop that has stopped answering is not waited on twice.
+        let used = match button {
+            Some(true) if moved.is_err() => Ok(()),
+            Some(down) => self.sharing.left_button(down),
+            None => Ok(()),
+        };
         self.ended_if_failed(moved.and(used))
     }
 

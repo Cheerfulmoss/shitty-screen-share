@@ -86,7 +86,8 @@ pub fn moved(dot: Dot, event: InputEvent) -> Dot {
         InputEvent::Scroll(shift) => {
             let mut owed = dot.owed;
             let (across, down) = owed.take(shift, WIDTH, HEIGHT);
-            let scrolled = (dot.scrolled.0 + across, dot.scrolled.1 + down);
+            let (was_across, was_down) = dot.scrolled;
+            let scrolled = (was_across.saturating_add(across), was_down.saturating_add(down));
             return Dot { scrolled, owed, ..dot };
         }
         InputEvent::Show(part) => return Dot { showing: Some(part), ..dot },

@@ -38,7 +38,7 @@ fn main() -> ExitCode {
 }
 
 fn share(practice: bool, open: bool, network: Option<Net>, port: u16) -> io::Result<()> {
-    if cfg!(feature = "test-peers") {
+    if sss_core::peer::TEST_PEERS {
         println!("TEST BUILD: this program also answers this computer itself.");
     }
     // Before anything else: which desktop is shared is said, or refused,

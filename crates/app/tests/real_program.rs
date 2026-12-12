@@ -230,7 +230,11 @@ fn a_build_without_the_kde_part_says_so() {
         assert_eq!(run.status.code(), Some(1));
         let said = String::from_utf8_lossy(&run.stderr);
         assert!(said.contains("this build has no KDE part: only --practice works"), "{said}");
-        assert_eq!(String::from_utf8_lossy(&run.stdout), "", "{arguments:?}");
+        // The program built for these tests answers this computer itself,
+        // and must say so whenever it starts; it says nothing else.
+        let shown = String::from_utf8_lossy(&run.stdout);
+        let test_build = "TEST BUILD: this program also answers this computer itself.\n";
+        assert_eq!(shown, test_build, "{arguments:?}");
     }
 }
 

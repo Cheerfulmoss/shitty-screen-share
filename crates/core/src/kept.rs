@@ -70,7 +70,14 @@ impl Kept {
             return None;
         }
         let rows = &self.rows;
-        Frame::cut_from_rows(self.size, self.layout?, self.row_length, rows, part, longest).ok()
+        let cut =
+            Frame::cut_from_rows(self.size, self.layout?, self.row_length, rows, part, longest);
+        // A frame that cannot be cut counts as refused, not as given, so
+        // that a screen of nothing but such frames is noticed (row K5).
+        if cut.is_err() {
+            self.refused = self.refused.saturating_add(1);
+        }
+        cut.ok()
     }
 
     /// How many frames were kept so far, and how many refused.

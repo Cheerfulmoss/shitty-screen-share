@@ -60,7 +60,7 @@ impl OwnFolder {
         // A key that is missing or empty (a making that failed half way)
         // is made again, like a certificate for another address.
         let key_is_whole = fs::metadata(&key).is_ok_and(|key| key.len() > 0);
-        if !key_is_whole || !still_good(&certificate, addr) {
+        if !key_is_whole || !still_good(&certificate, addr)? {
             make_certificate(&certificate, &key, addr)?;
         }
         let mode = fs::metadata(&key)?.permissions().mode();
@@ -82,19 +82,40 @@ impl OwnFolder {
 }
 
 /// Whether the certificate is for `addr` and lasts at least another day.
-fn still_good(certificate: &Path, addr: Ipv4Addr) -> bool {
+/// An error if that cannot be found out because `openssl` will not run:
+/// a good certificate must not be thrown away for that, since the phone
+/// would then be shown a warning for a new one.
+fn still_good(certificate: &Path, addr: Ipv4Addr) -> io::Result<bool> {
+    if !certificate.exists() {
+        return Ok(false);
+    }
     let output = Command::new("openssl")
         .args(["x509", "-noout", "-checkend", "86400", "-ext", "subjectAltName", "-in"])
         .arg(certificate)
-        .output();
-    let Ok(output) = output else { return false };
+        .output()
+        .map_err(|e| io::Error::other(format!("could not run the openssl command: {e}")))?;
     let said = String::from_utf8_lossy(&output.stdout);
     let wanted = format!("IP Address:{addr}");
     let names_addr = said.lines().any(|line| line.trim().split(", ").any(|name| name == wanted));
-    output.status.success() && names_addr
+    Ok(output.status.success() && names_addr)
 }
 
+/// Makes a key and its certificate under other names first, and puts them
+/// in place only when both are made. The old certificate goes before the
+/// new pair comes, so that stopping half way leaves no certificate, never
+/// a certificate beside a key that is not its own.
 fn make_certificate(certificate: &Path, key: &Path, addr: Ipv4Addr) -> io::Result<()> {
+    let (new_certificate, new_key) = (certificate.with_extension("new"), key.with_extension("new"));
+    make_pair(&new_certificate, &new_key, addr)?;
+    match fs::remove_file(certificate) {
+        Err(why) if why.kind() != io::ErrorKind::NotFound => return Err(why),
+        _ => {}
+    }
+    fs::rename(&new_key, key)?;
+    fs::rename(&new_certificate, certificate)
+}
+
+fn make_pair(certificate: &Path, key: &Path, addr: Ipv4Addr) -> io::Result<()> {
     // The key file exists, closed to others, before openssl writes into it.
     OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(key)?;
     fs::set_permissions(key, fs::Permissions::from_mode(0o600))?;
