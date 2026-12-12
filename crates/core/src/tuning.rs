@@ -60,6 +60,14 @@ pub const FRAME_LONGEST_SIDE: u32 = 1_600;
 /// waits to leave.
 pub const LOOK_AGAIN: Duration = Duration::from_millis(5);
 
+/// How long the desktop is given to confirm that a session is closed
+/// (design 02, row K6).
+pub const DESKTOP_CLOSE_WAIT: Duration = Duration::from_secs(2);
+
+/// How long the screen may stay still before the wait for its next frame
+/// starts over. Only a wait: a still screen sends no frames.
+pub const STILL_SCREEN_WAIT: Duration = Duration::from_secs(1);
+
 /// How long the program may take to close after Ctrl+C before it is cut
 /// off (ruling R10).
 pub const CLOSING_WAIT: Duration = Duration::from_secs(3);

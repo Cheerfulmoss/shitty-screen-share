@@ -13,6 +13,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use report::{Report, asked, asked_yes};
+use sss_core::desktop::Withdrawal;
 use sss_shell_desktop::portal::{Portal, Sharing};
 
 /// How far from the middle the pointer is moved, in points, and how long
@@ -61,7 +62,7 @@ fn probe(report: &mut Report) {
 fn share_a_screen(report: &mut Report, portal: &Arc<Portal>) -> Option<Sharing> {
     println!("\nKDE will now ask to let this program see the screen and control input.");
     println!("Allow it. If it lets you choose a screen, choose one.");
-    match portal.prepare().and_then(|question| question.wait_for_answer()) {
+    match portal.prepare().and_then(|question| question.wait_for_answer(&Withdrawal::new())) {
         Ok(sharing) => {
             report.pass("P2", "KDE's dialog was answered with yes");
             Some(sharing)
@@ -129,17 +130,18 @@ fn withdraw_a_question(report: &mut Report, portal: &Arc<Portal>) {
         Ok(question) => question,
         Err(why) => return report.fail("P8", &why),
     };
-    let withdrawer = question.withdrawer();
+    let withdrawal = Withdrawal::new();
+    let for_waiting = withdrawal.clone();
     let (answered, answer) = mpsc::channel();
     let began = Instant::now();
-    thread::spawn(move || drop(answered.send(question.wait_for_answer())));
+    thread::spawn(move || drop(answered.send(question.wait_for_answer(&for_waiting))));
     thread::sleep(WITHDRAW_AFTER);
-    let taken_back = withdrawer.withdraw();
+    withdrawal.withdraw();
     let Ok(answer) = answer.recv_timeout(WITHDRAW_WITHIN) else {
         return report.fail("P8", "the wait for an answer never ended after the withdrawal");
     };
     let took = began.elapsed();
-    let said = format!("waited {:.1} s; withdrawing said {taken_back:?}", took.as_secs_f64());
+    let said = format!("waited {:.1} s", took.as_secs_f64());
     let went_away = || asked_yes("Did that dialog go away by itself, without you touching it?");
     match answer {
         Ok(_sharing) => {
@@ -149,7 +151,7 @@ fn withdraw_a_question(report: &mut Report, portal: &Arc<Portal>) {
             report
                 .fail("P8", &format!("the question ended before it was withdrawn: {why} ({said})"));
         }
-        Err(why) if taken_back.is_ok() && went_away() => {
+        Err(why) if went_away() => {
             report
                 .pass("P8", &format!("a withdrawn question goes away ({said}; ended with: {why})"));
         }

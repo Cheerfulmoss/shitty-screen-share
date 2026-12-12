@@ -13,8 +13,12 @@ sss-shell-net = { path = "../shell-net" }
 sss-shell-console = { path = "../shell-console" }
 sss-shell-jpeg = { path = "../shell-jpeg" }
 sss-practice = { path = "../practice" }
+sss-shell-desktop = { path = "../shell-desktop", optional = true }
 
 [features]
+# The real screen and pointer, through KDE. Needs PipeWire's development
+# files to build; without it the program has practice mode only.
+kde = ["dep:sss-shell-desktop", "sss-shell-desktop/capture"]
 # Builds a program that also answers this computer itself, for testing on one
 # machine. Never on by default (design 00, row W8).
 test-peers = ["sss-core/test-peers"]

@@ -61,10 +61,24 @@ impl Frame {
     /// Pure. Refuses bytes that are too few for the frame or more than its
     /// rows can account for; never guesses (row K5).
     pub fn from_rows(
+        size: (u32, u32),
+        layout: Layout,
+        row_length: usize,
+        rows: &[u8],
+    ) -> Result<Frame, BadFrame> {
+        Frame::shrunk_from_rows(size, layout, row_length, rows, SIDE_MAX)
+    }
+
+    /// As `from_rows`, but the frame made has its longest side no longer
+    /// than `longest`, taking the nearest pixels as `shrunk_to` does. The
+    /// big frame is never copied whole: a screen hands over tens of
+    /// megabytes sixty times a second, and a fraction of that is sent on.
+    pub fn shrunk_from_rows(
         (width, height): (u32, u32),
         layout: Layout,
         row_length: usize,
         rows: &[u8],
+        longest: u32,
     ) -> Result<Frame, BadFrame> {
         if width == 0 || height == 0 {
             return Err(BadFrame::Empty);
@@ -80,11 +94,16 @@ impl Frame {
         if row_length.checked_mul(count).is_none_or(|most| rows.len() > most) {
             return Err(BadFrame::TooManyRows);
         }
-        let mut pixels = Vec::with_capacity(in_row * count);
-        for row in rows.chunks(row_length) {
-            pixels.extend_from_slice(&row[..in_row]);
+        let (to_width, to_height) = fit_within(width, height, longest);
+        let mut pixels = Vec::with_capacity(to_width as usize * to_height as usize * 4);
+        for y in 0..to_height {
+            let from_y = nearest(y, height, to_height);
+            for x in 0..to_width {
+                let at = from_y * row_length + nearest(x, width, to_width) * 4;
+                pixels.extend_from_slice(&rows[at..at + 4]);
+            }
         }
-        Ok(Frame { width, height, layout, pixels })
+        Ok(Frame { width: to_width, height: to_height, layout, pixels })
     }
 
     pub fn width(&self) -> u32 {
@@ -114,10 +133,9 @@ impl Frame {
         }
         let mut pixels = Vec::with_capacity(width as usize * height as usize * 4);
         for y in 0..height {
-            let from_y = (u64::from(y) * u64::from(self.height) / u64::from(height)) as usize;
+            let from_y = nearest(y, self.height, height);
             for x in 0..width {
-                let from_x = (u64::from(x) * u64::from(self.width) / u64::from(width)) as usize;
-                let at = (from_y * self.width as usize + from_x) * 4;
+                let at = (from_y * self.width as usize + nearest(x, self.width, width)) * 4;
                 pixels.extend_from_slice(&self.pixels[at..at + 4]);
             }
         }
@@ -130,6 +148,11 @@ impl fmt::Debug for Frame {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "Frame({}x{})", self.width, self.height)
     }
+}
+
+/// Which of `from` pixels along a side stands for pixel `at` of `to`. Pure.
+fn nearest(at: u32, from: u32, to: u32) -> usize {
+    (u64::from(at) * u64::from(from) / u64::from(to)) as usize
 }
 
 /// The size a `width` by `height` picture takes when its longest side must

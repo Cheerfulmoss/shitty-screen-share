@@ -1,6 +1,6 @@
 //! The practice desktop: a card and a dot that stand in for KDE.
 
-use sss_core::desktop::Desktop;
+use sss_core::desktop::{Desktop, Withdrawal};
 use sss_core::input::{InputEvent, Point, Share};
 use sss_practice::{Dot, HEIGHT, PracticeDesktop, WIDTH, colour_at, draw, moved};
 
@@ -42,7 +42,7 @@ fn the_card_shows_where_the_dot_is_and_whether_it_is_down() {
 // BREAK: the screen keeps giving frames after the session is closed.
 #[test]
 fn a_closed_practice_desktop_gives_no_more_frames() {
-    let mut opened = PracticeDesktop.open().unwrap();
+    let mut opened = PracticeDesktop.open(&Withdrawal::new()).unwrap();
     assert_eq!(opened.screen.next_frame(), Some(draw(START)));
     opened.hands.close();
     assert_eq!(opened.screen.next_frame(), None);

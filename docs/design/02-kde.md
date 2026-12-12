@@ -1,7 +1,8 @@
 # Design 02: the KDE part
 
 State: **Ruled** (R11, 2026-12-12), with the leans under Open questions taken. Step 2a
-(the probe) is built; step 2b is not.
+(the probe) is built and was run by the owner: 8 of 8 (rulings log O3). Step 2b is built
+and **has not been run on a desktop**.
 
 This is the part that turns practice mode into the real thing: the phone sees the real
 screen and moves the real pointer. It is also the one part the lead cannot run: the
@@ -75,7 +76,7 @@ things without KDE. Without it, the program shares the real screen.
 | K3 | A touch at a share of the picture lands on the same share of the shared screen, whatever that screen's size, scaling or place among several monitors. |
 | K4 | A press is the left button going down; a release is it going up. If a session ends while the button is down, the button is let up first. |
 | K5 | A frame from KDE becomes a picture only if its size and byte count agree with what the stream said: neither too few bytes nor more than its rows can account for. Anything else is dropped and counted, never guessed at. A buffer that carries no picture at all is passed over. |
-| K6 | Closing the session (C3) is asked of KDE and waited for at most 2 seconds; then the connection to KDE is dropped, which ends the session on KDE's side whatever state it was in. |
+| K6 | Closing the session (C3) is asked of KDE and waited for at most 2 seconds. If KDE has not confirmed by then, the program says so on the console and tells the owner to quit it: quitting drops the connection to KDE, which ends the session on KDE's side whatever state it was in. (As first written, the program dropped the connection itself; the portal library shares one connection for the whole program, so only quitting drops it.) |
 | K7 | If the person does not answer KDE's dialog within the 60 seconds (B5), the question is withdrawn: the dialog goes away. No question is ever left on the screen for a session that has ended. |
 | K8 | If KDE ends the session (the tray icon, logging out, the screen going away), the program's session ends at once (C2). |
 | K9 | Nothing from the phone reaches KDE except a position inside the shared screen and one of three kinds: move, press, release. (E6) |
@@ -93,6 +94,25 @@ Everything in `shell-desktop`. It is compiled by GitHub's build on every push, w
 shows that it builds and nothing more. What it does is shown by the probe (2a) and by
 the owner trying the program (2b). Until then every report says "not run on a
 desktop".
+
+### What step 2b built
+
+- `shell-desktop` now has KDE as the core's desktop: the real screen behind `Screen`,
+  the real pointer behind `Hands`.
+- Without `--practice` the program shares the real screen. `--practice` still shares
+  the test card. A program built without the KDE part says so and does nothing else.
+- A frame is shrunk as it is taken from KDE's buffer (the probe showed 36 MB frames,
+  60 a second); the whole frame is never copied.
+- K4 and K7 are decided in the core, with tests and breaks: a held button is let up
+  before a session ends, and an unanswered KDE question is taken back when its session
+  ends, so the next session is not stuck behind it.
+- K3: a touch lands on the same share of the screen's own points (2259 x 1412 on the
+  owner's computer), and never on the far edge itself, which KDE refuses.
+
+Tested here: everything decided in the core, and the whole program with a stand-in
+desktop that does not answer. Not tested anywhere yet: the real desktop in the
+program. The probe exercised the same portal and frames code, but not `kde.rs` itself,
+nor pressing a button.
 
 ## Libraries
 

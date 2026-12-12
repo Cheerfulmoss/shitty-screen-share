@@ -5,12 +5,12 @@
 mod common;
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use common::{next_picture, start, start_with};
 use sss_core::desk::PassedInput;
-use sss_core::desktop::{Declined, Desktop, Hands, Opened, Screen};
+use sss_core::desktop::{Declined, Desktop, Hands, Opened, Screen, Withdrawal};
 use sss_core::frame::{Frame, Layout};
 use sss_core::tuning::FRAMES_PER_SECOND;
 use sss_test_phone::{Phone, read_frame};
@@ -20,12 +20,23 @@ use sss_test_phone::{Phone, read_frame};
 struct Watch {
     closed: AtomicBool,
     screen_gone: AtomicBool,
+    /// While set, nobody answers the desktop's question.
+    nobody_answers: AtomicBool,
+    /// How many questions were taken back.
+    withdrawn: AtomicU32,
 }
 
 struct Watched(Arc<Watch>);
 
 impl Desktop for Watched {
-    fn open(&mut self) -> Result<Opened, Declined> {
+    fn open(&mut self, withdrawal: &Withdrawal) -> Result<Opened, Declined> {
+        while self.0.nobody_answers.load(Ordering::SeqCst) {
+            if withdrawal.is_withdrawn() {
+                self.0.withdrawn.fetch_add(1, Ordering::SeqCst);
+                return Err(Declined("the question was withdrawn".into()));
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
         Ok(Opened {
             screen: Box::new(Watched(self.0.clone())),
             hands: Box::new(Watched(self.0.clone())),
@@ -162,4 +173,28 @@ fn the_keyboard_going_away_ends_everything() {
     drop(program.keys);
     assert_eq!(next_status(&mut phone), 17);
     program.running.join().unwrap().unwrap();
+}
+
+// Design 02, row K7: when nobody answers the desktop's own question within
+// the 60 seconds, the question is taken back, and the desktop is free to
+// be asked again by the next session. The clock runs 100 times as fast.
+// BREAK: an unanswered question is left standing when its session ends.
+#[test]
+fn a_question_nobody_answers_is_taken_back() {
+    let watch = Arc::new(Watch::default());
+    watch.nobody_answers.store(true, Ordering::SeqCst);
+    let program = start_with("unanswered", Box::new(Watched(watch.clone())), 100);
+    let mut phone = program.channel();
+    assert_eq!(next_status(&mut phone), 1);
+    program.type_line("allow");
+    assert_eq!(next_status(&mut phone), 2);
+    assert_eq!(next_status(&mut phone), 11);
+    program.shown.wait_for("The screen was not shared: the question was withdrawn");
+    assert_eq!(watch.withdrawn.load(Ordering::SeqCst), 1);
+    // The desktop is not stuck behind the old question.
+    watch.nobody_answers.store(false, Ordering::SeqCst);
+    let mut again = go_live(&program);
+    program.type_line("stop");
+    assert_eq!(next_status(&mut again), 12);
+    program.quit();
 }

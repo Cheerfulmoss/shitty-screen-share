@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use sss_core::console::Word;
 use sss_core::desk::{Desk, SessionNo};
-use sss_core::desktop::{Desktop, Hands, Opened};
+use sss_core::desktop::{Desktop, Hands, Opened, Withdrawal};
 use sss_core::frame::Jpeg;
 use sss_core::newest::Newest;
 use sss_core::peer::Net;
@@ -70,6 +70,9 @@ struct Running {
     console: Box<dyn Write + Send>,
     desktop: Arc<Mutex<Box<dyn Desktop>>>,
     hands: HashMap<SessionNo, Box<dyn Hands>>,
+    /// Questions put to the desktop and not answered yet, each with the
+    /// way to take it back.
+    asking: HashMap<SessionNo, Withdrawal>,
     picture: Waiting,
     inbox: Sender<Message>,
     console_gone: bool,
@@ -90,6 +93,7 @@ pub fn run(parts: Parts) -> io::Result<()> {
         console: parts.console,
         desktop: Arc::new(Mutex::new(parts.desktop)),
         hands: HashMap::new(),
+        asking: HashMap::new(),
         picture: Arc::new(Mutex::new(Newest::empty())),
         inbox: inbox.clone(),
         console_gone: false,
@@ -163,11 +167,13 @@ impl Running {
         Ok(match message {
             Message::Core(event) => Some(event),
             Message::Opened { session, opened } => {
+                self.asking.remove(&session);
                 self.hands.insert(session, opened.hands);
                 pump::start(opened.screen, session, self.picture.clone(), self.inbox.clone());
                 Some(Event::DesktopOpened { session })
             }
             Message::Declined { session, why } => {
+                self.asking.remove(&session);
                 self.show(&format!("The screen was not shared: {why}"));
                 Some(Event::DesktopDeclined { session })
             }
@@ -186,8 +192,12 @@ impl Running {
             Action::HangUp { conn } => self.door.hang_up(conn),
             Action::OpenDesktop { session } => self.open_desktop(session),
             Action::CloseDesktop { session } => {
+                // Open already: close it. Still being asked: take the
+                // question back, so no dialog is left on the screen.
                 if let Some(hands) = self.hands.remove(&session) {
                     hands.close();
+                } else if let Some(question) = self.asking.get(&session) {
+                    question.withdraw();
                 }
             }
             Action::Apply(input) => {
@@ -204,9 +214,11 @@ impl Running {
     /// may take a while to answer, and the desk must stay free meanwhile.
     fn open_desktop(&mut self, session: SessionNo) {
         let (desktop, inbox) = (self.desktop.clone(), self.inbox.clone());
+        let withdrawal = Withdrawal::new();
+        self.asking.insert(session, withdrawal.clone());
         thread::spawn(move || {
             let answer = match desktop.lock() {
-                Ok(mut desktop) => desktop.open().map_err(|declined| declined.0),
+                Ok(mut desktop) => desktop.open(&withdrawal).map_err(|declined| declined.0),
                 Err(_) => Err("the desktop part failed earlier and cannot be asked".to_owned()),
             };
             let _ = inbox.send(match answer {

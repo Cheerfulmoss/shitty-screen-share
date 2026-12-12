@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use shitty_screen_share::{Parts, run};
 use sss_core::arguments::{self, Asked, help};
+use sss_core::desktop::Desktop;
 use sss_core::peer::Net;
 use sss_core::signal::Moment;
 use sss_practice::PracticeDesktop;
@@ -22,7 +23,7 @@ fn main() -> ExitCode {
             print!("{}", help());
             return ExitCode::SUCCESS;
         }
-        Ok(Asked::Practice { network, port }) => practice(network, port),
+        Ok(Asked::Run { practice, network, port }) => share(practice, network, port),
         Err(why) => Err(io::Error::other(format!("{}\n\n{}", why.0, help()))),
     };
     match started {
@@ -34,7 +35,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn practice(network: Option<Net>, port: u16) -> io::Result<()> {
+fn share(practice: bool, network: Option<Net>, port: u16) -> io::Result<()> {
     let network = match network {
         Some(named) => named,
         None => first_network()?,
@@ -42,10 +43,10 @@ fn practice(network: Option<Net>, port: u16) -> io::Result<()> {
     if cfg!(feature = "test-peers") {
         println!("TEST BUILD: this program also answers this computer itself.");
     }
-    println!("PRACTICE: sharing a test card, not the real screen.");
+    let desktop = desktop(practice)?;
     let started = Instant::now();
     run(Parts {
-        desktop: Box::new(PracticeDesktop),
+        desktop,
         folder: OwnFolder::open()?,
         network,
         port,
@@ -55,6 +56,21 @@ fn practice(network: Option<Net>, port: u16) -> io::Result<()> {
         tick_every: Duration::from_secs(1),
         when_asked_to_stop: Box::new(stop_when_asked),
     })
+}
+
+/// The desktop to share: the drawn test card, or the real one through KDE.
+fn desktop(practice: bool) -> io::Result<Box<dyn Desktop>> {
+    if practice {
+        println!("PRACTICE: sharing a test card, not the real screen.");
+        return Ok(Box::new(PracticeDesktop));
+    }
+    #[cfg(feature = "kde")]
+    {
+        println!("Sharing the REAL screen and pointer, once allowed here and in KDE's dialog.");
+        Ok(Box::new(sss_shell_desktop::kde::KdeDesktop))
+    }
+    #[cfg(not(feature = "kde"))]
+    Err(io::Error::other("this build has no KDE part: only --practice works"))
 }
 
 fn first_network() -> io::Result<Net> {

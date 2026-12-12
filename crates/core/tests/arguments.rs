@@ -12,10 +12,12 @@ fn home() -> Net {
 // BREAK: the network or the port given is not the one used.
 #[test]
 fn what_is_asked_for_is_what_is_read() {
-    assert_eq!(read(&["--practice"]), Ok(Asked::Practice { network: None, port: 8443 }));
+    let run = |practice, network, port| Ok(Asked::Run { practice, network, port });
+    assert_eq!(read(&[]), run(false, None, 8443));
+    assert_eq!(read(&["--practice"]), run(true, None, 8443));
     let full = ["--port", "9000", "--practice", "--network", "192.168.20.180/24"];
-    assert_eq!(read(&full), Ok(Asked::Practice { network: Some(home()), port: 9000 }));
-    assert_eq!(read(&[]), Ok(Asked::Help));
+    assert_eq!(read(&full), run(true, Some(home()), 9000));
+    assert_eq!(read(&["--network", "192.168.20.180/24"]), run(false, Some(home()), 8443));
     assert_eq!(read(&["--help"]), Ok(Asked::Help));
 }
 
@@ -26,8 +28,6 @@ fn a_word_that_is_not_understood_is_refused() {
     assert_eq!(said(&["--practise"]), "--practise is not understood here");
     assert_eq!(said(&["--practice", "extra"]), "extra is not understood here");
     assert_eq!(said(&["--practice", "--help"]), "--help must be given alone");
-    assert!(said(&["--port", "9000"]).starts_with("--practice is needed"));
-    assert!(said(&["--network", "192.168.20.180/24"]).starts_with("--practice is needed"));
 }
 
 // Read strictly: the same word twice is a mistake, not "the last one wins".

@@ -36,6 +36,7 @@ check)
     cargo test --workspace --locked
     if kde_can_build; then
         cargo clippy -p sss-probe --features kde --all-targets --locked -- -D warnings
+        cargo clippy -p shitty-screen-share --features kde --all-targets --locked -- -D warnings
     else
         kde_left_out "the frames half of the KDE part was not checked"
     fi
@@ -44,13 +45,14 @@ test)
     cargo test --workspace --locked
     ;;
 build)
-    cargo build --release --locked -p shitty-screen-share
-    echo "built: target/release/shitty-screen-share"
     if kde_can_build; then
+        cargo build --release --locked -p shitty-screen-share --features kde
         cargo build --release --locked -p sss-probe --features kde
-        echo "built: target/release/sss-probe"
+        echo "built: target/release/shitty-screen-share and target/release/sss-probe"
     else
-        kde_left_out "sss-probe was not built"
+        kde_left_out "the KDE part was left out; the program built has practice mode only"
+        cargo build --release --locked -p shitty-screen-share
+        echo "built: target/release/shitty-screen-share (practice mode only)"
     fi
     ;;
 prove)

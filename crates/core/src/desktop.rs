@@ -2,6 +2,9 @@
 //! then gives frames and takes input. The KDE shell implements this for
 //! real; the practice desktop implements it for trying things out.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use crate::desk::PassedInput;
 use crate::frame::Frame;
 
@@ -15,10 +18,32 @@ pub struct Opened {
     pub hands: Box<dyn Hands>,
 }
 
+/// A way to take back a question that is still waiting for the person at
+/// the computer (design 02, row K7). The one who asked keeps a copy and
+/// may withdraw at any time; the desktop looks at its copy while it waits.
+#[derive(Debug, Clone, Default)]
+pub struct Withdrawal(Arc<AtomicBool>);
+
+impl Withdrawal {
+    pub fn new() -> Withdrawal {
+        Withdrawal::default()
+    }
+
+    /// Mutates: from now on the question counts as taken back.
+    pub fn withdraw(&self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+
+    pub fn is_withdrawn(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
 pub trait Desktop: Send {
     /// Asks the desktop to share its screen and take input. Blocks until
-    /// the person at the computer has answered. Mutates the desktop.
-    fn open(&mut self) -> Result<Opened, Declined>;
+    /// the person at the computer has answered, or the question is
+    /// withdrawn, which counts as a no. Mutates the desktop.
+    fn open(&mut self, withdrawal: &Withdrawal) -> Result<Opened, Declined>;
 }
 
 pub trait Screen: Send {

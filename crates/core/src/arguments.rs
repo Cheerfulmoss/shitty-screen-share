@@ -9,9 +9,11 @@ use crate::tuning::{PORT, PORT_LOWEST};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Asked {
     Help,
-    /// Run in practice mode. Without a network, the first home network
-    /// the computer is on is served.
-    Practice {
+    /// Run. With `practice`, a drawn test card stands in for the real
+    /// screen. Without a network, the first home network the computer is
+    /// on is served.
+    Run {
+        practice: bool,
         network: Option<Net>,
         port: u16,
     },
@@ -24,21 +26,23 @@ pub struct NotUnderstood(pub String);
 /// The words shown for `--help`.
 pub fn help() -> String {
     format!(
-        "shitty-screen-share --practice [--network ADDRESS/PREFIX] [--port PORT]\n\n  \
+        "shitty-screen-share [--practice] [--network ADDRESS/PREFIX] [--port PORT]\n\n  \
+         Shares this computer's screen and pointer with a phone on the home\n  \
+         network, once allowed here and in KDE's own dialog.\n\n  \
          --practice   Share a drawn test card and a dot instead of the real screen\n               \
-         and pointer. The only mode this build has: the KDE part is\n               \
-         not built yet.\n  \
+         and pointer.\n  \
          --network    The home network to serve, as this computer's address on it\n               \
          and its prefix, for example 192.168.20.180/24. Without it,\n               \
          the first home network the computer is on is used.\n  \
-         --port       The port to listen on, {PORT_LOWEST} or above. Without it, {PORT}.\n"
+         --port       The port to listen on, {PORT_LOWEST} or above. Without it, {PORT}.\n  \
+         --help       Show this.\n"
     )
 }
 
 /// Reads the arguments that follow the program's name. Each may be given
 /// once; `--help` stands alone.
 pub fn read(arguments: &[&str]) -> Result<Asked, NotUnderstood> {
-    if matches!(arguments, [] | ["--help"]) {
+    if matches!(arguments, ["--help"]) {
         return Ok(Asked::Help);
     }
     let (mut practice, mut network, mut port) = (false, None, None);
@@ -55,10 +59,7 @@ pub fn read(arguments: &[&str]) -> Result<Asked, NotUnderstood> {
             return Err(NotUnderstood(format!("{word} is given twice")));
         }
     }
-    if !practice {
-        return Err(NotUnderstood("--practice is needed: this build has no other mode".into()));
-    }
-    Ok(Asked::Practice { network, port: port.unwrap_or(PORT) })
+    Ok(Asked::Run { practice, network, port: port.unwrap_or(PORT) })
 }
 
 /// The value after a word. The next word of the command line is not one.

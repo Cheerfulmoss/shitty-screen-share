@@ -316,3 +316,32 @@ on every failure path, a withdrawn question that stops waiting by itself, and th
 walls (rows W4, W8, W11, W12). The auditor's breaks are in `breaks.txt`, aimed at the
 tests written to catch them. The fixes have not been read by a third reviewer, and
 nothing of the KDE part has run on a desktop.
+
+## O3. The probe on the owner's computer: 8 of 8
+When: 2026-12-12 16:19.
+
+The owner ran `sss-probe` on the computer (Wayland, KDE, one monitor) and pasted its
+output. All eight lines passed:
+
+- P1: remote control v2, screen sharing v6; pointer, pointer drawn in, whole screens.
+- P3: the screen is 2259 x 1412 points; its frames are 3840 x 2400 pixels, BGRx.
+- P4: 60 frames in 1.0 s, none refused, none of another size.
+- P5: one whole frame as a JPEG is 641,056 bytes.
+- P6: the pointer went where it was sent.
+- P7: after closing, the stream went to "Paused" and no frame came.
+- P8: withdrawing took the dialog away; KDE answered "Portal request was cancelled".
+
+> If by "trace" it means teleport to the corners of the square, yes it did
+
+Reading (lead): KDE does what design 02 assumed. Settled by the probe: the pointer's
+positions are counted in points (2259 x 1412), not in the frames' pixels (3840 x 2400),
+as the code already does. A closed session shows as the stream pausing, as assumed.
+KDE answers a withdrawn question, so the program's own way out of waiting is a second
+safeguard, not the only one. D2.6 (several monitors) does not arise: one monitor.
+
+New from the numbers: KDE sends 60 frames a second of 36 MB each. Copying each whole
+would be over 2 GB a second, to send 15 a second at a quarter of the size. So in step
+2b a frame is shrunk as it is taken, straight from KDE's buffer.
+
+"Trace" was the lead's wrong word: the moves are jumps to each corner, which is what
+was sent.

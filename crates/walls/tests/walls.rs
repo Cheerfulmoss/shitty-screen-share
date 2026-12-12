@@ -230,8 +230,10 @@ fn w8_test_peers_is_never_on_by_default() {
         assert_eq!(turned_on, text.matches("--features kde").count(), "{file} turns a feature on");
     }
     // The text can be spelled around; what cargo itself turns on cannot.
-    for (program, with) in [("shitty-screen-share", &[][..]), ("sss-probe", &["--features", "kde"])]
-    {
+    let kde = &["--features", "kde"][..];
+    let shipped =
+        [("shitty-screen-share", &[][..]), ("shitty-screen-share", kde), ("sss-probe", kde)];
+    for (program, with) in shipped {
         let asked = Command::new(env!("CARGO"))
             .args(["tree", "-e", "no-dev,features", "-i", "sss-core", "-p", program])
             .args(with)

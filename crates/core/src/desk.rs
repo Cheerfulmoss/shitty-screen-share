@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use crate::console::Word;
 use crate::frame::Jpeg;
-use crate::input::{self, InputEvent};
+use crate::input::{self, InputEvent, Point};
 use crate::outgoing::{Outgoing, Status};
 use crate::peer::LanPeer;
 use crate::ration::Ration;
@@ -58,6 +58,8 @@ struct Sitting {
     dropped_inputs: u32,
     /// When each move let through in the last second arrived.
     recent_inputs: VecDeque<Moment>,
+    /// Where the pointer is while the button is held down (row K4).
+    held_at: Option<Point>,
 }
 
 impl Sitting {
@@ -130,6 +132,7 @@ impl Desk {
             early_inputs: 0,
             dropped_inputs: 0,
             recent_inputs: VecDeque::new(),
+            held_at: None,
         });
         let mut actions = self.note(Line::Asked { peer }, now);
         actions.extend([
@@ -218,6 +221,11 @@ impl Desk {
             sitting.dropped_inputs = sitting.dropped_inputs.saturating_add(1);
             return Vec::new();
         }
+        sitting.held_at = match event {
+            InputEvent::Press(point) => Some(point),
+            InputEvent::MoveTo(point) => sitting.held_at.map(|_| point),
+            InputEvent::Release(_) => None,
+        };
         vec![Action::Apply(PassedInput { event, session: sitting.session })]
     }
 
@@ -254,6 +262,12 @@ impl Desk {
             return Vec::new();
         };
         let mut actions = Vec::new();
+        // A button still held is let up before anything else, so that no
+        // session ends with the computer's button stuck down (row K4).
+        if let Some(point) = s.held_at {
+            let event = InputEvent::Release(point);
+            actions.push(Action::Apply(PassedInput { event, session: s.session }));
+        }
         if s.step != Step::Asked {
             actions.push(Action::CloseDesktop { session: s.session });
         }

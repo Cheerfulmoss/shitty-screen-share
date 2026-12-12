@@ -165,3 +165,43 @@ fn asking_and_leaving_over_and_over_is_rationed() {
     }
     assert_eq!(lines, 60);
 }
+
+// Design 02, row K4: if a session ends while the button is down, the
+// button is let up first, where the pointer last was, before the desktop
+// is closed.
+// BREAK: a session ends with the button still held down.
+#[test]
+fn a_held_button_is_let_up_before_the_session_ends() {
+    use sss_core::input::{InputEvent, read};
+    let press = [2, 0x13, 0x88, 0x09, 0xC4];
+    let drag_to = [1, 0x00, 0x64, 0x00, 0xC8];
+    let release_there = InputEvent::Release(match read(&drag_to).unwrap() {
+        InputEvent::MoveTo(point) => point,
+        other => panic!("not a move: {other:?}"),
+    });
+    let (mut desk, session) = live();
+    for bytes in [&press[..], &drag_to[..]] {
+        desk.handle(Event::FromPhone { conn: PHONE, bytes: bytes.to_vec() }, at(1));
+    }
+    let actions = desk.handle(Event::PhoneGone { conn: PHONE }, at(2));
+    let [Action::Apply(let_up), Action::CloseDesktop { .. }, ..] = actions.as_slice() else {
+        panic!("expected the button let up, then the desktop closed: {actions:?}");
+    };
+    assert_eq!((let_up.event(), let_up.session()), (release_there, session));
+}
+
+// Row K4 from the other side: a button that is not held is not let up.
+// BREAK: every session ends with a release, held or not.
+#[test]
+fn a_button_that_is_not_held_is_left_alone() {
+    let released = [[2, 0, 0, 0, 0], [3, 0, 0, 0, 0]];
+    let only_moved = [[1, 0, 0, 0, 0], [1, 0, 1, 0, 1]];
+    for inputs in [&released[..], &only_moved[..], &[]] {
+        let (mut desk, _) = live();
+        for bytes in inputs {
+            desk.handle(Event::FromPhone { conn: PHONE, bytes: bytes.to_vec() }, at(1));
+        }
+        let actions = desk.handle(Event::Typed(Word::Stop), at(2));
+        assert!(matches!(actions[0], Action::CloseDesktop { .. }), "{actions:?}");
+    }
+}

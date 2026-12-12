@@ -211,3 +211,15 @@ fn a_console_that_goes_away_ends_the_session_cleanly() {
     assert_eq!(real.ended().0, Some(0));
     assert!(real.last_record_lines()[1].ends_with("STOPPING"));
 }
+
+// Without the KDE part built in, the program says so and fails; it does
+// not fall back to anything by itself.
+// BREAK: a build without the KDE part shares the test card unasked.
+#[cfg(not(feature = "kde"))]
+#[test]
+fn a_build_without_the_kde_part_says_so() {
+    let run = Command::new(PROGRAM).args(["--network", "127.0.0.1/8"]).output().unwrap();
+    assert_eq!(run.status.code(), Some(1));
+    let said = String::from_utf8_lossy(&run.stderr);
+    assert!(said.contains("this build has no KDE part: only --practice works"), "{said}");
+}

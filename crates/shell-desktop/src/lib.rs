@@ -4,4 +4,6 @@
 
 #[cfg(feature = "capture")]
 pub mod frames;
+#[cfg(feature = "capture")]
+pub mod kde;
 pub mod portal;

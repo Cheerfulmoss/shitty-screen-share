@@ -13,8 +13,10 @@ use pw::spa::param::video::{VideoFormat, VideoInfoRaw};
 use pw::spa::pod::Pod;
 use sss_core::frame::{Frame, Layout};
 use sss_core::newest::Newest;
+use sss_core::tuning::FRAME_LONGEST_SIDE;
 
-/// The screen's frames, as they arrive. Only the newest is kept waiting: a
+/// The screen's frames, as they arrive, each already shrunk to the size
+/// that is sent on. Only the newest is kept waiting: a
 /// frame not taken yet is replaced by the next (rows F1, F2). Receiving
 /// stops when this is dropped.
 pub struct Frames {
@@ -218,7 +220,8 @@ fn take_frame(stream: &pw::stream::Stream, seen: &mut Seen) {
     let size_said = (seen.format.size().width, seen.format.size().height);
     let frame = layout_of(seen.format.format()).and_then(|layout| {
         let rows = data.data()?.get(offset..offset.checked_add(size)?)?;
-        Frame::from_rows(size_said, layout, row_length, rows).ok()
+        // Shrunk as it is taken: the whole frame is never copied.
+        Frame::shrunk_from_rows(size_said, layout, row_length, rows, FRAME_LONGEST_SIDE).ok()
     });
     let mut place = seen.shared.place();
     match frame {

@@ -3,18 +3,18 @@
 See and control this computer from a phone's browser, on the home network only.
 For KDE Plasma on Bazzite.
 
-**State: practice mode, and a probe for KDE.** Everything except the part that talks
-to KDE is built and tested: HTTPS, the phone's page, approval on the computer, touch to
-pointer, stop. In place of the real screen it shares a drawn test card with a dot for
-the pointer. The KDE part is being built in two steps; the first is a probe to run
-once (below).
+**State: the real screen is built in, and has not been tried yet.** Run without
+`--practice`, the program shares the real screen and pointer through KDE. That path has
+passed its tests and two reviews, but nobody has run it on a desktop. `--practice`
+shares a drawn test card instead, and is known to work on an iPhone.
 
 ## Try it
 
 On the computer, in a terminal:
 
 ```sh
-./shitty-screen-share --practice
+./shitty-screen-share              # the real screen and pointer
+./shitty-screen-share --practice   # a drawn test card and a dot
 ```
 
 It prints an address such as `https://192.168.20.180:8443`. Open that on the phone, on
@@ -24,7 +24,7 @@ to continue. The terminal then asks whether to let the phone in:
 
 | Type | To |
 | --- | --- |
-| `allow` | let the asking phone in |
+| `allow` | let the asking phone in; KDE then shows its own dialog, which must be allowed too |
 | `deny` | turn it down |
 | `stop` | end the session that is running |
 | `quit` | end the session and close the program |

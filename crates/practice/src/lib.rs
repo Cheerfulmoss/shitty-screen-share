@@ -5,7 +5,7 @@
 use std::sync::{Arc, Mutex};
 
 use sss_core::desk::PassedInput;
-use sss_core::desktop::{Declined, Desktop, Hands, Opened, Screen};
+use sss_core::desktop::{Declined, Desktop, Hands, Opened, Screen, Withdrawal};
 use sss_core::frame::{Frame, Layout};
 use sss_core::input::InputEvent;
 
@@ -28,7 +28,7 @@ pub struct PracticeDesktop;
 
 impl Desktop for PracticeDesktop {
     /// Always says yes at once: there is nobody to ask.
-    fn open(&mut self) -> Result<Opened, Declined> {
+    fn open(&mut self, _withdrawal: &Withdrawal) -> Result<Opened, Declined> {
         let dot = Dot { x: WIDTH / 2, y: HEIGHT / 2, down: false };
         let shared: Shared = Arc::new(Mutex::new(Some(dot)));
         Ok(Opened {

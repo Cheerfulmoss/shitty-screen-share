@@ -752,6 +752,7 @@ dependencies = [
  "sss-core",
  "sss-practice",
  "sss-shell-console",
+ "sss-shell-desktop",
  "sss-shell-jpeg",
  "sss-shell-net",
  "sss-test-phone",

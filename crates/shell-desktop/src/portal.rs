@@ -4,7 +4,6 @@ use std::future::poll_fn;
 use std::os::fd::OwnedFd;
 use std::pin::pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::Poll;
 use std::time::Duration;
 
@@ -12,7 +11,8 @@ use ashpd::desktop::remote_desktop::{DeviceType, KeyState, RemoteDesktop, Select
 use ashpd::desktop::screencast::{CursorMode, Screencast, SelectSourcesOptions, SourceType};
 use ashpd::desktop::{PersistMode, Session};
 use async_io::{Timer, block_on};
-use sss_core::desktop::{SharedScreen, usable_answer};
+use sss_core::desktop::{SharedScreen, Withdrawal, usable_answer};
+use sss_core::tuning::DESKTOP_CLOSE_WAIT;
 
 /// The left mouse button, as Linux numbers it (BTN_LEFT).
 const LEFT_BUTTON: i32 = 0x110;
@@ -72,11 +72,7 @@ impl Portal {
     pub fn prepare(self: &Arc<Portal>) -> Result<Question, Failure> {
         let session = block_on(self.remote.create_session(Default::default()))
             .map_err(|e| failed("opening a session", e))?;
-        let question = Question {
-            portal: self.clone(),
-            session: Arc::new(session),
-            withdrawn: Arc::new(AtomicBool::new(false)),
-        };
+        let question = Question { portal: self.clone(), session };
         // From here on a failure closes the session it leaves behind.
         match question.choose() {
             Ok(()) => Ok(question),
@@ -91,25 +87,7 @@ impl Portal {
 /// A question ready to be put to the person at the computer.
 pub struct Question {
     portal: Arc<Portal>,
-    session: Arc<Session<RemoteDesktop>>,
-    withdrawn: Arc<AtomicBool>,
-}
-
-/// Takes a question back, from another thread, while it waits for its
-/// answer (row K7).
-pub struct Withdrawer {
-    session: Arc<Session<RemoteDesktop>>,
-    withdrawn: Arc<AtomicBool>,
-}
-
-impl Withdrawer {
-    /// Closes the session, which takes the desktop's dialog away. The
-    /// waiting `wait_for_answer` gives up at once, whatever the desktop
-    /// does about it.
-    pub fn withdraw(&self) -> Result<(), Failure> {
-        self.withdrawn.store(true, Ordering::SeqCst);
-        block_on(self.session.close()).map_err(|e| failed("withdrawing the question", e))
-    }
+    session: Session<RemoteDesktop>,
 }
 
 impl Question {
@@ -130,16 +108,13 @@ impl Question {
             .map_err(|e| failed("asking for a screen", e))
     }
 
-    pub fn withdrawer(&self) -> Withdrawer {
-        Withdrawer { session: self.session.clone(), withdrawn: self.withdrawn.clone() }
-    }
-
     /// Shows the desktop's own dialog and waits for the person's answer,
-    /// or for the question to be withdrawn. Whatever goes wrong after the
+    /// or for the question to be withdrawn (row K7), which closes the
+    /// session and so takes the dialog away. Whatever goes wrong after the
     /// person has said yes, the session is closed again before this
     /// returns: nothing stays shared behind a failure.
-    pub fn wait_for_answer(self) -> Result<Sharing, Failure> {
-        let (screen, frames) = match self.answer() {
+    pub fn wait_for_answer(self, withdrawal: &Withdrawal) -> Result<Sharing, Failure> {
+        let (screen, frames) = match self.answer(withdrawal) {
             Ok(usable) => usable,
             Err(why) => {
                 let _ = block_on(self.session.close());
@@ -155,11 +130,11 @@ impl Question {
         })
     }
 
-    fn answer(&self) -> Result<(SharedScreen, OwnedFd), Failure> {
+    fn answer(&self, withdrawal: &Withdrawal) -> Result<(SharedScreen, OwnedFd), Failure> {
         let remote = &self.portal.remote;
         let mut asked = pin!(remote.start(&self.session, None, Default::default()));
         let mut withdrawn = pin!(async {
-            while !self.withdrawn.load(Ordering::SeqCst) {
+            while !withdrawal.is_withdrawn() {
                 Timer::after(LOOK_FOR_WITHDRAWAL).await;
             }
         });
@@ -190,7 +165,7 @@ impl Question {
 /// Closed when dropped, if it was not closed before.
 pub struct Sharing {
     portal: Arc<Portal>,
-    session: Arc<Session<RemoteDesktop>>,
+    session: Session<RemoteDesktop>,
     screen: SharedScreen,
     frames: Option<OwnedFd>,
     open: bool,
@@ -237,17 +212,32 @@ impl Sharing {
     }
 
     /// Ends the session: the desktop stops the frames and takes no more
-    /// input.
+    /// input. Waits only so long for the desktop to confirm (row K6).
     pub fn close(mut self) -> Result<(), Failure> {
         self.open = false;
-        block_on(self.session.close()).map_err(|e| failed("closing the session", e))
+        close_within(&self.session, DESKTOP_CLOSE_WAIT)
     }
 }
 
 impl Drop for Sharing {
     fn drop(&mut self) {
         if self.open {
-            let _ = block_on(self.session.close());
+            let _ = close_within(&self.session, DESKTOP_CLOSE_WAIT);
         }
+    }
+}
+
+/// Asks the desktop to close a session and waits at most `wait` for it to
+/// say it has.
+fn close_within(session: &Session<RemoteDesktop>, wait: Duration) -> Result<(), Failure> {
+    let mut closing = pin!(session.close());
+    let mut too_long = pin!(Timer::after(wait));
+    let closed = block_on(poll_fn(|cx| match closing.as_mut().poll(cx) {
+        Poll::Ready(closed) => Poll::Ready(Some(closed)),
+        Poll::Pending => too_long.as_mut().poll(cx).map(|_| None),
+    }));
+    match closed {
+        Some(closed) => closed.map_err(|e| failed("closing the session", e)),
+        None => Err(format!("the desktop did not confirm closing the session within {wait:?}")),
     }
 }

@@ -972,8 +972,8 @@ put: sss-core = { path = "../core", features = ["test-\u0070eers"] }
 test: sss-walls walls w8_test_peers_is_never_on_by_default
 
 file: x
-find: -p shitty-screen-share<NL>    echo "built: target/release/shitty-screen-share"
-put: -p shitty-screen-share --all-features<NL>    echo "built: target/release/shitty-screen-share"
+find: -p shitty-screen-share<NL>        echo "built: target/release/shitty-screen-share (practice mode only)"
+put: -p shitty-screen-share --all-features<NL>        echo "built: target/release/shitty-screen-share (practice mode only)"
 test: sss-walls walls w8_test_peers_is_never_on_by_default
 
 file: crates/probe/Cargo.toml
@@ -995,3 +995,50 @@ file: crates/walls/src/lib.rs
 find:             listing = parts.last().is_some_and(kind);
 put:             listing = header == "dependencies";
 test: sss-walls reading every_form_of_dependency_is_seen
+
+# --- The KDE part, step 2b.
+
+file: crates/core/src/frame.rs
+find: let at = from_y * row_length + nearest(x, width, to_width) * 4;
+put: let at = from_y * in_row + nearest(x, width, to_width) * 4;
+test: sss-core small a_frame_is_shrunk_as_it_is_cut_out_of_rows
+
+file: crates/core/src/frame.rs
+find: let from_y = nearest(y, height, to_height);
+put: let from_y = nearest(y, height, to_height).saturating_sub(1);
+test: sss-core small shrinking_while_cutting_equals_cutting_then_shrinking
+
+file: crates/core/src/desktop.rs
+find: self.0.load(Ordering::SeqCst)
+put: false
+test: sss-core small a_withdrawal_is_seen_by_every_copy
+
+file: crates/core/src/desk.rs
+find: if let Some(point) = s.held_at {
+put: if let Some(point) = s.held_at.filter(|_| false) {
+test: sss-core desk_limits a_held_button_is_let_up_before_the_session_ends
+
+file: crates/core/src/desk.rs
+find: InputEvent::MoveTo(point) => sitting.held_at.map(|_| point),
+put: InputEvent::MoveTo(_) => sitting.held_at,
+test: sss-core desk_limits a_held_button_is_let_up_before_the_session_ends
+
+file: crates/core/src/desk.rs
+find: InputEvent::Release(_) => None,
+put: InputEvent::Release(point) => Some(point),
+test: sss-core desk_limits a_button_that_is_not_held_is_left_alone
+
+file: crates/core/src/desk.rs
+find: InputEvent::MoveTo(point) => sitting.held_at.map(|_| point),
+put: InputEvent::MoveTo(point) => Some(point),
+test: sss-core desk_limits a_button_that_is_not_held_is_left_alone
+
+file: crates/app/src/lib.rs
+find: question.withdraw();
+put: let _ = question;
+test: shitty-screen-share endings a_question_nobody_answers_is_taken_back
+
+file: crates/app/src/main.rs
+find: Err(io::Error::other("this build has no KDE part: only --practice works"))
+put: Ok(Box::new(PracticeDesktop))
+test: shitty-screen-share real_program a_build_without_the_kde_part_says_so
