@@ -55,14 +55,14 @@ everything else, so the whole flow from phone to pointer is tested without a des
 | W2 | No shell depends on another shell. Only `app` depends on more than one. |
 | W3 | Only `shell-console` touches the file system, and only in its one file module. (L4) |
 | W4 | Network sockets are named only in the door (`shell-net`), which hands none out under another name. No shipped part "connects" anything, except the KDE part's frames file, which connects a stream of frames to the desktop. No shipped part names the message bus library directly, since it can dial out. No shipped part depends on the test phone. (L1) |
-| W5 | Every dependency in a shipped `Cargo.toml` has a row under "In use" in `DEPENDENCIES.md`, and every such row is used. |
+| W5 | Every dependency in a shipped `Cargo.toml` has a row under "In use" in `DEPENDENCIES.md`, and every such row is used. Only a dependency that is one of this project's own parts needs no row; a name that merely looks like one of theirs does. |
 | W6 | The size limits hold for every source file. |
 | W7 | No `[DEBUG]` or `[WIP]` tag, and no commented-out code, is in the tree. |
-| W8 | The `test-peers` switch, which lets this computer itself count as a home network so the program can be tested on one machine, is off by default everywhere, is named by no build script, workflow or instruction, and is not on in what cargo itself resolves for either shipped program. No feature but `kde` is turned on by the build. (L1) |
+| W8 | The `test-peers` switch, which lets this computer itself count as a home network so the program can be tested on one machine, is off by default everywhere, is named by no build script, workflow or instruction, and is not on in what cargo itself resolves for either shipped program. No feature but `kde` is turned on by the build, and the build hands the compiler no switches by any other way: no `RUSTFLAGS`, no `--cfg`, no `--config`, no `.cargo` folder. (L1) |
 | W9 | Only the desk makes a message for the phone's channel or an input for the pointer. (L2) |
 | W10 | `unsafe` code is forbidden in every part. |
 | W11 | Only the console's two files that run `openssl` and `ip` may start another program. (L1, L4, L5) |
-| W12 | A part's code is all in its own `src`: nothing is pulled in from another place, and nothing runs at build time. The other walls read `src`, so this is what makes them complete. |
+| W12 | A part's code is all in its own `src`: nothing is pulled in from another place, and nothing runs at build time. A part is built only from this project's other parts, by their folders under `crates`, and the project's own manifest swaps no library for another. The other walls read `src`, so this is what makes them complete. |
 
 These tests walk the real source and manifests. They carry no allow-lists: W3's "one
 file module" is found by its place in the tree, not by a list of excused names.

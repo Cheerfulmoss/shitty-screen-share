@@ -131,11 +131,12 @@ fn w4_nothing_shipped_opens_an_outgoing_connection() {
 // BREAK: a library is used without a row in DEPENDENCIES.md, or a row is unused.
 #[test]
 fn w5_every_library_has_its_row() {
-    let mut used: Vec<String> = SHIPPED
-        .iter()
-        .flat_map(|part| depends_on(&manifest(part)))
-        .filter(|name| !name.starts_with("sss-"))
-        .collect();
+    let all: Vec<String> = SHIPPED.iter().flat_map(|part| depends_on(&manifest(part))).collect();
+    // A dependency that is one of this project's own parts needs no row;
+    // one that only has a name like theirs does.
+    let own = own_parts();
+    let mut used: Vec<String> =
+        all.into_iter().filter(|name| !own.iter().any(|(_, part)| part == name)).collect();
     used.sort();
     used.dedup();
     let document = read(&root().join("docs/DEPENDENCIES.md"));
@@ -224,11 +225,18 @@ fn w8_test_peers_is_never_on_by_default() {
     }
     for file in [".github/workflows/build.yml", "README.md", "x"] {
         let text = read(&root().join(file));
-        assert!(!text.contains("test-peers"), "{file} mentions test-peers");
-        assert!(!text.contains("--all-features"), "{file} turns every feature on");
-        let turned_on = text.matches("--features").count();
-        assert_eq!(turned_on, text.matches("--features kde").count(), "{file} turns a feature on");
+        // The last three are other ways to hand the compiler a switch.
+        for banned in ["test-peers", "--all-features", "RUSTFLAGS", "--cfg", "--config"] {
+            assert!(!text.contains(banned), "{file} has {banned}");
+        }
+        for (at, word) in text.match_indices("--features") {
+            let after = text[at + word.len()..].strip_prefix(" kde");
+            let only_kde =
+                after.is_some_and(|rest| !rest.starts_with(|c: char| !c.is_whitespace()));
+            assert!(only_kde, "{file} turns on a feature other than kde");
+        }
     }
+    assert!(!root().join(".cargo").exists(), "a .cargo folder can set switches for every build");
     // The text can be spelled around; what cargo itself turns on cannot.
     let kde = &["--features", "kde"][..];
     let shipped =
@@ -313,5 +321,35 @@ fn w12_a_parts_code_is_all_in_its_own_source() {
             let elsewhere = line.starts_with("[lib]") || line.starts_with("[[bin]]");
             assert!(!elsewhere && !line.starts_with("build ="), "{part}: {line}");
         }
+        // A part may be built from another of this project's parts, and
+        // from no other folder. No escapes, so that the word cannot be
+        // spelled around.
+        assert!(!text.contains('\\'), "{part}: a manifest with an escape in it");
+        let own = own_parts();
+        for (at, word) in text.match_indices("path") {
+            let after = text[at + word.len()..].strip_prefix(" = \"../");
+            let folder = after.and_then(|rest| rest.split_once('"')).map(|(folder, _)| folder);
+            let known = folder.is_some_and(|folder| own.iter().any(|(dir, _)| dir == folder));
+            assert!(known, "{part}: a path that is not one of this project's parts");
+        }
     }
+    // Nor may the project's own manifest swap a library for another.
+    let whole = read(&root().join("Cargo.toml"));
+    for banned in ["patch", "replace", "path", "\\"] {
+        assert!(!whole.contains(banned), "the project's manifest has {banned}");
+    }
+}
+
+/// This project's parts: each one's folder under `crates` and its name.
+fn own_parts() -> Vec<(String, String)> {
+    let crates = root().join("crates");
+    let mut parts = Vec::new();
+    for entry in std::fs::read_dir(&crates).unwrap() {
+        let folder = entry.unwrap().file_name().to_string_lossy().into_owned();
+        let text = read(&crates.join(&folder).join("Cargo.toml"));
+        let name = text.lines().find_map(|line| line.strip_prefix("name = \""));
+        let name = name.and_then(|rest| rest.strip_suffix('"')).expect("a part without a name");
+        parts.push((folder, name.to_owned()));
+    }
+    parts
 }

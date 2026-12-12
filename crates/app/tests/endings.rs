@@ -27,6 +27,7 @@ struct Watch {
     /// What the desktop's parts are to get wrong.
     screen_fails: AtomicBool,
     hands_fail: AtomicBool,
+    slow_hands: AtomicBool,
     close_fails: AtomicBool,
     /// How many inputs reached the hands.
     applied: AtomicU32,
@@ -65,6 +66,9 @@ impl Screen for Watched {
 impl Hands for Watched {
     fn apply(&mut self, _input: PassedInput) -> Result<(), String> {
         self.0.applied.fetch_add(1, Ordering::SeqCst);
+        if self.0.slow_hands.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
         if self.0.hands_fail.load(Ordering::SeqCst) {
             return Err("the pointer went wrong".into());
         }
@@ -272,5 +276,32 @@ fn a_close_the_desktop_does_not_confirm_is_told() {
     program.shown.wait_for(
         "Closing the screen share: no word from the desktop. Quit this program to be sure",
     );
+    program.quit();
+}
+
+// Law L3: `stop` is not kept waiting by a phone that sends faster than
+// the desktop takes input. Here 2,000 presses arrive at once and each
+// takes the desktop 20 ms, 40 seconds in all; `stop` still ends the
+// session within 2, and the presses not yet done never reach the desktop.
+// BREAK: a word typed at the computer waits its turn behind the phone.
+#[test]
+fn stop_goes_ahead_of_a_phone_that_floods() {
+    let watch = Arc::new(Watch::default());
+    watch.slow_hands.store(true, Ordering::SeqCst);
+    let program = start_with("flood", Box::new(Watched(watch.clone())), 1);
+    let mut phone = go_live(&program);
+    for _ in 0..2000 {
+        send_message(&mut phone, &[2, 0, 0, 0, 0]);
+    }
+    std::thread::sleep(Duration::from_millis(200));
+    let typed = Instant::now();
+    program.type_line("stop");
+    assert_eq!(next_status(&mut phone), 12);
+    assert!(typed.elapsed() < Duration::from_secs(2), "stop took {:?}", typed.elapsed());
+    // One let-up of the held button, and nothing after the close.
+    let done = watch.applied.load(Ordering::SeqCst);
+    assert!(done < 200, "{done} inputs reached the desktop");
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(watch.applied.load(Ordering::SeqCst), done);
     program.quit();
 }

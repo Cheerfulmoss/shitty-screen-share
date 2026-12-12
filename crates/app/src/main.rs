@@ -36,14 +36,16 @@ fn main() -> ExitCode {
 }
 
 fn share(practice: bool, network: Option<Net>, port: u16) -> io::Result<()> {
+    if cfg!(feature = "test-peers") {
+        println!("TEST BUILD: this program also answers this computer itself.");
+    }
+    // Before anything else: which desktop is shared is said, or refused,
+    // whatever the rest of the command line is.
+    let desktop = desktop(practice)?;
     let network = match network {
         Some(named) => named,
         None => first_network()?,
     };
-    if cfg!(feature = "test-peers") {
-        println!("TEST BUILD: this program also answers this computer itself.");
-    }
-    let desktop = desktop(practice)?;
     let started = Instant::now();
     run(Parts {
         desktop,

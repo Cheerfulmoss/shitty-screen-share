@@ -7,6 +7,7 @@ use sss_core::frame::{BadFrame, Frame, Jpeg, Layout, fit_within};
 use sss_core::newest::Newest;
 use sss_core::peer::{LanPeer, Net};
 use sss_core::record::{Ending, Line, stamp};
+use sss_core::turns::Turns;
 
 // Row F1: a frame is refused unless its bytes match its size.
 // BREAK: the length check is dropped.
@@ -311,4 +312,25 @@ fn a_withdrawal_is_seen_by_every_copy() {
     asked.withdraw();
     assert!(waiting.is_withdrawn() && asked.is_withdrawn());
     assert!(!Withdrawal::new().is_withdrawn());
+}
+
+// Law L3: what the person at the computer says is taken before anything a
+// phone sent, however much that is; each line keeps its own order; and
+// the door's line has only so much room.
+// BREAK: a word typed at the computer waits behind what phones sent.
+#[test]
+fn the_computers_own_words_go_ahead_of_the_doors() {
+    let mut line = Turns::new(3);
+    assert_eq!(line.take(), None::<&str>);
+    assert_eq!(line.put_in_turn("door 1"), Ok(()));
+    assert_eq!(line.put_in_turn("door 2"), Ok(()));
+    line.put_ahead("stop");
+    line.put_ahead("quit");
+    assert_eq!(line.put_in_turn("door 3"), Ok(()));
+    assert_eq!(line.put_in_turn("door 4"), Err("door 4"));
+    line.put_ahead("still room ahead");
+    let taken: Vec<_> = std::iter::from_fn(|| line.take()).collect();
+    assert_eq!(taken, ["stop", "quit", "still room ahead", "door 1", "door 2", "door 3"]);
+    assert_eq!(line.put_in_turn("door 5"), Ok(()));
+    assert_eq!(Turns::new(0).put_in_turn("no room at all"), Err("no room at all"));
 }

@@ -138,8 +138,8 @@ put: if longest == 0 {
 test: sss-core small a_frame_is_fitted_within_the_longest_side
 
 file: crates/core/src/frame.rs
-find: let from_x = (u64::from(x) * u64::from(self.width) / u64::from(width)) as usize;
-put: let from_x = x as usize;
+find: let at = (from_y * self.width as usize + nearest(x, self.width, width)) * 4;
+put: let at = (from_y * self.width as usize + x as usize) * 4;
 test: sss-core small a_shrunk_frame_takes_the_nearest_pixels
 
 file: crates/core/src/frame.rs
@@ -493,8 +493,8 @@ put: self.statuses.push(message);
 test: sss-shell-net mailbox every_status_waits_but_only_the_newest_picture
 
 file: crates/app/src/lib.rs
-find: hands.apply(input);
-put: let _ = (hands, input);
+find: if let Err(why) = hands.apply(input) {
+put: if let Err(why) = Ok::<(), String>(drop(input)) {
 test: shitty-screen-share whole a_whole_session_from_request_to_stop
 
 file: crates/app/src/lib.rs
@@ -571,13 +571,13 @@ put: let _ = &self.shared;
 test: sss-shell-net door connections_over_the_limit_are_turned_away_until_a_place_is_free
 
 file: crates/app/src/lib.rs
-find: hands.close();
-put: drop(hands);
+find: if let Err(why) = hands.close() {
+put: if let Err(why) = Ok::<(), String>(drop(hands)) {
 test: shitty-screen-share endings stopping_closes_the_desktop
 
 file: crates/app/src/lib.rs
-find: while inbox.send(Message::Core(Event::Tick)).is_ok() {
-put: while false && inbox.send(Message::Core(Event::Tick)).is_ok() {
+find: while for_ticks.ahead(Message::Core(Event::Tick)) {
+put: while false && for_ticks.ahead(Message::Core(Event::Tick)) {
 test: shitty-screen-share endings a_request_nobody_answers_runs_out_in_the_running_program
 
 file: crates/app/src/pump.rs
@@ -586,7 +586,7 @@ put: let _ = (between, began);
 test: shitty-screen-share endings pictures_come_no_faster_than_the_limit
 
 file: crates/app/src/pump.rs
-find: let _ = inbox.send(Message::Core(Event::DesktopEnded { session }));
+find: inbox.ahead(Message::Core(Event::DesktopEnded { session }));
 put: let _ = (&inbox, session);
 test: shitty-screen-share endings the_desktop_ending_the_share_ends_the_session
 
@@ -790,7 +790,7 @@ put: if asked.any(|signal| signal == SIGHUP) {
 test: shitty-screen-share real_program a_second_ctrl_c_cuts_off_at_once
 
 file: crates/app/src/lib.rs
-find: let _ = self.inbox.send(Message::Core(Event::Typed(Word::Quit)));
+find: self.inbox.ahead(Message::Core(Event::Typed(Word::Quit)));
 put: let _ = &self.inbox;
 test: shitty-screen-share real_program a_console_that_goes_away_ends_the_session_cleanly
 
@@ -805,8 +805,8 @@ put: first_byte != 0
 test: sss-shell-net door a_request_without_https_is_pointed_to_https
 
 file: crates/core/src/arguments.rs
-find: Ok(Asked::Practice { network, port: port.unwrap_or(PORT) })
-put: Ok(Asked::Practice { network, port: port.unwrap_or(PORT).min(PORT) })
+find: Ok(Asked::Run { practice, network, port: port.unwrap_or(PORT) })
+put: Ok(Asked::Run { practice, network, port: port.unwrap_or(PORT).min(PORT) })
 test: sss-core arguments what_is_asked_for_is_what_is_read
 
 file: crates/core/src/arguments.rs
@@ -869,8 +869,8 @@ test: sss-core arguments a_word_without_its_value_is_refused
 # --- The KDE part, step 2a: cutting a frame out of padded rows (K5).
 
 file: crates/core/src/frame.rs
-find: pixels.extend_from_slice(&row[..in_row]);
-put: pixels.extend_from_slice(&row[row.len() - in_row..]);
+find: let at = from_y * row_length + nearest(x, width, to_width) * 4;
+put: let at = from_y * row_length + (row_length - in_row) + nearest(x, width, to_width) * 4;
 test: sss-core small a_frame_is_cut_out_of_rows_with_unused_ends
 
 file: crates/core/src/frame.rs
@@ -897,8 +897,8 @@ put: if false {
 test: sss-core small more_rows_than_the_frame_has_are_refused
 
 file: crates/core/src/frame.rs
-find: rows: &[u8],<NL>    ) -> Result<Frame, BadFrame> {<NL>        if width == 0 || height == 0 {
-put: rows: &[u8],<NL>    ) -> Result<Frame, BadFrame> {<NL>        if width == 0 {
+find: longest: u32,<NL>    ) -> Result<Frame, BadFrame> {<NL>        if width == 0 || height == 0 {
+put: longest: u32,<NL>    ) -> Result<Frame, BadFrame> {<NL>        if width == 0 {
 test: sss-core small a_frame_from_rows_keeps_the_size_limits
 
 file: crates/core/src/frame.rs
@@ -907,8 +907,8 @@ put: if width > SIDE_MAX {<NL>            return Err(BadFrame::TooLarge);<NL>   
 test: sss-core small a_frame_from_rows_keeps_the_size_limits
 
 file: crates/core/src/frame.rs
-find: pixels.extend_from_slice(&row[..in_row]);<NL>        }<NL>        Ok(Frame { width, height, layout, pixels })
-put: pixels.extend_from_slice(&row[..in_row]);<NL>        }<NL>        Ok(Frame { width, height, layout: Layout::Bgrx, pixels })
+find: Ok(Frame { width: to_width, height: to_height, layout, pixels })
+put: Ok(Frame { width: to_width, height: to_height, layout: Layout::Bgrx, pixels })
 test: sss-core small a_frame_is_cut_out_of_rows_with_unused_ends
 
 file: crates/core/src/frame.rs
@@ -1071,12 +1071,12 @@ put: if true {
 test: shitty-screen-share endings a_question_nobody_answers_is_taken_back
 
 file: crates/app/src/lib.rs
-find: let _ = self.inbox.send(Message::Core(Event::DesktopEnded { session }));
+find: self.inbox.ahead(Message::Core(Event::DesktopEnded { session }));
 put: let _ = session;
 test: shitty-screen-share endings hands_that_fail_end_the_session
 
 file: crates/app/src/pump.rs
-find: why.map(|why| inbox.send(Message::Trouble(why)));
+find: why.map(|why| inbox.ahead(Message::Trouble(why)));
 put: drop(why);
 test: shitty-screen-share endings a_screen_that_fails_says_why
 
@@ -1084,3 +1084,60 @@ file: crates/app/src/lib.rs
 find: if let Err(why) = hands.close() {
 put: if let (Err(why), false) = (hands.close(), true) {
 test: shitty-screen-share endings a_close_the_desktop_does_not_confirm_is_told
+
+# --- After the audit of step 2b.
+
+file: crates/core/src/turns.rs
+find: self.ahead.pop_front().or_else(|| self.in_turn.pop_front())
+put: self.in_turn.pop_front().or_else(|| self.ahead.pop_front())
+test: sss-core small the_computers_own_words_go_ahead_of_the_doors
+
+file: crates/core/src/turns.rs
+find: if self.in_turn.len() >= self.room {
+put: if self.in_turn.len() > self.room {
+test: sss-core small the_computers_own_words_go_ahead_of_the_doors
+
+file: crates/app/src/lib.rs
+find: read_words(typed, move |word| for_words.ahead(Message::Core(Event::Typed(word))));
+put: read_words(typed, move |word| {<NL>for_words.in_turn(Message::Core(Event::Typed(word)));<NL>true<NL>});
+test: shitty-screen-share endings stop_goes_ahead_of_a_phone_that_floods
+
+file: crates/core/src/desk.rs
+find: if let Some(point) = s.held_at {
+put: if let Some(point) = s.held_at.filter(|_| matches!(why, Ending::PhoneLeft)) {
+test: sss-core desk_limits a_held_button_is_let_up_before_the_session_ends
+
+file: crates/core/src/desk.rs
+find: InputEvent::Press(point) => Some(point),
+put: InputEvent::Press(point) => sitting.held_at.or(Some(point)),
+test: sss-core desk_limits a_held_button_is_let_up_where_the_pointer_really_is
+
+file: crates/core/src/arguments.rs
+find: Ok(Asked::Run { practice, network, port: port.unwrap_or(PORT) })
+put: let practice = practice || (port.is_some() && network.is_none());<NL>Ok(Asked::Run { practice, network, port: port.unwrap_or(PORT) })
+test: sss-core arguments what_is_asked_for_is_what_is_read
+
+file: crates/app/src/main.rs
+find: let desktop = desktop(practice)?;
+put: let desktop = desktop(practice || network.is_none())?;
+test: shitty-screen-share real_program a_build_without_the_kde_part_says_so
+
+file: x
+find: cargo build --release --locked -p sss-probe --features kde
+put: cargo build --release --locked -p sss-probe --features kde,test-p''eers
+test: sss-walls walls w8_test_peers_is_never_on_by_default
+
+file: x
+find: set -euo pipefail
+put: set -euo pipefail<NL>export RUSTFLAGS='--cfg feature="test-pe''ers"'
+test: sss-walls walls w8_test_peers_is_never_on_by_default
+
+file: crates/practice/Cargo.toml
+find: sss-core = { path = "../core" }
+put: sss-core = { path = "../../core" }
+test: sss-walls walls w12_a_parts_code_is_all_in_its_own_source
+
+file: Cargo.toml
+find: [profile.release]
+put: [patch.crates-io]<NL><NL>[profile.release]
+test: sss-walls walls w12_a_parts_code_is_all_in_its_own_source

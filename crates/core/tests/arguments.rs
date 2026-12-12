@@ -18,6 +18,7 @@ fn what_is_asked_for_is_what_is_read() {
     let full = ["--port", "9000", "--practice", "--network", "192.168.20.180/24"];
     assert_eq!(read(&full), run(true, Some(home()), 9000));
     assert_eq!(read(&["--network", "192.168.20.180/24"]), run(false, Some(home()), 8443));
+    assert_eq!(read(&["--port", "9000"]), run(false, None, 9000));
     assert_eq!(read(&["--help"]), Ok(Asked::Help));
 }
 

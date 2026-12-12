@@ -80,6 +80,9 @@ things without KDE. Without it, the program shares the real screen.
 | K7 | If the person does not answer KDE's dialog within the 60 seconds (B5), the question is withdrawn: the dialog goes away. No question is ever left on the screen for a session that has ended. |
 | K8 | If KDE ends the session (the tray icon, logging out, the screen going away), the program's session ends at once (C2). |
 | K9 | Nothing from the phone reaches KDE except a position inside the shared screen and one of three kinds: move, press, release. (E6) |
+| K10 | A phone that goes without a word (its Wi-Fi gone, the phone asleep) is asked every 2 seconds whether it is there and counts as gone after 6 seconds of silence, so its session ends and a held button is let up (K4). |
+| K11 | What the owner types, and being asked by the system to stop, goes ahead of anything a phone sent. What phones send waits in a line of 64; past that the phone itself is made to wait. A phone that floods can neither delay `stop` nor fill memory. (L3) |
+| K12 | Every question to KDE has a time limit: 1 second for an input, 2 for closing, 10 for the rest. An input KDE does not take ends the session, with the reason on the console. A screen whose frames fail, or are all unusable, ends the session with the reason too. |
 
 ### What changes in the core
 
@@ -113,6 +116,38 @@ Tested here: everything decided in the core, and the whole program with a stand-
 desktop that does not answer. Not tested anywhere yet: the real desktop in the
 program. The probe exercised the same portal and frames code, but not `kde.rs` itself,
 nor pressing a button.
+
+### Changes after the reviews of step 2b (2026-12-12, rulings log A5)
+
+Rows K10, K11 and K12 were added, and these changed:
+
+- K6: a session KDE has already ended (from its tray icon) counts as closed; the
+  owner is told to quit only when KDE did not answer. `[ASSUMED]` This is read from
+  the words of the library's error, because the walls keep this program from naming
+  the message bus library; if the words differ, the owner is told to quit when there
+  was no need.
+- The screen stops giving frames as soon as the hands close, without waiting for KDE.
+- The portal is reached when the program starts, so a computer without one says so
+  then and not at the first phone.
+- A build without the KDE part refuses before it looks at anything else on the
+  command line.
+- A question the program took back itself is not also reported as declined.
+
+Known and left:
+
+- Every frame is shrunk as it arrives, 60 a second, though 15 are sent. Measured
+  here at about 3.5 ms a frame, a fifth to a quarter of one core. Dropping frames
+  earlier risks losing the last one before the screen goes still.
+- Presses are not rationed (E5 rations moves only), so an approved phone can click as
+  fast as KDE takes clicks. K11 keeps that from delaying `stop`.
+- If `quit` comes while KDE's dialog is showing, the program may exit before it has
+  taken the question back. KDE's portal takes it back when the program disconnects.
+- Ctrl+C cuts the program off after 3 seconds (C7). If KDE is stalling at that
+  moment, a held button may not have been let up by then.
+- With the console's output sent nowhere (`> /dev/null`), sessions are recorded but
+  not shown. That is the owner's doing at the owner's computer; it is not detected.
+- K10 means a phone whose browser is put in the background long enough loses its
+  session, and must ask again.
 
 ## Libraries
 

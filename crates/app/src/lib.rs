@@ -1,11 +1,11 @@
 //! Joins the parts and carries out what the desk says. It decides nothing:
 //! every `match` here turns one of the desk's actions into one call.
 
+mod inbox;
 mod pump;
 
 use std::collections::HashMap;
 use std::io::{self, BufRead, Write};
-use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
@@ -23,6 +23,8 @@ use sss_shell_console::files::OwnFolder;
 use sss_shell_console::prompt::read_words;
 use sss_shell_console::wording::wording;
 use sss_shell_net::{Door, Opening};
+
+use crate::inbox::Inbox;
 
 /// Everything the program is made of.
 pub struct Parts {
@@ -77,18 +79,20 @@ struct Running {
     /// way to take it back.
     asking: HashMap<SessionNo, Withdrawal>,
     picture: Waiting,
-    inbox: Sender<Message>,
+    inbox: Inbox<Message>,
     console_gone: bool,
 }
 
 /// Runs until told to quit, by the keyboard or by the system. Mutates the
 /// world: this is the program.
 pub fn run(parts: Parts) -> io::Result<()> {
-    let (inbox, messages) = mpsc::channel();
+    let inbox = Inbox::new();
     // Before anything is opened or recorded, so that there is no moment at
     // which being asked to stop would kill the program without a trace.
     let for_signals = inbox.clone();
-    let quit = move || drop(for_signals.send(Message::Core(Event::Typed(Word::Quit))));
+    let quit = move || {
+        for_signals.ahead(Message::Core(Event::Typed(Word::Quit)));
+    };
     (parts.when_asked_to_stop)(Box::new(quit))?;
     let mut running = Running {
         door: open_door(&parts.folder, parts.network, parts.port, &inbox)?,
@@ -102,26 +106,34 @@ pub fn run(parts: Parts) -> io::Result<()> {
         console_gone: false,
     };
     running.greet()?;
-    let for_words = inbox.clone();
-    read_words(parts.typed, move |word| for_words.send(Message::Core(Event::Typed(word))).is_ok());
-    let tick_every = parts.tick_every;
-    thread::spawn(move || {
-        while inbox.send(Message::Core(Event::Tick)).is_ok() {
-            thread::sleep(tick_every);
-        }
-    });
+    feed(&inbox, parts.typed, parts.tick_every);
     let mut desk = Desk::new();
-    for message in messages {
-        let Some(event) = running.take_in(message)? else { continue };
+    loop {
+        let Some(event) = running.take_in(inbox.next())? else { continue };
         for action in desk.handle(event, (parts.clock)()) {
             if action == Action::Quit {
+                // Closed first, so that no part of the door is left
+                // waiting for room in it.
+                inbox.close();
                 running.door.see_out_and_shut(LAST_WORDS_WAIT);
                 return Ok(());
             }
             running.carry_out(action)?;
         }
     }
-    Ok(())
+}
+
+/// Starts feeding the inbox what is typed and the passing of time. Both
+/// go ahead of anything from the door.
+fn feed(inbox: &Inbox<Message>, typed: Box<dyn BufRead + Send>, tick_every: Duration) {
+    let for_words = inbox.clone();
+    read_words(typed, move |word| for_words.ahead(Message::Core(Event::Typed(word))));
+    let for_ticks = inbox.clone();
+    thread::spawn(move || {
+        while for_ticks.ahead(Message::Core(Event::Tick)) {
+            thread::sleep(tick_every);
+        }
+    });
 }
 
 /// Makes the certificate if need be and opens the door on the one network.
@@ -129,7 +141,7 @@ fn open_door(
     folder: &OwnFolder,
     network: Net,
     port: u16,
-    inbox: &Sender<Message>,
+    inbox: &Inbox<Message>,
 ) -> io::Result<Door> {
     let certificate = folder.certificate(network.addr())?;
     let opening = Opening {
@@ -140,7 +152,7 @@ fn open_door(
         key: certificate.key,
     };
     let inbox = inbox.clone();
-    Door::open(opening, move |event| drop(inbox.send(Message::Core(event)))).map_err(|why| {
+    Door::open(opening, move |event| inbox.in_turn(Message::Core(event))).map_err(|why| {
         io::Error::other(format!("cannot listen on {}, port {port}: {why}", network.addr()))
     })
 }
@@ -160,7 +172,7 @@ impl Running {
         if writeln!(self.console, "{line}").is_err()
             && !std::mem::replace(&mut self.console_gone, true)
         {
-            let _ = self.inbox.send(Message::Core(Event::Typed(Word::Quit)));
+            self.inbox.ahead(Message::Core(Event::Typed(Word::Quit)));
         }
     }
 
@@ -230,7 +242,7 @@ impl Running {
         let Some(hands) = self.hands.get_mut(&session) else { return };
         if let Err(why) = hands.apply(input) {
             self.show(&format!("The desktop did not take an input: {why}"));
-            let _ = self.inbox.send(Message::Core(Event::DesktopEnded { session }));
+            self.inbox.ahead(Message::Core(Event::DesktopEnded { session }));
         }
     }
 
@@ -245,7 +257,7 @@ impl Running {
                 Ok(mut desktop) => desktop.open(&withdrawal).map_err(|declined| declined.0),
                 Err(_) => Err("the desktop part failed earlier and cannot be asked".to_owned()),
             };
-            let _ = inbox.send(match answer {
+            inbox.ahead(match answer {
                 Ok(opened) => Message::Opened { session, opened },
                 Err(why) => Message::Declined { session, why },
             });

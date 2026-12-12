@@ -345,3 +345,31 @@ would be over 2 GB a second, to send 15 a second at a quarter of the size. So in
 
 "Trace" was the lead's wrong word: the moves are jumps to each corner, which is what
 was sent.
+
+## A5. Audit and code review of the real desktop in the program (step 2b)
+When: 2026-12-12, evening.
+
+The part that talks to KDE still cannot be run here. Both reviewers worked on the
+commit before these fixes.
+
+- The code reviewer read `kde.rs`, the portal and frames code and the app's loop
+  against the sources of the libraries and of KDE's portal. It found no deadlock and
+  no fault in the order of things, and five faults that mattered: a phone gone
+  without a word was never noticed on a still screen, so a held button stayed down;
+  no call to KDE had a time limit; ending the share from KDE's tray wrongly told the
+  owner to quit; frame failures never reached the owner; and nothing local stopped
+  the frames when the session was closed.
+- The auditor drove the desk and the app through every ending and found the held
+  button and the withdrawn question right in all of them, and swept the frame
+  shrinking with 200,000 inputs without a fault. But 10 of its 22 breaks survived,
+  and it showed that a phone flooding input delayed `stop` by 11 seconds and grew
+  the program to 566 MB. The survivors: the held-button test covered one ending of
+  eight; the no-KDE refusal was tested for one command line; two ways to switch
+  `test-peers` on from the build script; and a dependency with a name like our own
+  that pointed outside the project.
+
+Fixed: design 02 rows K10, K11, K12 and the changes listed there; walls W5, W8 and
+W12. The auditor's flood was not rerun as it ran it; a test with a slow desktop and
+2,000 presses stands in for it. Left as known limits: design 02, "Known and left".
+The fixes have not been read by a third reviewer, and nothing of the KDE part has
+run on a desktop.

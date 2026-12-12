@@ -168,7 +168,7 @@ fn asking_and_leaving_over_and_over_is_rationed() {
 
 // Design 02, row K4: if a session ends while the button is down, the
 // button is let up first, where the pointer last was, before the desktop
-// is closed.
+// is closed. This holds however the session ends.
 // BREAK: a session ends with the button still held down.
 #[test]
 fn a_held_button_is_let_up_before_the_session_ends() {
@@ -179,15 +179,63 @@ fn a_held_button_is_let_up_before_the_session_ends() {
         InputEvent::MoveTo(point) => point,
         other => panic!("not a move: {other:?}"),
     });
-    let (mut desk, session) = live();
-    for bytes in [&press[..], &drag_to[..]] {
-        desk.handle(Event::FromPhone { conn: PHONE, bytes: bytes.to_vec() }, at(1));
-    }
-    let actions = desk.handle(Event::PhoneGone { conn: PHONE }, at(2));
-    let [Action::Apply(let_up), Action::CloseDesktop { .. }, ..] = actions.as_slice() else {
-        panic!("expected the button let up, then the desktop closed: {actions:?}");
+    let from_phone = |bytes: &[u8]| Event::FromPhone { conn: PHONE, bytes: bytes.to_vec() };
+    let endings = |session| {
+        [
+            Event::PhoneGone { conn: PHONE },
+            Event::ChannelBroken { conn: PHONE },
+            Event::Typed(Word::Stop),
+            Event::Typed(Word::Quit),
+            Event::DesktopEnded { session },
+            from_phone(&[2, 0, 0]),
+            from_phone(&[9, 0, 0, 0, 0]),
+            from_phone(&[1, 0x27, 0x11, 0, 0]),
+        ]
     };
-    assert_eq!((let_up.event(), let_up.session()), (release_there, session));
+    for which in 0..8 {
+        let (mut desk, session) = live();
+        desk.handle(from_phone(&press), at(1));
+        desk.handle(from_phone(&drag_to), at(1));
+        let ending = endings(session).into_iter().nth(which).unwrap();
+        let ending = (format!("{ending:?}"), desk.handle(ending, at(2)));
+        let (ending, actions) = (ending.0, ending.1);
+        let [Action::Apply(let_up), Action::CloseDesktop { .. }, ..] = actions.as_slice() else {
+            panic!("{ending:?}: expected the button let up, then the desktop closed: {actions:?}");
+        };
+        assert_eq!((let_up.event(), let_up.session()), (release_there, session), "{ending:?}");
+        let released = actions.iter().filter(|action| matches!(action, Action::Apply(_))).count();
+        assert_eq!(released, 1, "{ending:?}");
+    }
+}
+
+// Row K4: the button is let up where the pointer really is: at the last
+// input that reached the desktop. A move the limit dropped never got
+// there; a second press did.
+// BREAK: the button is let up somewhere the pointer never went.
+#[test]
+fn a_held_button_is_let_up_where_the_pointer_really_is() {
+    use sss_core::input::{InputEvent, read};
+    let from_phone = |bytes: &[u8]| Event::FromPhone { conn: PHONE, bytes: bytes.to_vec() };
+    let let_up_at = |desk: &mut Desk| match desk.handle(Event::Typed(Word::Stop), at(2)).first() {
+        Some(Action::Apply(let_up)) => let_up.event(),
+        other => panic!("no button let up: {other:?}"),
+    };
+    let point_of = |bytes: &[u8]| match read(bytes).unwrap() {
+        InputEvent::MoveTo(point) | InputEvent::Press(point) | InputEvent::Release(point) => point,
+    };
+    // The second fills with moves to one place; the move after is dropped.
+    let (mut desk, _) = live();
+    desk.handle(from_phone(&[2, 0, 1, 0, 1]), at(1));
+    for _ in 0..INPUTS_PER_SECOND {
+        assert_eq!(desk.handle(from_phone(&[1, 0, 2, 0, 2]), at(1)).len(), 1);
+    }
+    assert_eq!(desk.handle(from_phone(&[1, 0, 9, 0, 9]), at(1)), []);
+    assert_eq!(let_up_at(&mut desk), InputEvent::Release(point_of(&[1, 0, 2, 0, 2])));
+    // A second press without a release between: the pointer is there now.
+    let (mut desk, _) = live();
+    desk.handle(from_phone(&[2, 0, 1, 0, 1]), at(1));
+    desk.handle(from_phone(&[2, 0, 5, 0, 5]), at(1));
+    assert_eq!(let_up_at(&mut desk), InputEvent::Release(point_of(&[2, 0, 5, 0, 5])));
 }
 
 // Row K4 from the other side: a button that is not held is not let up.

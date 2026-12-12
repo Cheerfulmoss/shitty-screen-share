@@ -64,6 +64,10 @@ pub const LOOK_AGAIN: Duration = Duration::from_millis(5);
 /// (design 02, row K6).
 pub const DESKTOP_CLOSE_WAIT: Duration = Duration::from_secs(2);
 
+/// How many events from the door may wait for the desk. Past it the door
+/// waits, and so does the phone that is sending.
+pub const DOOR_EVENTS_WAITING_MAX: usize = 64;
+
 /// How long the desktop is given to take one input. Past it the session
 /// is ended: a desktop that stalls must not stall the console with it.
 pub const DESKTOP_INPUT_WAIT: Duration = Duration::from_secs(1);
