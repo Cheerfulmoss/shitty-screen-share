@@ -820,8 +820,8 @@ put: if twice && word == "--practice" {
 test: sss-core arguments a_word_given_twice_is_refused
 
 file: crates/core/src/arguments.rs
-find: value.ok_or_else(|| NotUnderstood(format!("{word} needs a value after it")))
-put: Ok(value.unwrap_or("9000"))
+find: .ok_or_else(|| NotUnderstood(format!("{word} needs a value after it")))
+put: .map_or(Ok("9000"), Ok)
 test: sss-core arguments a_word_without_its_value_is_refused
 
 file: crates/core/src/arguments.rs
@@ -855,11 +855,6 @@ file: crates/shell-net/src/conn.rs
 find: .is_some_and(|byte| !request::is_https_start(byte))
 put: .is_some_and(|byte| byte == b'G')
 test: sss-shell-net door a_request_without_https_is_pointed_to_https
-
-file: crates/shell-net/src/conn.rs
-find: (shared.report)(Event::BadRequest { peer, why: Bad::NotHttps });<NL>    drain(&mut stream);
-put: (shared.report)(Event::BadRequest { peer, why: Bad::NotHttps });
-test: sss-shell-net door the_pointer_to_https_survives_a_large_unread_request
 
 file: crates/core/src/request.rs
 find: Cache-Control: no-store\r\nContent-Length: 0\r\n

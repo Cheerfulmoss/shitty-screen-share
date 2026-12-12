@@ -174,7 +174,9 @@ Fixed, each with its test and break unless marked:
   fits the visible screen on iPhones; the channel is tried again up to three times if
   it closes before the computer has said anything.
 - The door reads and throws away what the phone is still sending before it closes, so
-  the last status is not cut off (not testable on one machine; from reading).
+  the last status is not cut off (not testable on one machine; from reading). A test for
+  it was written and removed: with the reading taken out, the test still passed on one
+  machine, so it proved nothing.
 - A key file left empty by a failed making is made again.
 - Arguments that are not understood fail instead of printing help as if all were well.
 - A status is a type of its own; its number is written in one place.

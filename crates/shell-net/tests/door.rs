@@ -173,19 +173,6 @@ fn a_request_without_https_is_pointed_to_https() {
     }
 }
 
-// Row E9: the pointer arrives even when the phone is still sending a
-// large request the door will never read.
-// BREAK: the door closes on unread bytes, and the answer is lost with them.
-#[test]
-fn the_pointer_to_https_survives_a_large_unread_request() {
-    let fixture = open(vec![loopback()]);
-    for _ in 0..3 {
-        let mut stream = fixture.tcp();
-        let _ = stream.write_all(&vec![b'G'; 1 << 20]);
-        assert!(read_to_close(&mut stream).starts_with("HTTP/1.1 307 "));
-    }
-}
-
 // Row G4: HTTPS that breaks off is reported.
 // BREAK: a connection that starts as HTTPS and sends rubbish leaves no trace.
 #[test]
