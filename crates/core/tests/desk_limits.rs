@@ -114,7 +114,7 @@ fn a_picture_goes_only_to_the_live_session() {
 fn what_happens_at_the_door_is_recorded() {
     use sss_core::peer::TurnedAway;
     use sss_core::request::Bad;
-    let mut desk = Desk::new();
+    let mut desk = Desk::new(0);
     let addr = "8.8.8.8".parse().unwrap();
     let why = TurnedAway::NotPrivate;
     assert_eq!(
@@ -139,7 +139,7 @@ fn what_happens_at_the_door_is_recorded() {
 #[test]
 fn noise_at_the_door_is_rationed_but_a_session_is_always_recorded() {
     use sss_core::peer::TurnedAway;
-    let mut desk = Desk::new();
+    let mut desk = Desk::new(0);
     let knock =
         || Event::TurnedAway { addr: "8.8.8.8".parse().unwrap(), why: TurnedAway::NotPrivate };
     let written: usize = (0..100).map(|_| desk.handle(knock(), at(1)).len()).sum();
@@ -160,19 +160,56 @@ fn noise_at_the_door_is_rationed_but_a_session_is_always_recorded() {
     assert_eq!(next_minute, [Action::Record(Line::HeldBack { count: 41 })]);
 }
 
-// Row G3 with "Numbers": a phone that asks and leaves, over and over, with
-// nobody at the computer, is rationed like any other noise.
-// BREAK: the ending of a request nobody answered is always written.
+// Row G3 with "Numbers", and R17: a device that asks and leaves, over and
+// over, is taken in only twelve times a minute. Each asking is dealt four
+// figures, and one that could ask without end would soon be dealt the
+// figures another phone is showing. Past twelve it is turned away with a
+// word of its own, dealt nothing, and shown nowhere; the record takes its
+// ration of lines and counts the rest, and says that count before it
+// stops. The next minute a phone can ask, and be allowed, as before.
+// BREAK: askings are taken without limit, or what the record left out is
+// lost when the program quits.
 #[test]
 fn asking_and_leaving_over_and_over_is_rationed() {
-    let mut desk = Desk::new();
-    let mut lines = 0;
+    let mut desk = Desk::new(0);
+    let (mut lines, mut shown, mut dealt) = (0, 0, 0);
     for _ in 0..100 {
         let asked = desk.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(1));
+        dealt += usize::from(desk.asking_code().is_some());
         let left = desk.handle(Event::PhoneGone { conn: PHONE }, at(1));
         lines += asked.iter().chain(&left).filter(|a| matches!(a, Action::Record(_))).count();
+        shown += asked.iter().chain(&left).filter(|a| matches!(a, Action::Show(_))).count();
     }
-    assert_eq!(lines, 60);
+    assert_eq!((dealt, lines, shown), (12, 60, 24));
+    let away = desk.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(59));
+    assert_eq!(statuses(&away), [(PHONE, vec![2, 18])]);
+    assert_eq!(away[1], Action::HangUp { conn: PHONE });
+    assert_eq!(Line::TooMany { peer: peer(198) }.to_string().split(' ').next(), Some("TOO"));
+    // 89 were turned away; 36 of those lines fitted the record's ration.
+    let mut quitting = Desk::new(0);
+    for _ in 0..100 {
+        quitting.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(1));
+        quitting.handle(Event::PhoneGone { conn: PHONE }, at(1));
+    }
+    let quit = quitting.handle(Event::Typed(Word::Quit), at(2));
+    let left_out = Action::Record(Line::HeldBack { count: 52 });
+    assert_eq!(quit, [left_out, Action::Record(Line::Stopping), Action::Quit]);
+    // A minute on, a phone is taken in and can be allowed.
+    let asked = desk.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(61));
+    assert!(
+        asked.contains(&Action::Show(sss_core::signal::Shown::Question(peer(198)))),
+        "{asked:?}"
+    );
+    let allowed = desk.handle(Event::Typed(allow(&desk)), at(62));
+    assert!(allowed.iter().any(|action| matches!(action, Action::OpenDesktop { .. })));
+    // Open mode deals no figures and has its passphrase: it has no such limit.
+    let mut open = Desk::for_open_mode(0);
+    for _ in 0..40 {
+        open.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(1));
+        open.handle(Event::PhoneGone { conn: PHONE }, at(1));
+    }
+    let again = open.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(1));
+    assert!(again.iter().any(|action| matches!(action, Action::OpenDesktop { .. })));
 }
 
 // Design 02, row K4: if a session ends while the button is down, the

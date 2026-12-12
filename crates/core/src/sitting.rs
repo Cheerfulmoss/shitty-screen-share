@@ -55,6 +55,30 @@ pub(crate) struct Sitting {
 }
 
 impl Sitting {
+    /// A sitting that has only just asked.
+    pub(crate) fn asked(
+        session: SessionNo,
+        conn: ConnId,
+        peer: LanPeer,
+        now: Moment,
+        code: Code,
+    ) -> Sitting {
+        let (early_inputs, dropped_inputs, recent_inputs) = (0, 0, VecDeque::new());
+        let step = Step::Asked;
+        Sitting {
+            step,
+            session,
+            conn,
+            peer,
+            since: now,
+            code,
+            early_inputs,
+            dropped_inputs,
+            recent_inputs,
+            held_at: None,
+        }
+    }
+
     /// Mutates. Whether one more move fits in the second ending now; if it
     /// does, it is counted.
     pub(crate) fn move_fits(&mut self, now: Moment) -> bool {

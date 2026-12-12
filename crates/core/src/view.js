@@ -19,6 +19,7 @@ const TOUCH = {
   zoomMost: 8,
   zoomedFrom: 1.01,
   movedFrom: 0.5,
+  homeFrom: 1.1,
   edge: 0.12,
   edgeSpeed: 0.9,
   room: 0.5,
@@ -47,7 +48,8 @@ function shown(zoom, box) {
 // Row Z1: a place in the view as shares of the picture under it.
 function place(kind, at, zoom, box) {
   const s = shown(zoom, box);
-  const share = (part, whole) => Math.round(clamp(part / whole, 0, 1) * WHOLE);
+  // A picture of no size has no shares: the place is then its corner.
+  const share = (part, whole) => (whole > 0 ? Math.round(clamp(part / whole, 0, 1) * WHOLE) : 0);
   return [kind, share(at.x - s.left, s.width), share(at.y - s.top, s.height)];
 }
 

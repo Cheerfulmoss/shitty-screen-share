@@ -6,7 +6,7 @@ use std::io;
 use std::net::Ipv4Addr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use common::*;
 use shitty_screen_share::{Parts, run};
@@ -121,6 +121,55 @@ fn open_mode_does_not_start_without_the_screen_shared() {
     assert_eq!(why, "open mode needs the screen shared from the start: nobody said yes");
     assert_eq!(opens.load(Ordering::SeqCst), 1);
     assert!(!dir.join("certificate.pem").exists(), "the door was got ready all the same");
+}
+
+/// A desktop whose question nobody answers: it waits until the question
+/// is taken back.
+struct Unanswered;
+
+impl Desktop for Unanswered {
+    fn open(&mut self, withdrawal: &Withdrawal) -> Result<Opened, Declined> {
+        while !withdrawal.is_withdrawn() {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        Err(Declined("the question was withdrawn".into()))
+    }
+}
+
+// Asked to stop (Ctrl+C) while the desktop's question is still up at an
+// open-mode start, the program takes the question back and ends at once,
+// with nothing opened and without calling it a fault.
+// BREAK: Ctrl+C at the question does nothing until the program is killed.
+#[test]
+fn asked_to_stop_at_the_first_question_the_program_just_ends() {
+    let dir = std::env::temp_dir().join(format!("sss-open-stop-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let began = Instant::now();
+    let ended = run(Parts {
+        desktop: Box::new(Unanswered),
+        folder: OwnFolder::at(dir.clone()).unwrap(),
+        network: Net::new(Ipv4Addr::LOCALHOST, 8).unwrap(),
+        port: 0,
+        phrase: Some(Phrase::from_numbers([1, 1, 1, 1, 1, 1])),
+        qr: false,
+        code_seed: 7,
+        typed: Box::new(io::empty()),
+        console: Box::new(io::sink()),
+        clock: Box::new(|| Moment(Duration::ZERO)),
+        tick_every: Duration::from_secs(1),
+        // The signal comes a moment after the program has started.
+        when_asked_to_stop: Box::new(|stop| {
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(100));
+                stop();
+            });
+            Ok(())
+        }),
+    });
+    assert!(ended.is_ok(), "{:?}", ended.err());
+    assert!(began.elapsed() < Duration::from_secs(2));
+    assert!(!dir.join("certificate.pem").exists() && !dir.join("record.log").exists());
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 // Design 06, row Q1: where the console is a terminal, the address is also

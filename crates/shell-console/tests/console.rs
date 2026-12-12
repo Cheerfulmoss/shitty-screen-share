@@ -106,6 +106,36 @@ fn the_own_folder_holds_three_files_and_a_private_key() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+// A making that fails leaves nothing half made behind, and a good pair
+// already there is left alone when the command that would check it does
+// not work: throwing it away would bring the phone a warning for a new
+// certificate. Files left by a making that was cut short are cleared.
+// BREAK: a failed making leaves a key under another name in the folder,
+// or a command that cannot check a certificate gets it made again.
+#[test]
+fn a_making_that_fails_leaves_nothing_and_spoils_nothing() {
+    let dir = scratch("failing");
+    let folder = OwnFolder::at(dir.clone()).unwrap();
+    let addr = Ipv4Addr::new(192, 168, 20, 180);
+    // `false` stands in for an openssl that runs and fails.
+    assert!(folder.certificate_made_by(addr, "false").is_err());
+    assert_eq!(names_in(&dir), [] as [&str; 0]);
+    assert!(folder.certificate_made_by(addr, "/no/such/command").is_err());
+    assert_eq!(names_in(&dir), [] as [&str; 0]);
+    let good = folder.certificate(addr).unwrap();
+    for broken in ["false", "/no/such/command"] {
+        let Err(why) = folder.certificate_made_by(addr, broken) else { panic!("{broken}") };
+        let why = why.to_string();
+        assert!(why.contains("openssl"), "{why}");
+    }
+    fs::write(dir.join("key.new"), "left by a making cut short").unwrap();
+    fs::write(dir.join("certificate.new"), "the same").unwrap();
+    let still = folder.certificate(addr).unwrap();
+    assert_eq!((still.certificate, still.key), (good.certificate, good.key));
+    assert_eq!(names_in(&dir), ["certificate.pem", "key.pem"]);
+    fs::remove_dir_all(dir).unwrap();
+}
+
 // "Certificate": made once, and made again only when the address changes.
 // BREAK: a certificate for another address is reused.
 #[test]

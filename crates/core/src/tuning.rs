@@ -38,6 +38,13 @@ pub const CONNECTIONS_PER_ADDRESS: usize = 3;
 /// minute is counted in one line. Keeps a device from filling the disk.
 pub const RECORD_NOISE_PER_MINUTE: u32 = 60;
 
+/// How many askings a minute are taken in ordinary mode; a further one is
+/// turned away. Each asking is dealt four figures, and a device that could
+/// ask without end would soon be dealt the figures some other phone is
+/// showing. With this few, and the figures shown for a minute at most,
+/// that chance is about one in a thousand.
+pub const ASKINGS_PER_MINUTE: u32 = 12;
+
 /// How long the door waits, when the program is closing or a phone has
 /// broken the channel, for the last message to that phone to leave.
 pub const LAST_WORDS_WAIT: Duration = Duration::from_millis(500);

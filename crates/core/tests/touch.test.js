@@ -20,14 +20,22 @@ const {
 
 const cases = {
   // Row Z2: the pointer goes to the finger at once; a tap is down and up
-  // together, where the finger landed and where it lifted.
+  // together, where the finger landed. A tapping finger rolls a little
+  // as it lifts; that is not a drag, and the button is let up where it
+  // went down, or the computer would take every tap for a small drag.
   a_tap_presses_and_lets_up_when_the_finger_lifts() {
     const p = phone();
     assert.deepEqual(p.down(1, 100, 400, 0), []);
     assert.deepEqual(p.time(16), [[1, 2500, 5000]]);
     assert.deepEqual(p.move(1, 103, 400, 20), []);
-    assert.deepEqual(p.up(1, 104, 400, 30), [[2, 2500, 5000], [3, 2600, 5000]]);
+    assert.deepEqual(p.up(1, 104, 400, 30), [[2, 2500, 5000], [3, 2500, 5000]]);
     assert.deepEqual(p.time(100), []);
+    // The same of a finger that stays down a while before it lifts: no
+    // move is sent while it only rolls.
+    p.down(2, 100, 400, 200);
+    assert.deepEqual(p.time(260), [[2, 2500, 5000]]);
+    assert.deepEqual([...p.move(2, 105, 403, 270), ...p.time(280)], []);
+    assert.deepEqual(p.up(2, 106, 404, 290), [[3, 2500, 5000]]);
   },
 
   // Row Z2: a finger that stays is pressed after 50 ms, not before.
@@ -260,7 +268,7 @@ const cases = {
     p.t.zoom = { scale: 2, x: -200, y: -112.5 };
     p.down(1, 390, 400, 0);
     for (let now = 0; now < 500; now += 16) p.time(now);
-    assert.deepEqual(p.up(1, 392, 400, 500), [[3, 7400, 5000]]);
+    assert.deepEqual(p.up(1, 392, 400, 500), [[3, 7375, 5000]]);
     assert.deepEqual(p.t.zoom, { scale: 2, x: -200, y: -112.5 });
     resetZoom(p.t);
     p.down(2, 200, 400, 1000);
@@ -307,17 +315,20 @@ const cases = {
 
   // Upright, most of the glass is beside the picture. A first finger
   // there clicks nothing, but a second can join it: together they zoom,
-  // or scroll, as two fingers on the picture do, and send no click.
+  // or scroll, as two fingers on the picture do, and send no click. The
+  // pointer is put under the finger that is on the picture, for that is
+  // where a scroll will land.
   two_fingers_work_though_the_first_is_beside_the_picture() {
     const p = phone();
     const spread = [[[1, 200, 80], [2, 200, 420]], [[1, 200, 40], [2, 200, 460]]];
-    assert.deepEqual(twoFingers(p, spread, [200, 100], [200, 400]), []);
+    assert.deepEqual(twoFingers(p, spread, [200, 100], [200, 400]), [[1, 5000, 5000]]);
     assert.ok(p.t.zoom.scale > 1.3);
     p.up(1, 200, 40, 100);
     p.up(2, 200, 460, 110);
     const q = phone();
     const drag = [[[1, 200, 115], [2, 200, 415]], [[1, 200, 145], [2, 200, 445]]];
-    assert.deepEqual(twoFingers(q, drag, [200, 100], [200, 400]), [[4, 0, 1333]]);
+    const scrolled = [[1, 5000, 5000], [4, 0, 1333]];
+    assert.deepEqual(twoFingers(q, drag, [200, 100], [200, 400]), scrolled);
   },
 
   // A picture of no size for a moment, as when it is hidden mid-scroll,

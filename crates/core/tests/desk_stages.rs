@@ -14,7 +14,7 @@ use sss_core::tuning::ANSWER_WAIT;
 // BREAK: a request does not put the question on the console.
 #[test]
 fn a_request_puts_the_question_on_the_computer() {
-    let mut desk = Desk::new();
+    let mut desk = Desk::new(0);
     let actions = desk.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(0));
     assert_eq!(actions.len(), 3);
     assert_eq!(actions[0], Action::Record(Line::Asked { peer: peer(198) }));
@@ -189,7 +189,7 @@ fn a_new_request_asks_again_and_an_old_yes_does_not_count() {
 // BREAK: a stage change is not shown.
 #[test]
 fn every_stage_is_shown_on_the_computer() {
-    let mut desk = Desk::new();
+    let mut desk = Desk::new(0);
     let mut shown = Vec::new();
     let mut run = |desk: &mut Desk, event| {
         let actions = desk.handle(event, at(0));
@@ -248,7 +248,7 @@ fn quit_stops_the_program_after_ending_the_session() {
     let (mut desk, _) = live();
     let actions = desk.handle(Event::Typed(Word::Quit), at(1));
     assert_eq!(actions.last(), Some(&Action::Quit));
-    assert_eq!(Desk::new().handle(Event::Typed(Word::Quit), at(1)).last(), Some(&Action::Quit));
+    assert_eq!(Desk::new(0).handle(Event::Typed(Word::Quit), at(1)).last(), Some(&Action::Quit));
 }
 
 // Row C3: the desktop is closed before the phone is told and let go.
@@ -306,7 +306,7 @@ fn another_connection_cannot_touch_the_session() {
 // BREAK: stop with no session, or an unknown word, does something.
 #[test]
 fn words_that_do_not_apply_only_get_a_hint() {
-    let mut desk = Desk::new();
+    let mut desk = Desk::new(0);
     assert_eq!(desk.handle(Event::Typed(Word::Stop), at(0)), [Action::Show(Shown::NothingToStop)]);
     assert_eq!(
         desk.handle(Event::Typed(allow(&desk)), at(0)),
@@ -328,7 +328,7 @@ fn words_that_do_not_apply_only_get_a_hint() {
 // BREAK: `allow` lets in whoever is asking, whichever phone was meant.
 #[test]
 fn allow_counts_only_with_the_figures_of_the_phone_that_is_asking() {
-    let mut desk = Desk::new().with_codes(41);
+    let mut desk = Desk::new(41);
     let asked = desk.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(0));
     let Some(Action::Tell { message, .. }) = asked.get(1) else { panic!("{asked:?}") };
     let [2, 1, high, low] = message.bytes() else { panic!("{message:?}") };
@@ -350,7 +350,7 @@ fn allow_counts_only_with_the_figures_of_the_phone_that_is_asking() {
     let right = desk.handle(Event::Typed(allow(&desk)), at(5));
     assert!(right.iter().any(|action| matches!(action, Action::OpenDesktop { .. })));
     assert_eq!(desk.asking_code(), None);
-    let mut elsewhere = Desk::new().with_codes(42);
+    let mut elsewhere = Desk::new(42);
     elsewhere.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(0));
     assert_ne!(elsewhere.asking_code(), first);
 }

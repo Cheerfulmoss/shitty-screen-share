@@ -16,7 +16,7 @@ use sss_shell_net::mailbox::Mailbox;
 fn messages() -> Vec<Outgoing> {
     let nets = [Net::new(Ipv4Addr::new(192, 168, 1, 1), 24).unwrap()];
     let peer = LanPeer::admit("192.168.1.2".parse().unwrap(), &nets).unwrap();
-    let mut desk = Desk::new();
+    let mut desk = Desk::new(0);
     let now = Moment(Duration::ZERO);
     let mut actions = desk.handle(Event::Ask { conn: ConnId(1), peer }, now);
     actions.extend(desk.handle(Event::Typed(Word::Allow(desk.asking_code())), now));

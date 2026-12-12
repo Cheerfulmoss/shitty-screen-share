@@ -57,7 +57,7 @@ pub fn session_of(actions: &[Action]) -> SessionNo {
 }
 
 pub fn asked() -> Desk {
-    let mut desk = Desk::new();
+    let mut desk = Desk::new(0);
     desk.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(0));
     desk
 }

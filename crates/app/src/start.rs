@@ -16,14 +16,20 @@ use crate::inbox::Inbox;
 /// who started the program is still at the computer to answer, and the
 /// session that opens is closed again at once. A desktop that keeps its
 /// share keeps it from here on.
-/// Being asked to stop takes the question back (`stopped`).
-pub fn ask_desktop_now(desktop: &mut dyn Desktop, stopped: &Withdrawal) -> io::Result<()> {
+/// Being asked to stop takes the question back (`stopped`); the answer is
+/// then `false`, and no fault: nothing was opened or recorded yet.
+pub fn ask_desktop_now(desktop: &mut dyn Desktop, stopped: &Withdrawal) -> io::Result<bool> {
     let needed = "open mode needs the screen shared from the start";
-    let opened = desktop
-        .open(stopped)
-        .map_err(|Declined(why)| io::Error::other(format!("{needed}: {why}")))?;
+    let opened = match desktop.open(stopped) {
+        Ok(opened) => opened,
+        Err(_) if stopped.is_withdrawn() => return Ok(false),
+        Err(Declined(why)) => return Err(io::Error::other(format!("{needed}: {why}"))),
+    };
     drop(opened.screen);
-    opened.hands.close().map_err(|why| io::Error::other(format!("{needed}: {why}")))
+    let closed = opened.hands.close();
+    closed
+        .map(|()| !stopped.is_withdrawn())
+        .map_err(|why| io::Error::other(format!("{needed}: {why}")))
 }
 
 /// Makes the certificate if need be and opens the door on the one network.

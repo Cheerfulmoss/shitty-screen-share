@@ -45,7 +45,9 @@ pub fn phone(host: &str, certificate: &[u8]) -> Phone {
 /// other side closes the connection.
 pub fn ask(host: &str, certificate: &[u8], head: &str) -> String {
     let mut phone = phone(host, certificate);
-    phone.write_all(head.as_bytes()).unwrap();
+    // A head the door will not read to its end may be cut off while it
+    // is still being sent: that is an answer too, and what follows reads it.
+    let _ = phone.write_all(head.as_bytes());
     read_to_close(&mut phone)
 }
 

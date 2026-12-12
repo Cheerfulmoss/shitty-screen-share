@@ -194,7 +194,7 @@ fn broken_https_is_reported() {
 #[test]
 fn the_channel_carries_messages_both_ways_and_ends_cleanly() {
     let fixture = open(vec![loopback()]);
-    let mut desk = Desk::new();
+    let mut desk = Desk::new(0);
     let mut phone = fixture.channel();
     let Event::Ask { conn, peer } = fixture.next_event() else { panic!("no ask") };
     assert_eq!(peer.addr(), LOCAL);
@@ -221,7 +221,7 @@ fn the_channel_carries_messages_both_ways_and_ends_cleanly() {
 #[test]
 fn a_frame_of_the_wrong_shape_breaks_the_channel() {
     let fixture = open(vec![loopback()]);
-    let mut desk = Desk::new();
+    let mut desk = Desk::new(0);
     let mut phone = fixture.channel();
     let Event::Ask { conn, peer } = fixture.next_event() else { panic!("no ask") };
     decide(&mut desk, &fixture.door, Event::Ask { conn, peer });

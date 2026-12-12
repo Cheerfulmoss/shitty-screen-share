@@ -33,6 +33,7 @@ function browser(pathname = "/") {
   const parts = Object.fromEntries(names.map((id) => [id, made(id)]));
   const b = { parts, heard, sent: [], given: [], back: [], frames: [], replaced: [], now: 0 };
   b.channels = [];
+  b.timers = [];
   const world = {
     document: { getElementById: (id) => parts[id], addEventListener: listen, hidden: false },
     location: { host: "computer:8443", pathname },
@@ -51,7 +52,7 @@ function browser(pathname = "/") {
     Blob: function () {},
     requestAnimationFrame: (frame) => b.frames.push(frame),
     performance: { now: () => b.now },
-    setTimeout() {},
+    setTimeout: (what, after) => b.timers.push([what, after]),
   };
   vm.runInNewContext(SCRIPT, world);
   // One drawn frame of the page, at a time in milliseconds.
@@ -95,6 +96,7 @@ const cases = {
     // is 427, shown as four figures.
     b.told(2, 1, 0x01, 0xab);
     assert.equal(b.parts.says.textContent, "At the computer, type: allow 0427");
+    assert.equal(b.timers.at(-1)[1], 60000);
     b.finger("down", 100, 400);
     b.finger("up", 100, 400);
     b.frame(16);
@@ -176,6 +178,53 @@ const cases = {
     b.finger("up", 101, 399.5, 2);
     b.frame(200);
     assert.deepEqual([b.bytes(), b.parts.screen.hidden], [[], true]);
+  },
+
+  // The figures are shown for a minute and no longer, by the page's own
+  // clock: a phone cut off from the computer must not go on showing
+  // figures that the computer has long since let go. Figures that have
+  // been answered, or replaced by a newer asking, are left alone.
+  figures_nobody_answers_are_taken_down_after_a_minute() {
+    const b = browser();
+    b.told(2, 1, 0x01, 0xab);
+    const [expire] = b.timers.at(-1);
+    expire();
+    assert.equal(b.parts.says.textContent, "Nobody answered at the computer");
+    assert.deepEqual([b.parts.again.hidden, b.channel.readyState], [false, 2]);
+    // Whatever the old channel says after that counts for nothing.
+    b.told(2, 3);
+    assert.equal(b.parts.says.textContent, "Nobody answered at the computer");
+    const c = browser();
+    c.told(2, 1, 0x01, 0xab);
+    const [late] = c.timers.at(-1);
+    c.told(2, 2);
+    const approved = c.parts.says.textContent;
+    late();
+    assert.deepEqual([c.parts.says.textContent, c.channel.readyState], [approved, 1]);
+  },
+
+  // Back from the background, the page asks the computer for a part a
+  // hair short of the whole, which is answered even of a still screen. If
+  // nothing at all comes within three seconds the channel is taken for
+  // dead and the page says so; if anything comes, nothing happens.
+  back_from_the_background_a_dead_channel_is_noticed() {
+    const b = live();
+    b.bytes();
+    b.heard.visibilitychange();
+    assert.deepEqual(b.bytes(), [[5, 0, 0, 0, 0, 0x27, 0x0f, 0x27, 0x10]]);
+    const [[silent, after]] = b.timers.slice(-1);
+    assert.equal(after, 3000);
+    b.picture(0, 0, 9999, 10000);
+    silent();
+    assert.equal(b.parts.again.hidden, true);
+    b.heard.visibilitychange();
+    b.timers.at(-1)[0]();
+    assert.equal(b.parts.says.textContent, "The connection to the computer closed");
+    assert.deepEqual([b.parts.again.hidden, b.channel.readyState], [false, 2]);
+    // Nothing is asked while the page is hidden, or before a session is live.
+    const c = browser();
+    c.heard.visibilitychange();
+    assert.deepEqual(c.bytes(), []);
   },
 
   // Design 06, rows M1 to M3 and M6: the mark for the mode shows with the

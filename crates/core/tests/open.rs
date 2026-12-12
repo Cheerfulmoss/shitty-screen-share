@@ -129,7 +129,7 @@ fn nothing_is_answered_without_the_passphrase() {
 // BREAK: open mode waits for `allow`, or an ordinary desk does not.
 #[test]
 fn at_an_open_desk_a_phone_is_approved_at_once() {
-    let mut desk = Desk::for_open_mode();
+    let mut desk = Desk::for_open_mode(0);
     let asked = desk.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(1));
     assert_eq!(statuses(&asked), [(PHONE, vec![2, 1]), (PHONE, vec![2, 2])]);
     let allowed = Line::Allowed { peer: peer(198), by_phrase: true };
@@ -143,14 +143,11 @@ fn at_an_open_desk_a_phone_is_approved_at_once() {
     assert_eq!(statuses(&live), [(PHONE, vec![2, 3])]);
     let busy = desk.handle(Event::Ask { conn: OTHER, peer: peer(77) }, at(2));
     assert_eq!(statuses(&busy), [(OTHER, vec![2, 15])]);
-    assert_eq!(
-        desk.handle(Event::Typed(allow(&desk)), at(2)),
-        [Action::Show(Shown::NothingAsking)]
-    );
+    assert_eq!(desk.handle(Event::Typed(allow(&desk)), at(2)), [Action::Show(Shown::OpenWords)]);
     let stopped = desk.handle(Event::Typed(Word::Stop), at(3));
     assert_eq!(statuses(&stopped), [(PHONE, vec![2, 12])]);
     // An ordinary desk still asks the person at the computer.
-    let ordinary = Desk::new().handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(1));
+    let ordinary = Desk::new(0).handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(1));
     assert_eq!(statuses(&ordinary), [(PHONE, vec![2, 1])]);
     assert!(ordinary.contains(&Action::Show(Shown::Question(peer(198)))));
 }
@@ -195,11 +192,13 @@ fn the_record_says_open_mode_and_never_the_passphrase() {
 // BREAK: after `stop` in open mode the phone simply connects again.
 #[test]
 fn stop_in_open_mode_keeps_phones_out_until_open_is_typed() {
-    let mut desk = Desk::for_open_mode();
+    let mut desk = Desk::for_open_mode(0);
     desk.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(1));
     let stopped = desk.handle(Event::Typed(Word::Stop), at(2));
     assert_eq!(statuses(&stopped), [(PHONE, vec![2, 12])]);
-    assert_eq!(stopped.last(), Some(&Action::Show(Shown::Shut)));
+    // The record says when the door was shut, and when it was opened.
+    let shut = [Action::Record(Line::DoorShut), Action::Show(Shown::Shut)];
+    assert_eq!(stopped[stopped.len() - 2..], shut);
     let back = desk.handle(Event::Ask { conn: OTHER, peer: peer(198) }, at(3));
     assert_eq!(back[0], Action::Record(Line::Shut { peer: peer(198) }));
     assert_eq!(statuses(&back), [(OTHER, vec![2, 12])]);
@@ -207,8 +206,11 @@ fn stop_in_open_mode_keeps_phones_out_until_open_is_typed() {
     assert!(!back.iter().any(|action| matches!(action, Action::OpenDesktop { .. })));
     assert_eq!(Line::Shut { peer: peer(198) }.to_string().split(' ').next(), Some("SHUT"));
     // With nobody connected `stop` shuts it too.
-    assert_eq!(desk.handle(Event::Typed(Word::Stop), at(4)), [Action::Show(Shown::Shut)]);
-    assert_eq!(desk.handle(Event::Typed(Word::Open), at(5)), [Action::Show(Shown::Reopened)]);
+    assert_eq!(desk.handle(Event::Typed(Word::Stop), at(4)), shut);
+    let opened = [Action::Record(Line::DoorOpened), Action::Show(Shown::Reopened)];
+    assert_eq!(desk.handle(Event::Typed(Word::Open), at(5)), opened);
+    assert!(Line::DoorShut.to_string().starts_with("DOOR SHUT"));
+    assert!(Line::DoorOpened.to_string().starts_with("DOOR OPENED"));
     let again = desk.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(6));
     assert!(again.iter().any(|action| matches!(action, Action::OpenDesktop { .. })));
     // Open already: `open` is then only one of the words.

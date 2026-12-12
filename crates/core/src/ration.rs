@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use crate::record::Line;
 use crate::signal::Moment;
-use crate::tuning::RECORD_NOISE_PER_MINUTE;
+use crate::tuning::{ASKINGS_PER_MINUTE, RECORD_NOISE_PER_MINUTE};
 
 /// Lets through only so many lines a minute of the kind anyone on the
 /// network can cause, and counts the rest.
@@ -46,5 +46,33 @@ impl Ration {
         self.minute_began = now;
         self.written = 0;
         (count > 0).then_some(Line::HeldBack { count })
+    }
+
+    /// Mutates. What was left out of the minute now running, said before
+    /// the record stops, so that nothing left out goes uncounted.
+    pub fn last(&mut self) -> Option<Line> {
+        let count = std::mem::take(&mut self.held_back);
+        (count > 0).then_some(Line::HeldBack { count })
+    }
+}
+
+/// Lets only so many askings a minute be taken in.
+#[derive(Debug, Default)]
+pub struct Askings {
+    minute_began: Option<Moment>,
+    taken: u32,
+}
+
+impl Askings {
+    /// Mutates. Whether one more asking may be taken in now.
+    pub fn may(&mut self, now: Moment) -> bool {
+        let running = self
+            .minute_began
+            .is_some_and(|began| now.0.saturating_sub(began.0) < Duration::from_secs(60));
+        if !running {
+            (self.minute_began, self.taken) = (Some(now), 0);
+        }
+        self.taken += u32::from(self.taken < ASKINGS_PER_MINUTE + 1);
+        self.taken <= ASKINGS_PER_MINUTE
     }
 }

@@ -2,15 +2,13 @@
 //! F3). It is told what happened and answers with what to do. It does
 //! nothing itself, so every row can be tested without a phone or a desktop.
 
-use std::collections::VecDeque;
-
 use crate::code::{Code, Codes};
 use crate::console::Word;
 use crate::frame::Jpeg;
 use crate::input::{self, InputEvent};
 use crate::outgoing::{Outgoing, Status};
 use crate::peer::LanPeer;
-use crate::ration::Ration;
+use crate::ration::{Askings, Ration};
 use crate::record::{Ending, Line};
 use crate::signal::{Action, ConnId, Event, Moment, Shown, Stage};
 pub use crate::sitting::PassedInput;
@@ -34,21 +32,19 @@ pub struct Desk {
     /// Open mode after `stop`: no phone is let in until `open` is typed.
     shut: bool,
     codes: Codes,
+    askings: Askings,
 }
 
 impl Desk {
-    pub fn new() -> Desk {
-        Desk::default()
+    /// A desk whose figures for `allow` start from `seed`, which the
+    /// program draws at random.
+    pub fn new(seed: u64) -> Desk {
+        Desk { codes: Codes::seeded(seed), ..Desk::default() }
     }
 
     /// A desk for open mode. There is no way to make a desk open later.
-    pub fn for_open_mode() -> Desk {
-        Desk { open: true, ..Desk::default() }
-    }
-
-    /// The same desk, its codes starting from `seed`.
-    pub fn with_codes(self, seed: u64) -> Desk {
-        Desk { codes: Codes::seeded(seed), ..self }
+    pub fn for_open_mode(seed: u64) -> Desk {
+        Desk { open: true, ..Desk::new(seed) }
     }
 
     /// The figures of the phone that is asking now, if one is.
@@ -81,38 +77,38 @@ impl Desk {
     }
 
     fn ask(&mut self, conn: ConnId, peer: LanPeer, now: Moment) -> Vec<Action> {
-        if self.sitting.is_some() {
-            let mut actions = self.note(Line::Busy { peer }, now);
-            let message = Outgoing::status(Status::Busy);
-            actions.extend([Action::Tell { conn, message }, Action::HangUp { conn }]);
-            return actions;
-        }
-        if self.shut {
-            let mut actions = self.note(Line::Shut { peer }, now);
-            let message = Outgoing::status(Status::Ended(Ending::StoppedOnComputer));
+        // Turned away, each with its reason: the one place is taken; the
+        // door was shut by `stop`; or there were too many askings this
+        // minute, each of which would be dealt figures (open mode deals none).
+        let away = if self.sitting.is_some() {
+            Some((Line::Busy { peer }, Status::Busy))
+        } else if self.shut {
+            Some((Line::Shut { peer }, Status::Ended(Ending::StoppedOnComputer)))
+        } else if !self.open && !self.askings.may(now) {
+            Some((Line::TooMany { peer }, Status::TooMany))
+        } else {
+            None
+        };
+        if let Some((line, status)) = away {
+            let mut actions = self.note(line, now);
+            let message = Outgoing::status(status);
             actions.extend([Action::Tell { conn, message }, Action::HangUp { conn }]);
             return actions;
         }
         let code = self.codes.next();
         self.sessions_so_far += 1;
-        self.sitting = Some(Sitting {
-            step: Step::Asked,
-            session: SessionNo(self.sessions_so_far),
-            conn,
-            peer,
-            since: now,
-            code,
-            early_inputs: 0,
-            dropped_inputs: 0,
-            recent_inputs: VecDeque::new(),
-            held_at: None,
-        });
+        let session = SessionNo(self.sessions_so_far);
+        self.sitting = Some(Sitting::asked(session, conn, peer, now, code));
         let mut actions = self.note(Line::Asked { peer }, now);
+        // A flood of askings fills neither the record nor the console:
+        // past the ration the question is not shown. The phone still has
+        // its figures, so the one meant can be allowed all the same.
+        let shown = !actions.is_empty();
         let figures = (!self.open).then_some(code);
         actions.push(Action::Tell { conn, message: Outgoing::asked(figures) });
         if self.open {
             actions.extend(self.approve(now));
-        } else {
+        } else if shown {
             actions.push(Action::Show(Shown::Question(peer)));
         }
         actions
@@ -131,23 +127,25 @@ impl Desk {
             }
             (Word::Allow(_), Some(Step::Asked)) => vec![Action::Show(Shown::WrongFigures)],
             (Word::Deny, Some(Step::Asked)) => self.end(Ending::Denied, now),
+            (Word::Allow(_) | Word::Deny, _) if self.open => vec![Action::Show(Shown::OpenWords)],
             (Word::Allow(_) | Word::Deny, _) => vec![Action::Show(Shown::NothingAsking)],
             (Word::Stop, _) if self.open => {
                 // Whoever has the passphrase could be back at once: the
                 // door stays shut until it is opened from here.
                 self.shut = true;
                 let mut actions = self.end(Ending::StoppedOnComputer, now);
-                actions.push(Action::Show(Shown::Shut));
+                actions.extend([Action::Record(Line::DoorShut), Action::Show(Shown::Shut)]);
                 actions
             }
             (Word::Stop, Some(_)) => self.end(Ending::StoppedOnComputer, now),
             (Word::Stop, None) => vec![Action::Show(Shown::NothingToStop)],
             (Word::Open, _) if self.shut => {
                 self.shut = false;
-                vec![Action::Show(Shown::Reopened)]
+                vec![Action::Record(Line::DoorOpened), Action::Show(Shown::Reopened)]
             }
             (Word::Quit, _) => {
                 let mut actions = self.end(Ending::Quit, now);
+                actions.extend(self.ration.last().map(Action::Record));
                 actions.extend([Action::Record(Line::Stopping), Action::Quit]);
                 actions
             }
@@ -277,12 +275,17 @@ impl Desk {
         // A phone that asks and leaves at once can do so over and over
         // with nobody at the computer: those endings are rationed.
         let left_unasked = matches!(why, Ending::PhoneLeft | Ending::BadMessage);
-        if s.step == Step::Asked && left_unasked {
-            actions.extend(self.note(line, now));
+        let noted = if s.step == Step::Asked && left_unasked {
+            self.note(line, now)
         } else {
-            actions.push(Action::Record(line));
+            vec![Action::Record(line)]
+        };
+        // What is rationed away from the record is not shown either.
+        let shown = !noted.is_empty();
+        actions.extend(noted);
+        if shown {
+            actions.push(Action::Show(Shown::Stage { peer: s.peer, stage: Stage::Ended(why) }));
         }
-        actions.push(Action::Show(Shown::Stage { peer: s.peer, stage: Stage::Ended(why) }));
         actions
     }
 }

@@ -154,11 +154,14 @@ fn read_head(tls: &mut Tls, give_up: Instant) -> Result<(Vec<u8>, Vec<u8>), Bad>
 /// A channel from its opening to its close.
 fn run_channel(tls: &mut Tls, rest: Vec<u8>, key: &ChannelKey, peer: LanPeer, shared: &Shared) {
     if let Some((conn, phone)) = open_channel(tls, key, peer, shared) {
-        let _ = talk(tls, rest, conn, &phone, shared);
+        let ended = talk(tls, rest, conn, &phone, shared);
         (shared.report)(Event::PhoneGone { conn });
         // The phone counts as seen out only when its last message is
-        // safely away: quitting waits for that (row C6).
-        close_gently(tls);
+        // safely away: quitting waits for that (row C6). A connection
+        // that has already failed has nobody left to see out.
+        if ended.is_ok() {
+            close_gently(tls);
+        }
         lock(&shared.phones).remove(&conn);
     } else {
         close_gently(tls);

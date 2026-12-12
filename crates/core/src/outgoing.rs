@@ -22,6 +22,8 @@ pub enum Status {
     Approved,
     Live,
     Busy,
+    /// Too many askings in a minute: this one was not taken in.
+    TooMany,
     Ended(Ending),
 }
 
@@ -41,6 +43,7 @@ impl Status {
             Status::Busy => 15,
             Status::Ended(Ending::BadMessage) => 16,
             Status::Ended(Ending::Quit) => 17,
+            Status::TooMany => 18,
         }
     }
 }

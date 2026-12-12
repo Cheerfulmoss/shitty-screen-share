@@ -43,7 +43,7 @@ fn page(name: &str) {
 fn every_case_is_run() {
     let here = include_str!("touch_js.rs");
     let scripts =
-        [("touch.test.js", "case", 18), ("view.test.js", "view", 5), ("page.test.js", "page", 8)];
+        [("touch.test.js", "case", 18), ("view.test.js", "view", 5), ("page.test.js", "page", 10)];
     for (script, call, count) in scripts {
         let Some(names) = node(script, "--names") else { return };
         assert_eq!(names.lines().count(), count, "{script}");
@@ -219,4 +219,14 @@ fn two_fingers_work_though_the_first_is_beside_the_picture() {
 #[test]
 fn a_scroll_over_a_picture_of_no_size_counts_nothing() {
     case("a_scroll_over_a_picture_of_no_size_counts_nothing");
+}
+
+#[test]
+fn figures_nobody_answers_are_taken_down_after_a_minute() {
+    page("figures_nobody_answers_are_taken_down_after_a_minute");
+}
+
+#[test]
+fn back_from_the_background_a_dead_channel_is_noticed() {
+    page("back_from_the_background_a_dead_channel_is_noticed");
 }

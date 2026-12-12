@@ -26,7 +26,7 @@ function newTouch() {
     seenAt: null,
     zoom: { scale: 1, x: 0, y: 0 },
     viewing: false, // the mode for zooming and moving, not the pointer
-    home: false, // whether this pinch has put the picture back in its place
+    peak: 0, // the most this pinch has had the picture zoomed
     asked: [0, 0, WHOLE, WHOLE], // the part of the screen last asked for
     askedAt: -Infinity,
   };
@@ -80,6 +80,7 @@ function down(t, e, out) {
     // first finger on the picture, for that is where a scroll will land.
     if (t.mode === "pressed") release(t, t.fingers.get(t.first), e, out);
     if (t.mode === "waiting") out.push(place(1, t.fingers.get(t.first), t.zoom, e.box));
+    if (t.mode === "beside" && inside(e, t.zoom, e.box)) out.push(place(1, e, t.zoom, e.box));
     t.moveTo = null;
     t.mode = "two";
     t.pair = [t.first, e.id];
@@ -131,8 +132,10 @@ function move(t, e, out) {
   // Row Z2: the button goes down where the finger landed, then follows.
   if (t.mode === "waiting" && far) press(t, e, out);
   if (t.mode !== "pressed") return;
+  // A finger that only rolls a little where it lies is a tap, not a
+  // drag: the pointer stays where the button went down.
   t.dragging = t.dragging || far;
-  t.moveTo = at;
+  if (t.dragging) t.moveTo = at;
 }
 
 // Row Z4: zoom or scroll, decided once. What the fingers moved before it
@@ -140,16 +143,19 @@ function move(t, e, out) {
 function two(t, e) {
   const now = measure(t);
   if (t.mode === "two") {
+    // Whichever the fingers have done more of: a quick flick may pass
+    // both marks within one frame.
     const moved = Math.hypot(now.middle.x - t.began.middle.x, now.middle.y - t.began.middle.y);
-    if (Math.abs(now.apart - t.began.apart) >= TOUCH.decide) t.mode = "zoom";
+    const spread = Math.abs(now.apart - t.began.apart);
+    if (spread >= TOUCH.decide && spread >= moved) t.mode = "zoom";
     else if (moved >= TOUCH.decide) t.mode = "scroll";
   } else if (t.mode === "zoom") {
-    // Row M5: pinched all the way out, the picture goes back to its place
-    // and stays there for the rest of that pinch.
-    t.home = (t.home || t.zoom.scale > 1) && now.apart <= t.last.apart;
+    // Row M5: pinched all the way out from a real zoom, the picture goes
+    // back to its place and stays there while it is not zoomed again.
+    // Fingers that only waver at the whole size send it nowhere.
+    t.peak = Math.max(t.peak, t.zoom.scale);
     zoomBy(t.zoom, t.last, now, e.box);
-    t.home = t.home && t.zoom.scale === 1;
-    if (t.home) Object.assign(t.zoom, { x: 0, y: 0 });
+    if (t.peak > TOUCH.homeFrom && t.zoom.scale === 1) Object.assign(t.zoom, { x: 0, y: 0 });
   } else {
     // A picture of no size, as when it is hidden, has no shares to count.
     const s = shown(t.zoom, e.box);
@@ -160,15 +166,22 @@ function two(t, e) {
   if (t.mode !== "two") t.last = now;
 }
 
+// Where the button is let up: where the finger lifted if it dragged, and
+// where it went down if it only rolled a little, as a tapping finger does.
+function lifted(t, at) {
+  const far = Math.hypot(at.x - t.start.x, at.y - t.start.y) >= TOUCH.drag;
+  return t.dragging || far ? at : t.start;
+}
+
 function up(t, e, out) {
   const at = t.fingers.get(e.id);
   if (!at) return;
   // A lifting finger says where it lifted; one taken away does not, and
   // is let go where it was last seen.
   if (e.kind === "up") Object.assign(at, { x: e.x, y: e.y });
-  t.home = false;
   const paired = TWO.includes(t.mode) && t.pair.includes(e.id);
   if (paired) two(t, e);
+  t.peak = 0;
   t.fingers.delete(e.id);
   // A further finger that came and went during a zoom or a scroll.
   if (TWO.includes(t.mode) && !paired) return;
@@ -176,10 +189,10 @@ function up(t, e, out) {
     t.moveTo = null;
     if (e.kind === "up") {
       press(t, e, out);
-      release(t, at, e, out);
+      release(t, lifted(t, at), e, out);
     }
   } else if (e.id === t.first && t.mode === "pressed") {
-    release(t, at, e, out);
+    release(t, lifted(t, at), e, out);
   } else if (t.mode === "scroll") {
     owedScroll(t, out);
   }

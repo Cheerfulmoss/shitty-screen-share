@@ -12,6 +12,7 @@ const SAYS = {
   15: "Another phone is already connected",
   16: "Stopped: the computer did not understand this phone",
   17: "The program on the computer was closed",
+  18: "Too many requests just now. Wait a minute, then connect again",
 };
 const pass = document.getElementById("pass");
 const says = document.getElementById("says");
@@ -46,12 +47,24 @@ function say(text, ended = false) {
 // With the asking come four figures: typed at the computer after `allow`,
 // they say that it is this phone that is being let in, and no other.
 function status(code, figures) {
+  // An ending is the last word of a channel.
+  if (over) return;
   live = code === 3;
   if (code >= 10) over = true;
   let words = SAYS[code] || "The computer sent something this page does not know";
   if (code === 1 && figures.length === 2) {
     const four = String(figures[0] * 256 + figures[1]).padStart(4, "0");
     words = "At the computer, type: allow " + four;
+    // The figures are good for a minute, as the asking is at the
+    // computer. A phone cut off from it would not hear that they have
+    // run out, so the page lets them go by its own clock.
+    const asking = channel;
+    setTimeout(() => {
+      if (channel !== asking || says.textContent !== words) return;
+      over = true;
+      say("Nobody answered at the computer", true);
+      asking.close();
+    }, 60000);
   }
   if (!live) say(words, over);
 }
@@ -135,6 +148,7 @@ function open() {
   channel.binaryType = "arraybuffer";
   channel.onmessage = (message) => {
     heard = true;
+    messages += 1;
     const bytes = new Uint8Array(message.data);
     if (bytes[0] === 1) show(bytes.subarray(1));
     else if (bytes[0] === 2) status(bytes[1], bytes.subarray(2));
@@ -151,6 +165,29 @@ function open() {
   };
 }
 open();
+
+// A phone that was asleep or elsewhere may come back to a channel that has
+// died without a word, and a picture that will never change. So on coming
+// back the computer is asked for a part a hair short of the whole, which
+// it answers even of a still screen; three seconds without any message
+// then mean the channel is gone. (What is really in view is asked for
+// again by the fingers' script at its next turn.)
+let messages = 0;
+document.addEventListener("visibilitychange", () => {
+  // A page put away is told of no finger lifting, so all are let go.
+  if (document.hidden) happened("lost", {});
+  if (document.hidden || !live || channel.readyState !== 1) return;
+  const [before, asked] = [messages, channel];
+  asked.send(new Uint8Array([5, 0, 0, 0, 0, 0x27, 0x0f, 0x27, 0x10]).buffer);
+  fingers.asked = null;
+  setTimeout(() => {
+    if (messages !== before || channel !== asked || !live) return;
+    live = false;
+    over = true;
+    say("The connection to the computer closed", true);
+    asked.close();
+  }, 3000);
+});
 
 // A session that has ended can be asked for again from here. In open mode
 // this matters: the passphrase is in this page's memory and nowhere else
@@ -249,10 +286,6 @@ requestAnimationFrame(everyFrame);
 fitMark.addEventListener("click", () => {
   resetZoom(fingers);
   deliver([]);
-});
-// A page put away is told of no finger lifting, so all are let go.
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) happened("lost", {});
 });
 // Safari would otherwise zoom the page itself, whatever the page asks.
 document.addEventListener("gesturestart", (event) => event.preventDefault());

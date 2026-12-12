@@ -45,6 +45,13 @@ pub enum Line {
     Busy {
         peer: LanPeer,
     },
+    /// Open mode: `stop` shut the door to every phone; `open` opened it.
+    DoorShut,
+    DoorOpened,
+    /// Turned away: too many askings in a minute.
+    TooMany {
+        peer: LanPeer,
+    },
     /// Open mode after `stop`: turned away until `open` is typed.
     Shut {
         peer: LanPeer,
@@ -82,6 +89,9 @@ impl fmt::Display for Line {
             Line::PageServed { peer } => write!(f, "PAGE {}", peer.addr()),
             Line::Asked { peer } => write!(f, "ASKED {}", peer.addr()),
             Line::Busy { peer } => write!(f, "BUSY {} (another session is open)", peer.addr()),
+            Line::DoorShut => f.write_str("DOOR SHUT (no phone is let in until open is typed)"),
+            Line::DoorOpened => f.write_str("DOOR OPENED (phones with the passphrase are let in)"),
+            Line::TooMany { peer } => write!(f, "TOO MANY {} (askings this minute)", peer.addr()),
             Line::Shut { peer } => write!(f, "SHUT {} (stopped here until opened)", peer.addr()),
             Line::Allowed { peer, by_phrase: false } => write!(f, "ALLOWED {}", peer.addr()),
             Line::Allowed { peer, by_phrase: true } => {

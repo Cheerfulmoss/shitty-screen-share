@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="viewport"
+  content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0a14">
 <title>Screen share</title>
 <style>
@@ -21,7 +22,8 @@
   @keyframes turn { to { --turn: 360deg; } }
   /* The foil turns from here: its colours are worked out where --foil is
      set, on the root, so that is where --turn has to change. */
-  html { animation: turn 16s linear infinite; }
+  html { animation: turn 16s linear infinite; overflow: hidden; overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   html, body { margin: 0; height: 100%; background: var(--ink); color: #f4f1ff;
     font: 1.05rem/1.45 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
   body { display: grid; place-items: center; overflow: hidden;
@@ -30,7 +32,7 @@
       radial-gradient(50vmax 40vmax at -10% 110%, rgba(125, 249, 255, .14), transparent 70%),
       var(--ink); }
   #pass { position: relative; isolation: isolate; box-sizing: border-box;
-    width: min(82vw, 21rem); aspect-ratio: 5 / 7; padding: 1.5rem;
+    width: min(82vw, 21rem, 66vh); aspect-ratio: 5 / 7; padding: 1.5rem;
     display: flex; flex-direction: column; justify-content: flex-end;
     clip-path: var(--cut); }
   #pass::before { content: ""; position: absolute; inset: 0; z-index: -2;
@@ -68,10 +70,10 @@
     clip-path: polygon(0 .6rem, .6rem 0, 100% 0, 100% calc(100% - .6rem),
       calc(100% - .6rem) 100%, 0 100%); }
   #fit, #mode { position: fixed; bottom: calc(1.4rem + env(safe-area-inset-bottom)); }
-  #fit { right: 1.4rem; }
+  #fit { right: calc(1.4rem + env(safe-area-inset-right)); }
   /* What the fingers do, as a switch of two pictures: the pointer's arrow
      and the four arrows of moving. The one in use is cut out dark. */
-  #mode { left: 1.4rem; display: flex; gap: .3rem; padding: .35rem .6rem .35rem .4rem; }
+  #mode { left: calc(1.4rem + env(safe-area-inset-left)); display: flex; gap: .3rem; padding: .35rem .6rem .35rem .4rem; }
   #mode svg { width: 1.5rem; height: 1.5rem; padding: .45rem; fill: currentColor;
     opacity: .5; pointer-events: none; }
   #mode[aria-pressed="false"] .points, #mode[aria-pressed="true"] .moves {

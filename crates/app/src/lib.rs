@@ -109,8 +109,8 @@ pub fn run(mut parts: Parts) -> io::Result<()> {
         for_signals.ahead(Message::Core(Event::Typed(Word::Quit)));
     };
     (parts.when_asked_to_stop)(Box::new(quit))?;
-    if parts.phrase.is_some() {
-        start::ask_desktop_now(&mut *parts.desktop, &stopped)?;
+    if parts.phrase.is_some() && !start::ask_desktop_now(&mut *parts.desktop, &stopped)? {
+        return Ok(());
     }
     let phrase = parts.phrase.clone();
     let mut running = Running {
@@ -127,8 +127,8 @@ pub fn run(mut parts: Parts) -> io::Result<()> {
     };
     running.greet(parts.phrase.as_ref(), parts.qr)?;
     feed(&inbox, parts.typed, parts.tick_every);
-    let desk = if parts.phrase.is_some() { Desk::for_open_mode() } else { Desk::new() };
-    let desk = desk.with_codes(parts.code_seed);
+    let seed = parts.code_seed;
+    let desk = if parts.phrase.is_some() { Desk::for_open_mode(seed) } else { Desk::new(seed) };
     running.serve(desk, &inbox, &*parts.clock)
 }
 
@@ -238,6 +238,9 @@ impl Running {
             Action::Show(shown) => self.show(&wording(shown)),
             Action::Tell { conn, message } => self.door.tell(conn, message),
             Action::HangUp { conn } => self.door.hang_up(conn),
+            // With no record there is to be no session: the program is
+            // already on its way out.
+            Action::OpenDesktop { .. } if self.record_gone => {}
             Action::OpenDesktop { session } => self.open_desktop(session),
             Action::CloseDesktop { session } => self.close_desktop(session),
             Action::Apply(input) => self.apply(input),
