@@ -198,7 +198,7 @@ fn sampled(rows: &[u8], row_length: usize, from: (u32, u32, u32, u32), to: (u32,
     let mut pixels = vec![0u8; width as usize * height as usize * 4];
     for (y, row) in pixels.chunks_exact_mut(width as usize * 4).enumerate() {
         let upper = (top as usize + nearest(y as u32, high, height)) * row_length;
-        for (pixel, &column) in row.chunks_exact_mut(4).zip(&columns) {
+        for (pixel, &column) in row.as_chunks_mut::<4>().0.iter_mut().zip(&columns) {
             let at = upper + column;
             if mean {
                 let below = at + row_length;
