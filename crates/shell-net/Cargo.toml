@@ -13,4 +13,5 @@ rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs
 aws-lc-rs = "1.20"
 
 [dev-dependencies]
+sss-test-phone = { path = "../test-phone" }
 sss-core = { path = "../core", features = ["test-peers"] }

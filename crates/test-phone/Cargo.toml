@@ -1,0 +1,13 @@
+[package]
+name = "sss-test-phone"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# A stand-in for the phone's browser, used only by tests. It is the one
+# place that opens outgoing connections, and no shipped part depends on it.
+[dependencies]
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std"] }

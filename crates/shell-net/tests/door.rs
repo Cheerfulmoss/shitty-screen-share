@@ -7,7 +7,7 @@ use std::io::{Read, Write};
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::{Duration, Instant};
 
-use common::{loopback, open, read_frame, read_to_close, send_message};
+use common::{loopback, open};
 use sss_core::channel::base64;
 use sss_core::console::Word;
 use sss_core::desk::Desk;
@@ -16,6 +16,7 @@ use sss_core::request::Bad;
 use sss_core::signal::{Action, Event, Moment};
 use sss_core::tuning::{CONNECTIONS_MAX, HEAD_MAX, HEAD_WAIT};
 use sss_shell_net::Door;
+use sss_test_phone::{read_frame, read_to_close, send_message};
 
 const LOCAL: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
 

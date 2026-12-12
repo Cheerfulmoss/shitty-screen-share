@@ -18,3 +18,7 @@ sss-practice = { path = "../practice" }
 # Builds a program that also answers this computer itself, for testing on one
 # machine. Never on by default (design 00, row W8).
 test-peers = ["sss-core/test-peers"]
+
+[dev-dependencies]
+sss-core = { path = "../core", features = ["test-peers"] }
+sss-test-phone = { path = "../test-phone" }

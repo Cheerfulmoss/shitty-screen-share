@@ -184,6 +184,7 @@ dependencies = [
  "sss-shell-console",
  "sss-shell-jpeg",
  "sss-shell-net",
+ "sss-test-phone",
 ]
 
 [[package]]
@@ -225,6 +226,14 @@ dependencies = [
  "aws-lc-rs",
  "rustls",
  "sss-core",
+ "sss-test-phone",
+]
+
+[[package]]
+name = "sss-test-phone"
+version = "0.1.0"
+dependencies = [
+ "rustls",
 ]
 
 [[package]]
