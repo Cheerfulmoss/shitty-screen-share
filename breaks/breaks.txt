@@ -1862,14 +1862,14 @@ put:   zoomGain: 1,
 test: sss-core touch_js a_pinch_zooms_about_the_middle_of_the_fingers
 
 file: crates/core/src/view.js
-find:   if (scale === 1 && zoom.scale > 1) Object.assign(zoom, { x: 0, y: 0 });
-put:   if (scale === 1 && zoom.scale > 9) Object.assign(zoom, { x: 0, y: 0 });
+find:   if (scale === 1 && change < 1) Object.assign(zoom, { x: 0, y: 0 });
+put:   if (scale === 1 && change < 0) Object.assign(zoom, { x: 0, y: 0 });
 test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
 
 file: crates/core/src/view.js
-find:   if (scale === 1 && zoom.scale > 1) Object.assign(zoom, { x: 0, y: 0 });
-put:   if (scale === 1) Object.assign(zoom, { x: 0, y: 0 });
-test: sss-core touch_js in_the_mode_for_moving_fingers_move_the_picture_and_send_nothing
+find:   if (scale === 1 && change < 1) Object.assign(zoom, { x: 0, y: 0 });
+put:   if (scale === 1 && change < 1 && zoom.scale > 1) Object.assign(zoom, { x: 0, y: 0 });
+test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
 
 file: crates/core/src/page.js
 find: const MARKS = [fitMark, againMark, modeMark];

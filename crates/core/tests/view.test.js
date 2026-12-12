@@ -55,7 +55,11 @@ const cases = {
     // Pinched all the way out, the picture is back where it belongs, even
     // if the fingers' middle was off to one side.
     p.t.zoom = { scale: 1.5, x: 150, y: 20 };
-    twoFingers(p, [[[1, 190, 400], [2, 210, 400]], [[1, 199, 400], [2, 201, 400]]]);
+    const out = [
+      [[1, 195, 400], [2, 205, 400]],
+      [[1, 239, 400], [2, 241, 400]],
+    ];
+    twoFingers(p, out, [190, 400], [210, 400]);
     assert.deepEqual(p.t.zoom, { scale: 1, x: 0, y: 0 });
     p.t.zoom.scale = 3;
     resetZoom(p.t);
