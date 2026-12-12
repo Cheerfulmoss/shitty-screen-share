@@ -49,7 +49,7 @@ waits.
 | Row | Promise |
 | --- | --- |
 | C1 | From Asked to Ended, the console shows the session with the phone's address and its state. |
-| C2 | `stop`, Ctrl+C, the phone closing the page, or KDE ending the share each move Live to Ended. |
+| C2 | `stop`, `quit`, the phone closing the page, or KDE ending the share each move Live to Ended. Ctrl+C is open question D1.8. |
 | C3 | Ended means: the desktop session is closed first, so KDE itself takes away the screen and the input; then the connection is closed. |
 | C4 | After Ended, no frame is sent and no input applied, even if one was already on its way. |
 
@@ -130,6 +130,35 @@ Changes made while building, by the lead:
   opened from this program's own page. Both close doors that a hostile web page open on
   the phone could otherwise knock on.
 
+## Changes after the audit (2026-12-12, rulings log A1)
+
+Rows added or sharpened. Each has its test and its break.
+
+| Row | Promise |
+| --- | --- |
+| A6 | The network served has a prefix of 8 to 32, so it cannot reach across several private ranges. |
+| C5 | When what is typed on the computer comes to an end (the terminal closes, or there never was one), that counts as `quit`: with no keyboard nobody could stop a session. |
+| C6 | `quit` tells the phone, then the door shuts for good; nothing is sent or answered afterwards. |
+| C4 | Sharpened: a picture already waiting for a slow phone is thrown away when a later status is sent, so no picture can follow the ending. |
+| E5 | Sharpened: the limit holds in any one second, not in seconds counted from fixed marks. |
+| E7 | A phone that breaks the channel's framing is still told why (status 16) before the door closes. |
+| E8 | The whole request head must arrive within 5 seconds, however it is sent: a byte at a time earns no extra time. |
+| G4 | Every refusal at the door is recorded, including a connection that sent nothing, too slowly, or not HTTPS. |
+| G5 | Record lines that anyone on the network can cause without approval are rationed to 60 a minute; the rest are counted in one line at the start of the next minute. A session's own lines (allowed, live, ended) are never rationed. |
+| N1 | One address may hold 3 connections at once, within the 8 in all. A place is given back however its connection ends. |
+
+Known limits, accepted for now:
+
+- A device that takes several addresses on the network can still hold all 8 places.
+  Stopping that needs approval before the first byte, which the design does not have.
+- If the console's output is not being read (the program piped into something that has
+  stopped reading), the program stands still: nothing is shown, so nothing moves, and
+  `quit` does not get through. It fails closed, but it is a hang.
+- A request before Live that is of the wrong shape is only counted (B4), not ended
+  (E3). The lead reads B4 as "nothing from the phone is looked at before Live".
+- The record is rationed, not capped: under a constant attack it grows by about
+  10 KB a minute.
+
 ## What cannot be tested in the workspace
 
 Everything in `shell-desktop`: that KDE's dialog appears, that frames arrive, that the
@@ -166,4 +195,10 @@ login. Lower delay through a video codec.
 - **D1.7 The channel's opening handshake needs a SHA-1 sum.** Taken from `aws-lc-rs`,
   which `rustls` already brings in, and kept inside `shell-net`; `core` only checks
   the request and is handed the sum.
+- **D1.8 Ctrl+C.** Rows C2 and G3 promise that Ctrl+C ends a session like `stop` does,
+  with its line in the record. Today Ctrl+C kills the program outright: the phone is
+  cut off and the screen share dies with the program, but no ENDED line is written
+  and the phone is not told why. Catching Ctrl+C needs either one more library
+  (`signal-hook`, to be checked) or `unsafe` code, which row W10 forbids. Lean: take
+  the library with the KDE step. Until ruled, `stop` and `quit` are the clean ways out.
 - **D1.5 What the tool is called on the command line.** Lean: `shitty-screen-share`.

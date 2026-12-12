@@ -40,15 +40,17 @@ Following principle 1, each law is first a shape in the code, and only then a te
 
 | Law | The shape that makes it impossible |
 | --- | --- |
-| L1 | Request handling takes a `LanPeer`. The only way to make one is the address check. The program holds no code that opens an outgoing connection. |
-| L2 | Sending a frame and applying an input both take a `Live` session value. The only way to make one is the approval step on the computer. |
-| L3 | A `Live` session cannot exist without its line on the console; ending it there drops the value and closes the desktop session. |
-| L4 | File access exists in one module, which can name only the program's own files (see the reading below). No other module may use the file system. |
-| L5 | A frame is a type with no way to turn into bytes on disk; the file module does not accept it. |
+| L1 | Request handling takes a `LanPeer`. The only way to make one is the address check. No shipped part names anything that opens an outgoing connection. |
+| L2 | A picture reaches the phone only as an `Outgoing`, and an input reaches the pointer only as a `PassedInput`. Only the desk can make either, and it makes them only for a live session, which exists only after `allow` is typed and the desktop has said yes. |
+| L3 | Every change of a session's stage comes out of the desk together with the line that shows it on the console. When the keyboard goes away, the session is ended. This law is kept by tests more than by shape. |
+| L4 | File access exists in one module, which can name only the program's own three files. No other part may name the file system. |
+| L5 | A frame is a type with no way to turn into bytes on disk; the file module takes only record lines. |
 
 Ruled reading of L4 (R7): the program keeps three files of its own, in one folder of
 its own: its HTTPS certificate, the key for it, and its log. L4 means "never reads,
-writes or sends any file but those three".
+writes or sends any file but those three". It runs two commands to do its work:
+`openssl`, which writes the certificate and key, and `ip`, which lists the computer's
+networks.
 
 ## The record (R7)
 

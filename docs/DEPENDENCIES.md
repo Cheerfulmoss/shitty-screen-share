@@ -1,9 +1,9 @@
 # Outside libraries
 
 The one home for every dependency (ruling R4: "check them before use, also if they're
-used thinly then they may not be required"). Nothing is in use yet: this is the check
-done before the first design. A library moves to "In use" only with the step that first
-needs it.
+used thinly then they may not be required"). "In use", at the end, is what the program
+is built from today. "Proposed" is the check made before the first design; a library
+moves to "In use" only with the step that first needs it.
 
 ## How a library is checked
 
@@ -20,7 +20,7 @@ versions, licences and dates; `cargo tree` in an empty project for counts; a fre
 clone of `rustsec/advisory-db` for advisories. Not done: reading the source of any of
 them, and building any of them.
 
-## Proposed (not ruled, not yet used)
+## Proposed, as first checked (two of these are now in use, one was replaced)
 
 | Library | For | Version | Crates | Licence | Newest release | Advisories |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -48,7 +48,7 @@ Notes:
 
 - `ring` (under `rustls`) is marked in RustSec as "security maintenance only"
   (RUSTSEC-2025-0007, informational). The other back end, `aws-lc-rs`, needs a C build
-  with more tooling. Lean: `ring`, revisit if it stops getting fixes.
+  with more tooling. This lean was overturned while building: see "In use".
 
 ## Checked and not taken
 
