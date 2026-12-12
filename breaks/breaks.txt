@@ -1816,3 +1816,25 @@ file: crates/shell-console/src/wording.rs
 find: Stage::LetIn => "let in by its passphrase (open mode).",
 put: Stage::LetIn => "approved. Now answer the screen-sharing question on this computer.",
 test: sss-shell-console console each_stage_has_its_own_words
+
+# --- After the audit of design 05.
+
+file: crates/shell-net/src/lib.rs
+find: SystemRandom::new().fill(&mut bytes).map_err(unusable)?;
+put: let _ = (SystemRandom::new(), unusable as fn(aws_lc_rs::error::Unspecified) -> io::Error);
+test: sss-shell-net door the_numbers_for_a_passphrase_are_random
+
+file: crates/shell-net/src/lib.rs
+find: Ok(std::array::from_fn(|n| u16::from_be_bytes([bytes[2 * n], bytes[2 * n + 1]])))
+put: Ok(std::array::from_fn(|n| u16::from_be_bytes([0, bytes[2 * n + 1]])))
+test: sss-shell-net door the_numbers_for_a_passphrase_are_random
+
+file: crates/app/src/start.rs
+find: let needed = "open mode needs the screen shared from the start";
+put: let needed = "open mode needs the screen shared from the start";<NL>    let _ = |p: &sss_core::phrase::Phrase| println!("{}", p.words());
+test: sss-walls walls w13_open_mode_has_one_way_in_and_the_passphrase_one_way_out
+
+file: crates/shell-net/src/conn.rs
+find: let give_up = Instant::now() + HEAD_WAIT;
+put: let give_up = Instant::now() + HEAD_WAIT;<NL>    let _ = sss_core::desk::Desk::for_open_mode();
+test: sss-walls walls w13_open_mode_has_one_way_in_and_the_passphrase_one_way_out

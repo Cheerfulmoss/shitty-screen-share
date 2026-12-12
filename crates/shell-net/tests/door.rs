@@ -17,6 +17,7 @@ use sss_core::request::Bad;
 use sss_core::signal::{Action, Event, Moment};
 use sss_core::tuning::{CONNECTIONS_PER_ADDRESS, HEAD_MAX, HEAD_WAIT, PHONE_SILENCE_MAX};
 use sss_shell_net::Door;
+use sss_shell_net::random_numbers;
 use sss_test_phone::{
     ask, channel_at, channel_request, page_request, read_any_frame, read_frame, read_to_close,
     send_message,
@@ -340,4 +341,22 @@ fn in_open_mode_nothing_is_said_without_the_passphrase() {
     assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::Host, .. }));
     let _phone = channel_at(&host, &fixture.certificate, &format!("/{words}/channel"));
     assert!(matches!(fixture.next_event(), Event::Ask { .. }));
+}
+
+// Design 05, row O2: the numbers a passphrase is drawn from come from the
+// system's randomness: they differ from one asking to the next, and every
+// one of the sixteen bits of a number is sometimes set and sometimes not,
+// so that all 2,048 words can be drawn.
+// BREAK: the passphrase is the same at every start, or drawn from few words.
+#[test]
+fn the_numbers_for_a_passphrase_are_random() {
+    let draws: Vec<[u16; 6]> = (0..200).map(|_| random_numbers().unwrap()).collect();
+    let all: Vec<u16> = draws.iter().flatten().copied().collect();
+    let (ever_set, ever_unset) =
+        all.iter().fold((0u16, 0u16), |(set, unset), n| (set | n, unset | !n));
+    assert_eq!((ever_set, ever_unset), (u16::MAX, u16::MAX));
+    let mut distinct = draws.clone();
+    distinct.sort();
+    distinct.dedup();
+    assert_eq!(distinct.len(), draws.len(), "two draws of six numbers were the same");
 }

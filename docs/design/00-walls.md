@@ -63,6 +63,7 @@ everything else, so the whole flow from phone to pointer is tested without a des
 | W10 | `unsafe` code is forbidden in every part. |
 | W11 | Only the console's two files that run `openssl` and `ip` may start another program. (L1, L4, L5) |
 | W12 | A part's code is all in its own `src`: nothing is pulled in from another place, and nothing runs at build time. A part is built only from this project's other parts, by their folders under `crates`, and the project's own manifest swaps no library for another. The other walls read `src`, so this is what makes them complete. |
+| W13 | Open mode has one way in and the passphrase one way out: the passphrase is made only in the program's entry, its words are given out only where the console is greeted, once, and a desk for open mode is made only in the program's loop. (L2; design 05, rows O1 and O2) |
 
 These tests walk the real source and manifests. They carry no allow-lists: W3's "one
 file module" is found by its place in the tree, not by a list of excused names.

@@ -513,3 +513,34 @@ sharper; the page has tests of its own against a stand-in browser; the survivors
 each caught by a test. Not done: the reviewer's advice to carry "show this part" as
 its own action and not through the hands. The fixes have not been read by a third
 reviewer, and nothing of this step has run on KDE or an iPhone.
+
+## A8. Audit and code review of open mode (design 05)
+When: 2026-12-12, around midnight.
+
+KDE's part of open mode (one share kept for the whole run) cannot be run here.
+
+- The auditor tried to get in without the six words and could not. Some forty ways
+  of asking without the exact passphrase each got no HTTP at all; with the passphrase
+  the program was as strict as ever. Timing over 36,000 askings told a wrong
+  passphrase that shares 0, 1, 10, 20 or all but one of its first letters apart from
+  nothing. 200 starts gave 200 different passphrases, spread over the whole list. The
+  passphrase was in no file, not in the record, not in the program's arguments. A
+  peer outside the home network is turned away before any of this (law L1). What it
+  found: the function that draws the random numbers had no test (two breaks
+  survived: a constant passphrase, and one drawn from 256 words); no wall said where
+  the passphrase may be given out; and a request too long, too slow or broken off
+  was still answered "400" without the passphrase.
+- The code reviewer found the same "400", and besides: on a kept share a held
+  button could stay down if the frames stopped mid-press; after a session ended
+  there was no way back in from the phone without the six words, which are on the
+  computer's console; an address with a stroke at its end loaded the page but could
+  not connect; the console's words spoke of a question to answer and of allow and
+  deny.
+
+Fixed: all of these. The "400" was found and fixed by the lead while the reviewers
+were at work. New: wall W13; a "Connect again" on the page; a test of the random
+numbers. Left as it is: no lock-out after wrong passphrases (it would only let
+someone lock the owner out; guessing is hopeless at one in 2 to the 66th); sessions
+by a passphrase-holder are not rationed in the record. Unknown until the owner tries
+it: whether KDE hands over the frames a second time within one share (row O7). The
+fixes have not been read by a third reviewer.

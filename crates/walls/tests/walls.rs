@@ -291,6 +291,28 @@ fn w9_only_the_desk_mints_messages_and_inputs() {
     assert_eq!(holding("core", &open, |file| file == desk || file == outgoing).len(), 0);
 }
 
+// Row W13: open mode has one way in and the passphrase one way out. The
+// passphrase is made in the program's entry and nowhere else; its words
+// are given out where the console is greeted and nowhere else; a desk for
+// open mode is made in the program's loop and nowhere else.
+// BREAK: the passphrase is printed, recorded or sent from somewhere else,
+// or open mode is switched on from a second place.
+#[test]
+fn w13_open_mode_has_one_way_in_and_the_passphrase_one_way_out() {
+    let app = root().join("crates/app/src/lib.rs");
+    let entry = root().join("crates/app/src/main.rs");
+    let phrase = root().join("crates/core/src/phrase.rs");
+    for part in SHIPPED {
+        let none = Vec::<String>::new();
+        assert_eq!(holding(part, &[".words()", "Phrase::words"], |file| file == app), none);
+        assert_eq!(holding(part, &["Desk::for_open_mode("], |file| file == app), none);
+        assert_eq!(holding(part, &["Phrase::from_numbers("], |file| file == entry), none);
+        assert_eq!(holding(part, &["Phrase("], |file| file == phrase), none);
+    }
+    let said = code_only(&read(&app)).matches(".words()").count();
+    assert_eq!(said, 1, "the passphrase's words are given out more than once");
+}
+
 // Row W10: no part may use `unsafe`.
 // BREAK: a part opts out of the workspace's lints.
 #[test]
