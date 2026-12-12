@@ -387,3 +387,23 @@ So: the KDE part has now run on the owner's desktop and works. Asked for next: z
 the picture on the phone, and scrolling the computer with a two-finger drag. The
 owner did not say which of the things listed to watch for (tray stop, phone locked,
 sluggish computer) were tried.
+
+## R12. Zoom and scroll
+When: 2026-12-12, after 20:16.
+
+Asked for in O4. The lead then asked three questions, each with choices; the owner
+picked, in the choices' own words:
+
+- "Once zoomed in, how should you move the zoomed view around?": "Pinch-drag plus
+  edges": moving two fingers while pinching slides the view, and the view also slides
+  by itself when a finger or drag nears the edge.
+- "Which way should a two-finger drag scroll the computer?": "Like a phone": the page
+  follows your fingers.
+- "A second finger can only be told from a tap if the click waits a moment (about a
+  twentieth of a second, or until the finger moves or lifts). Is that small delay on
+  every press acceptable?": "Yes, delay it".
+
+Reading (lead): design 03 is to be written on these and built without a further
+ruling, as the owner asked for both features outright. Zoom happens on the phone only
+and changes nothing the computer does. Scroll is a new, fourth kind of input, and
+rows E6 and K9 ("one of three kinds") change to say so.
