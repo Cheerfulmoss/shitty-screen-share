@@ -101,6 +101,12 @@ pub const DESKTOP_ANSWER_WAIT: Duration = Duration::from_secs(10);
 /// leaves the Wi-Fi says nothing; only its silence shows.
 pub const PING_EVERY: Duration = Duration::from_secs(2);
 
+/// How long a picture may go unanswered before the next is sent anyway.
+/// After each picture the phone is asked whether it has it, and no other
+/// picture is sent until it says so: on slow Wi-Fi the phone then gets
+/// fewer pictures, each of them new, and not a queue of old ones.
+pub const PICTURE_UNANSWERED_MAX: Duration = Duration::from_millis(500);
+
 /// How long the phone may stay silent before it counts as gone. Three
 /// questions go unanswered in this time.
 pub const PHONE_SILENCE_MAX: Duration = Duration::from_secs(6);

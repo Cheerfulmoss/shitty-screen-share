@@ -30,10 +30,14 @@ impl Mailbox {
         }
     }
 
-    /// Mutates: takes everything waiting, statuses first, in order.
-    pub fn take_all(&mut self) -> Vec<Outgoing> {
+    /// Mutates: takes what is waiting, statuses first, in order. The
+    /// picture is taken only `with_picture`; otherwise it goes on waiting,
+    /// to be replaced by any newer one.
+    pub fn take(&mut self, with_picture: bool) -> Vec<Outgoing> {
         let mut all = std::mem::take(&mut self.statuses);
-        all.extend(self.picture.take());
+        if with_picture {
+            all.extend(self.picture.take());
+        }
         all
     }
 }

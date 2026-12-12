@@ -44,7 +44,7 @@ fn every_status_waits_but_only_the_newest_picture() {
     for message in messages() {
         mailbox.put(message);
     }
-    let waiting: Vec<Vec<u8>> = mailbox.take_all().iter().map(|m| m.bytes().to_vec()).collect();
+    let waiting: Vec<Vec<u8>> = mailbox.take(true).iter().map(|m| m.bytes().to_vec()).collect();
     assert_eq!(
         waiting,
         [
@@ -54,7 +54,7 @@ fn every_status_waits_but_only_the_newest_picture() {
             vec![1, 0, 0, 0, 0, 0x27, 0x10, 0x27, 0x10, 0xFF, 0xD8, 3]
         ]
     );
-    assert!(mailbox.take_all().is_empty());
+    assert!(mailbox.take(true).is_empty());
 }
 
 // Row C4: once the phone is told the session has ended, a picture that was
@@ -67,9 +67,11 @@ fn a_status_throws_away_the_picture_waiting_before_it() {
     let mut mailbox = Mailbox::default();
     mailbox.put(picture.clone());
     mailbox.put(live);
-    let waiting: Vec<Vec<u8>> = mailbox.take_all().iter().map(|m| m.bytes().to_vec()).collect();
+    let waiting: Vec<Vec<u8>> = mailbox.take(true).iter().map(|m| m.bytes().to_vec()).collect();
     assert_eq!(waiting, [vec![2, 3]]);
-    // A picture that comes after the status is kept as usual.
+    // A picture that comes after the status is kept as usual, and goes
+    // on waiting while pictures are not being taken.
     mailbox.put(picture);
-    assert_eq!(mailbox.take_all().len(), 1);
+    assert!(mailbox.take(false).is_empty());
+    assert_eq!(mailbox.take(true).len(), 1);
 }

@@ -13,7 +13,7 @@ use sss_core::desk::PassedInput;
 use sss_core::desktop::{Declined, Desktop, Hands, Opened, Screen, ScreenOver, Withdrawal};
 use sss_core::frame::{Frame, Layout};
 use sss_core::tuning::FRAMES_PER_SECOND;
-use sss_test_phone::{Phone, read_frame, send_message};
+use sss_test_phone::{Phone, read_any_frame, read_frame, send_message};
 
 /// What the test can see of the watched desktop, and tell it to do.
 #[derive(Default)]
@@ -169,6 +169,23 @@ fn pictures_come_no_faster_than_the_limit() {
         count += 1;
     }
     assert!((18..=33).contains(&count), "{count} pictures in one second");
+    program.quit();
+}
+
+// A phone that does not say it has a picture is sent the next only after
+// half a second: on slow Wi-Fi pictures must not queue up unseen. This
+// phone answers nothing, and gets two or three in 1.2 seconds, not 36.
+// BREAK: pictures are sent whether or not the phone has taken the last.
+#[test]
+fn a_phone_that_has_not_answered_is_sent_no_further_picture() {
+    let program = start_with("no-pong", Box::new(Watched(Arc::default())), 1);
+    let mut phone = go_live(&program);
+    let (began, mut count) = (Instant::now(), 0);
+    while began.elapsed() < Duration::from_millis(1200) {
+        let (kind, payload) = read_any_frame(&mut phone);
+        count += usize::from(kind == 2 && payload[0] == 1);
+    }
+    assert!((2..=4).contains(&count), "{count} pictures in 1.2 seconds");
     program.quit();
 }
 

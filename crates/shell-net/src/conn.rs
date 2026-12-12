@@ -11,7 +11,9 @@ use sss_core::channel::{self, FromPhone, Pulse};
 use sss_core::peer::LanPeer;
 use sss_core::request::{self, Bad, ChannelKey, Request};
 use sss_core::signal::{ConnId, Event};
-use sss_core::tuning::{HEAD_MAX, HEAD_WAIT, LAST_WORDS_WAIT, LOOK_AGAIN, WRITE_WAIT};
+use sss_core::tuning::{
+    HEAD_MAX, HEAD_WAIT, LAST_WORDS_WAIT, LOOK_AGAIN, PICTURE_UNANSWERED_MAX, WRITE_WAIT,
+};
 
 use crate::mailbox::Mailbox;
 use crate::{Phone, Shared, lock};
@@ -178,6 +180,8 @@ fn talk(
 ) -> io::Result<()> {
     let mut chunk = [0u8; 2048];
     let (mut heard, mut asked) = (Instant::now(), Instant::now());
+    // When the last picture went, until the phone has said it has it.
+    let mut unanswered: Option<Instant> = None;
     loop {
         if shared.shut.load(Ordering::SeqCst) {
             return Ok(());
@@ -185,11 +189,14 @@ fn talk(
         // Looked at before the mailbox: whoever hangs up has already put
         // the last message in, so it is still sent.
         let hanging_up = phone.hang_up.load(Ordering::SeqCst);
-        send_waiting(tls, &phone.mailbox)?;
+        let free = unanswered.is_none_or(|sent| sent.elapsed() >= PICTURE_UNANSWERED_MAX);
+        if send_waiting(tls, &phone.mailbox, free || hanging_up)? {
+            unanswered = Some(Instant::now());
+        }
         if hanging_up {
             return tls.write_all(&channel::close());
         }
-        match hear(tls, &mut got, conn, shared)? {
+        match hear(tls, &mut got, conn, shared, &mut unanswered)? {
             Heard::Carry => {}
             Heard::Closed => return tls.write_all(&channel::close()),
             Heard::Broken => return last_words(tls, phone),
@@ -232,7 +239,13 @@ enum Heard {
 }
 
 /// Hands on every whole frame that has arrived.
-fn hear(tls: &mut Tls, got: &mut Vec<u8>, conn: ConnId, shared: &Shared) -> io::Result<Heard> {
+fn hear(
+    tls: &mut Tls,
+    got: &mut Vec<u8>,
+    conn: ConnId,
+    shared: &Shared,
+    unanswered: &mut Option<Instant>,
+) -> io::Result<Heard> {
     loop {
         let (frame, used) = match channel::take(got) {
             Ok(Some(taken)) => taken,
@@ -246,18 +259,32 @@ fn hear(tls: &mut Tls, got: &mut Vec<u8>, conn: ConnId, shared: &Shared) -> io::
         match frame {
             FromPhone::Message(bytes) => (shared.report)(Event::FromPhone { conn, bytes }),
             FromPhone::Ping(payload) => tls.write_all(&channel::pong(&payload))?,
-            FromPhone::Pong => {}
+            FromPhone::Pong => *unanswered = None,
             FromPhone::Close => return Ok(Heard::Closed),
         }
     }
 }
 
-fn send_waiting(tls: &mut Tls, mailbox: &std::sync::Mutex<Mailbox>) -> io::Result<()> {
-    let waiting = lock(mailbox).take_all();
+/// Sends what is waiting, a picture only `with_picture`. After a picture
+/// the phone is asked whether it has it; says whether one was sent.
+fn send_waiting(
+    tls: &mut Tls,
+    mailbox: &std::sync::Mutex<Mailbox>,
+    with_picture: bool,
+) -> io::Result<bool> {
+    let waiting = lock(mailbox).take(with_picture);
+    let mut pictured = false;
     for message in &waiting {
         tls.write_all(&channel::message(message.bytes()))?;
+        pictured |= message.is_picture();
     }
-    if waiting.is_empty() { Ok(()) } else { tls.flush() }
+    if pictured {
+        tls.write_all(&channel::ping())?;
+    }
+    if !waiting.is_empty() {
+        tls.flush()?;
+    }
+    Ok(pictured)
 }
 
 /// After the phone has broken the framing: reads nothing more from it,
@@ -268,6 +295,6 @@ fn last_words(tls: &mut Tls, phone: &Phone) -> io::Result<()> {
     while !phone.hang_up.load(Ordering::SeqCst) && Instant::now() < give_up {
         std::thread::sleep(LOOK_AGAIN);
     }
-    send_waiting(tls, &phone.mailbox)?;
+    send_waiting(tls, &phone.mailbox, true)?;
     tls.write_all(&channel::close())
 }
