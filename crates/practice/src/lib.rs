@@ -1,1 +1,116 @@
+//! A practice desktop: a drawn test card in place of the real screen, and
+//! a dot in place of the real pointer. It lets the whole path from phone
+//! to pointer be tried without KDE. It touches nothing on the computer.
 
+use std::sync::{Arc, Mutex};
+
+use sss_core::desk::PassedInput;
+use sss_core::desktop::{Declined, Desktop, Hands, Opened, Screen};
+use sss_core::frame::{Frame, Layout};
+use sss_core::input::InputEvent;
+
+/// The test card's size in pixels.
+pub const WIDTH: u32 = 960;
+pub const HEIGHT: u32 = 540;
+
+/// Where the dot is and whether it is held down. `None` once closed.
+type Shared = Arc<Mutex<Option<Dot>>>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Dot {
+    pub x: u32,
+    pub y: u32,
+    pub down: bool,
+}
+
+#[derive(Debug, Default)]
+pub struct PracticeDesktop;
+
+impl Desktop for PracticeDesktop {
+    /// Always says yes at once: there is nobody to ask.
+    fn open(&mut self) -> Result<Opened, Declined> {
+        let dot = Dot {
+            x: WIDTH / 2,
+            y: HEIGHT / 2,
+            down: false,
+        };
+        let shared: Shared = Arc::new(Mutex::new(Some(dot)));
+        Ok(Opened {
+            screen: Box::new(PracticeScreen(shared.clone())),
+            hands: Box::new(PracticeHands(shared)),
+        })
+    }
+}
+
+struct PracticeScreen(Shared);
+
+impl Screen for PracticeScreen {
+    fn next_frame(&mut self) -> Option<Frame> {
+        let dot = (*self.0.lock().ok()?)?;
+        Some(draw(dot))
+    }
+}
+
+struct PracticeHands(Shared);
+
+impl Hands for PracticeHands {
+    fn apply(&mut self, input: PassedInput) {
+        let Ok(mut shared) = self.0.lock() else {
+            return;
+        };
+        let Some(dot) = shared.as_mut() else { return };
+        *dot = moved(*dot, input.event());
+    }
+
+    fn close(self: Box<Self>) {
+        if let Ok(mut shared) = self.0.lock() {
+            *shared = None;
+        }
+    }
+}
+
+/// Where the dot is after one input. Pure.
+pub fn moved(dot: Dot, event: InputEvent) -> Dot {
+    let (point, down) = match event {
+        InputEvent::MoveTo(point) => (point, dot.down),
+        InputEvent::Press(point) => (point, true),
+        InputEvent::Release(point) => (point, false),
+    };
+    Dot {
+        x: point.x.of(WIDTH),
+        y: point.y.of(HEIGHT),
+        down,
+    }
+}
+
+/// The test card with the dot on it. Pure. A grid every 60 pixels, a white
+/// cross through the dot, and a square at the dot that is orange when up
+/// and green when held down.
+pub fn draw(dot: Dot) -> Frame {
+    let mut pixels = Vec::with_capacity((WIDTH * HEIGHT * 4) as usize);
+    for y in 0..HEIGHT {
+        for x in 0..WIDTH {
+            pixels.extend_from_slice(&colour_at(x, y, dot));
+        }
+    }
+    Frame::new(WIDTH, HEIGHT, Layout::Rgbx, pixels).expect("the card's size is fixed and right")
+}
+
+/// The colour of one pixel of the card. Pure.
+pub fn colour_at(x: u32, y: u32, dot: Dot) -> [u8; 4] {
+    let near = |a: u32, b: u32, reach: u32| a.abs_diff(b) <= reach;
+    if near(x, dot.x, 9) && near(y, dot.y, 9) {
+        return if dot.down {
+            [60, 200, 90, 255]
+        } else {
+            [240, 140, 40, 255]
+        };
+    }
+    if x == dot.x || y == dot.y {
+        return [255, 255, 255, 255];
+    }
+    if x % 60 == 0 || y % 60 == 0 {
+        return [90, 80, 110, 255];
+    }
+    [30, 26, 46, 255]
+}

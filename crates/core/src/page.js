@@ -13,8 +13,10 @@ const SAYS = {
   16: "Stopped: the computer did not understand this phone",
   17: "The program on the computer was closed",
 };
+const pass = document.getElementById("pass");
 const says = document.getElementById("says");
 const screen = document.getElementById("screen");
+document.getElementById("micro").textContent = (location.host + " ").repeat(90);
 let live = false;
 let over = false;
 let shownUrl = null;
@@ -22,7 +24,7 @@ let waitingMove = null;
 
 function say(text) {
   says.textContent = text;
-  says.hidden = false;
+  pass.hidden = false;
   screen.hidden = true;
 }
 
@@ -30,7 +32,7 @@ function status(code) {
   live = code === 3;
   if (code >= 10) over = true;
   if (live) {
-    says.hidden = true;
+    pass.hidden = true;
     screen.hidden = false;
   } else {
     say(SAYS[code] || "The computer sent something this page does not know");

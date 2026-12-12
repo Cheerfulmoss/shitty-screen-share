@@ -3,18 +3,61 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0b0a14">
 <title>Screen share</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #14110f; color: #f3e9dc;
-    font: 1.1rem/1.5 system-ui, sans-serif; }
-  body { display: flex; align-items: center; justify-content: center; }
-  #says { margin: 2rem; text-align: center; max-width: 30ch; }
-  #screen { max-width: 100vw; max-height: 100vh; touch-action: none;
-    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-    -webkit-user-drag: none; }
+  /* A hologram pass: foil that turns, microprint of this computer's own
+     address, and the status struck into the foil. Nothing is loaded from
+     outside; the foil is one gradient, turned by one animated angle. */
+  @property --turn { syntax: "<angle>"; initial-value: 0deg; inherits: true; }
+  :root {
+    --ink: #0b0a14; --cyan: #7df9ff; --violet: #9b8cff; --pink: #ff6ad5;
+    --gold: #ffd86b; --lime: #c8ff7a;
+    --foil: conic-gradient(from var(--turn) at 28% 18%, var(--cyan), var(--violet),
+      var(--pink), var(--gold), var(--lime), var(--cyan));
+    --cut: polygon(0 1.4rem, 1.4rem 0, 100% 0, 100% calc(100% - 1.4rem),
+      calc(100% - 1.4rem) 100%, 0 100%);
+  }
+  @keyframes turn { to { --turn: 360deg; } }
+  html, body { margin: 0; height: 100%; background: var(--ink); color: #f4f1ff;
+    font: 1.05rem/1.45 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+  body { display: grid; place-items: center; overflow: hidden;
+    animation: turn 16s linear infinite;
+    background:
+      radial-gradient(60vmax 40vmax at 85% -10%, rgba(155, 140, 255, .22), transparent 70%),
+      radial-gradient(50vmax 40vmax at -10% 110%, rgba(125, 249, 255, .14), transparent 70%),
+      var(--ink); }
+  #pass { position: relative; isolation: isolate; box-sizing: border-box;
+    width: min(82vw, 21rem); aspect-ratio: 5 / 7; padding: 1.5rem;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    clip-path: var(--cut); }
+  #pass::before { content: ""; position: absolute; inset: 0; z-index: -2;
+    background: var(--foil); }
+  #pass::after { content: ""; position: absolute; inset: 2px; z-index: -1;
+    clip-path: var(--cut);
+    background:
+      repeating-linear-gradient(115deg, transparent 0 3px, rgba(255, 255, 255, .06) 3px 4px),
+      linear-gradient(165deg, rgba(11, 10, 20, .95) 35%, rgba(11, 10, 20, .7)); }
+  #micro { position: absolute; inset: 1.2rem 1.2rem auto; height: 56%; overflow: hidden;
+    font: 600 .5rem/1.1 ui-monospace, Menlo, monospace; word-break: break-all;
+    color: transparent; background: var(--foil); -webkit-background-clip: text;
+    background-clip: text; opacity: .7;
+    -webkit-mask-image: radial-gradient(circle at 50% 46%, #000 0 34%, transparent 66%);
+    mask-image: radial-gradient(circle at 50% 46%, #000 0 34%, transparent 66%); }
+  #says { margin: 0; font-weight: 700; font-size: 1.6rem; line-height: 1.14;
+    letter-spacing: -.01em; text-wrap: balance; color: transparent;
+    background: var(--foil); -webkit-background-clip: text; background-clip: text; }
+  #screen { box-sizing: border-box; max-width: 100vw; max-height: 100vh;
+    border: 2px solid transparent; background: var(--foil) border-box;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none; -webkit-user-drag: none; }
   [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { body { animation: none; } }
 </style>
 </head>
 <body>
-<p id="says" role="status">Connecting to the computer</p>
+<main id="pass">
+  <div id="micro" aria-hidden="true"></div>
+  <p id="says" role="status">Connecting to the computer</p>
+</main>
 <img id="screen" alt="The computer's screen" draggable="false" hidden>

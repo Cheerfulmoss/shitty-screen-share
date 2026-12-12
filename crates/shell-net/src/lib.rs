@@ -1,1 +1,159 @@
+//! The door: the listening socket, HTTPS, and one thread per connection.
+//! It decides nothing. It asks the core who may come in and what each
+//! request means, and reports what happened.
 
+mod conn;
+pub mod mailbox;
+mod tls;
+
+use std::collections::HashMap;
+use std::io;
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+
+use rustls::ServerConfig;
+use sss_core::channel::base64;
+use sss_core::outgoing::Outgoing;
+use sss_core::page;
+use sss_core::peer::{LanPeer, Net, TurnedAway};
+use sss_core::signal::{ConnId, Event};
+use sss_core::tuning::CONNECTIONS_MAX;
+
+use crate::mailbox::Mailbox;
+
+/// What the door needs to open.
+pub struct Opening {
+    /// The network whose address is listened on.
+    pub listen_on: Net,
+    /// Every home network; a peer must be inside one of them.
+    pub nets: Vec<Net>,
+    pub port: u16,
+    pub certificate: Vec<u8>,
+    pub key: Vec<u8>,
+}
+
+/// One phone's open channel, as the rest of the door sees it.
+struct Phone {
+    mailbox: Mutex<Mailbox>,
+    hang_up: AtomicBool,
+}
+
+struct Shared {
+    tls: Arc<ServerConfig>,
+    host: String,
+    nets: Vec<Net>,
+    page: String,
+    script_hash: String,
+    report: Box<dyn Fn(Event) + Send + Sync>,
+    phones: Mutex<HashMap<ConnId, Arc<Phone>>>,
+    open_connections: AtomicUsize,
+    next_conn: AtomicU64,
+}
+
+/// The open door.
+pub struct Door {
+    shared: Arc<Shared>,
+}
+
+impl Door {
+    /// Starts listening. `report` is told everything that happens.
+    pub fn open(
+        opening: Opening,
+        report: impl Fn(Event) + Send + Sync + 'static,
+    ) -> io::Result<Door> {
+        let listener = TcpListener::bind((opening.listen_on.addr(), opening.port))?;
+        let host = listener.local_addr()?.to_string();
+        let script = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, page::SCRIPT.as_bytes());
+        let shared = Arc::new(Shared {
+            tls: tls::config(&opening.certificate, &opening.key)?,
+            host,
+            nets: opening.nets,
+            page: page::html(),
+            script_hash: base64(script.as_ref()),
+            report: Box::new(report),
+            phones: Mutex::new(HashMap::new()),
+            open_connections: AtomicUsize::new(0),
+            next_conn: AtomicU64::new(1),
+        });
+        let for_thread = shared.clone();
+        thread::Builder::new()
+            .name("door".into())
+            .spawn(move || accept_all(&listener, &for_thread))?;
+        Ok(Door { shared })
+    }
+
+    /// This program's own address and port, as a browser must name it.
+    pub fn host(&self) -> &str {
+        &self.shared.host
+    }
+
+    /// Puts a message in a phone's mailbox. Takes only what the desk has
+    /// approved. A picture replaces any picture still waiting.
+    pub fn tell(&self, conn: ConnId, message: Outgoing) {
+        if let Some(phone) = self.shared.phone(conn) {
+            lock(&phone.mailbox).put(message);
+        }
+    }
+
+    /// Closes a phone's channel once its waiting messages have gone.
+    pub fn hang_up(&self, conn: ConnId) {
+        if let Some(phone) = self.shared.phone(conn) {
+            phone.hang_up.store(true, Ordering::SeqCst);
+        }
+    }
+}
+
+impl Shared {
+    fn phone(&self, conn: ConnId) -> Option<Arc<Phone>> {
+        lock(&self.phones).get(&conn).cloned()
+    }
+}
+
+/// A lock that a panicked thread held is still good enough to use: the
+/// things locked here are whole after every step.
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn accept_all(listener: &TcpListener, shared: &Arc<Shared>) {
+    for stream in listener.incoming() {
+        let Ok(stream) = stream else { continue };
+        let Ok(addr) = stream.peer_addr() else {
+            continue;
+        };
+        match admit(addr, shared) {
+            Ok(peer) => start(stream, peer, shared),
+            // Dropping the stream closes it. Not one byte of it was read.
+            Err(why) => (shared.report)(Event::TurnedAway {
+                addr: addr.ip(),
+                why,
+            }),
+        }
+    }
+}
+
+fn admit(addr: SocketAddr, shared: &Shared) -> Result<LanPeer, TurnedAway> {
+    let peer = LanPeer::admit(addr.ip(), &shared.nets)?;
+    if shared.open_connections.load(Ordering::SeqCst) >= CONNECTIONS_MAX {
+        return Err(TurnedAway::TooManyConnections);
+    }
+    Ok(peer)
+}
+
+fn start(stream: TcpStream, peer: LanPeer, shared: &Arc<Shared>) {
+    shared.open_connections.fetch_add(1, Ordering::SeqCst);
+    let for_thread = shared.clone();
+    let spawned = thread::Builder::new()
+        .name("connection".into())
+        .spawn(move || {
+            conn::serve(stream, peer, &for_thread);
+            for_thread.open_connections.fetch_sub(1, Ordering::SeqCst);
+        });
+    if spawned.is_err() {
+        shared.open_connections.fetch_sub(1, Ordering::SeqCst);
+    }
+}

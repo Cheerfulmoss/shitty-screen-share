@@ -147,3 +147,13 @@ Reading (lead):
    to go red when the thing it guards is broken. What goes: anything that makes a cycle
    take hours. The lead's wording of the lighter procedure is in RULES.md Part 1,
    "Proving tests, the lighter way", and is the lead's, not the owner's.
+
+## R8. Theming
+When: 2026-12-12 11:56.
+
+> Any theming should be "holographic" and unique, don't be boring or cookie cutter.
+
+Reading (lead): anything the tool shows that has a look (first of all the phone's page)
+is themed as a hologram: iridescent foil, shifting colour, and details of its own rather
+than a stock dark page. It still has to stay readable, and still loads nothing from
+outside.

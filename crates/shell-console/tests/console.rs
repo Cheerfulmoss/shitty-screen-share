@@ -1,0 +1,183 @@
+//! Design 01, rows C1 and G1 to G3: the console's words and own files.
+
+use std::fs;
+use std::io::Cursor;
+use std::net::Ipv4Addr;
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
+use std::sync::mpsc;
+
+use sss_core::console::Word;
+use sss_core::peer::{LanPeer, Net};
+use sss_core::record::{Ending, Line};
+use sss_core::signal::{Shown, Stage};
+use sss_shell_console::files::OwnFolder;
+use sss_shell_console::prompt::read_words;
+use sss_shell_console::wording::wording;
+
+fn peer() -> LanPeer {
+    let nets = [Net::new(Ipv4Addr::new(192, 168, 20, 180), 24).unwrap()];
+    LanPeer::admit("192.168.20.198".parse().unwrap(), &nets).unwrap()
+}
+
+/// A fresh, empty folder for one test.
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("sss-test-{}-{name}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    dir
+}
+
+fn names_in(dir: &PathBuf) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+// Row C1: the question names the phone and says what to type.
+// BREAK: the question leaves out the phone's address.
+#[test]
+fn the_question_names_the_phone() {
+    let text = wording(Shown::Question(peer()));
+    assert!(
+        text.contains("192.168.20.198 asks to see and control this screen"),
+        "{text}"
+    );
+    assert!(text.contains("allow or deny"), "{text}");
+}
+
+// Row C1: each stage is said with the phone's address, and differently.
+// BREAK: two stages are given the same words.
+#[test]
+fn each_stage_has_its_own_words() {
+    let endings = [
+        Ending::Denied,
+        Ending::NoAnswer,
+        Ending::StoppedOnComputer,
+        Ending::DesktopDeclined,
+        Ending::DesktopEnded,
+        Ending::PhoneLeft,
+        Ending::BadMessage,
+        Ending::Quit,
+    ];
+    let mut stages = vec![Stage::Approved, Stage::Live];
+    stages.extend(endings.map(Stage::Ended));
+    let mut said: Vec<String> = stages
+        .iter()
+        .map(|&stage| {
+            wording(Shown::Stage {
+                peer: peer(),
+                stage,
+            })
+        })
+        .collect();
+    assert!(said.iter().all(|text| text.starts_with("192.168.20.198: ")));
+    assert!(said[1].contains("LIVE") && said[1].contains("stop"));
+    said.sort();
+    said.dedup();
+    assert_eq!(said.len(), 10);
+}
+
+// Row B2: typed lines reach the desk as words, in order.
+// BREAK: lines are not read past the first.
+#[test]
+fn typed_lines_arrive_as_words() {
+    let (send, receive) = mpsc::channel();
+    let typed = Cursor::new("allow\nnonsense\nstop\n");
+    read_words(typed, move |word| send.send(word).is_ok())
+        .join()
+        .unwrap();
+    let words: Vec<Word> = receive.iter().collect();
+    assert_eq!(words, [Word::Allow, Word::Unknown, Word::Stop]);
+}
+
+// Rows G1, G2: the folder holds the certificate, its key and the record,
+// and nothing else; the key is closed to everyone but the user.
+// BREAK: the key is left readable by others, or another file is left behind.
+#[test]
+fn the_own_folder_holds_three_files_and_a_private_key() {
+    let dir = scratch("three");
+    let folder = OwnFolder::at(dir.clone()).unwrap();
+    folder
+        .certificate(Ipv4Addr::new(192, 168, 20, 180))
+        .unwrap();
+    folder.record(&Line::Stopping).unwrap();
+    assert_eq!(names_in(&dir), ["certificate.pem", "key.pem", "record.log"]);
+    let mode = |name: &str| fs::metadata(dir.join(name)).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode("key.pem"), 0o600);
+    assert_eq!(mode("record.log"), 0o600);
+    assert_eq!(
+        fs::metadata(&dir).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+// "Certificate": made once, and made again only when the address changes.
+// BREAK: a certificate for another address is reused.
+#[test]
+fn the_certificate_is_kept_until_the_address_changes() {
+    let dir = scratch("cert");
+    let folder = OwnFolder::at(dir.clone()).unwrap();
+    let first = folder
+        .certificate(Ipv4Addr::new(192, 168, 20, 180))
+        .unwrap();
+    let same = folder
+        .certificate(Ipv4Addr::new(192, 168, 20, 180))
+        .unwrap();
+    let moved = folder.certificate(Ipv4Addr::new(192, 168, 1, 9)).unwrap();
+    assert!(
+        first
+            .certificate
+            .starts_with(b"-----BEGIN CERTIFICATE-----")
+    );
+    assert!(first.key.starts_with(b"-----BEGIN PRIVATE KEY-----"));
+    assert!(
+        first.certificate == same.certificate,
+        "a good certificate was made again"
+    );
+    assert!(first.key == same.key, "a good key was made again");
+    assert!(
+        first.certificate != moved.certificate,
+        "the old certificate was reused"
+    );
+    assert!(first.key != moved.key, "the old key was reused");
+    // 192.168.20.18 is the start of 192.168.20.180 but is another address.
+    let folder = OwnFolder::at(scratch("cert-prefix")).unwrap();
+    let long = folder
+        .certificate(Ipv4Addr::new(192, 168, 20, 180))
+        .unwrap();
+    let short = folder.certificate(Ipv4Addr::new(192, 168, 20, 18)).unwrap();
+    assert!(
+        long.certificate != short.certificate,
+        "an address that only starts alike matched"
+    );
+    fs::remove_dir_all(folder.path()).unwrap();
+    fs::remove_dir_all(dir).unwrap();
+}
+
+// Row G3: one line per event, with its time in front, added to the end.
+// BREAK: a new line replaces the record instead of being added to it.
+#[test]
+fn record_lines_are_added_with_their_time() {
+    let dir = scratch("record");
+    let folder = OwnFolder::at(dir.clone()).unwrap();
+    folder.record(&Line::Asked { peer: peer() }).unwrap();
+    folder.record(&Line::Allowed { peer: peer() }).unwrap();
+    let text = fs::read_to_string(dir.join("record.log")).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 2);
+    assert!(lines[0].ends_with("Z ASKED 192.168.20.198"), "{}", lines[0]);
+    assert!(
+        lines[1].ends_with("Z ALLOWED 192.168.20.198"),
+        "{}",
+        lines[1]
+    );
+    assert!(
+        lines[0].starts_with("20")
+            && lines[0].len() == "2026-12-12 01:38:07Z ASKED 192.168.20.198".len()
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
