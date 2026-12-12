@@ -15,8 +15,8 @@ Rulings are in `RULINGS.md`; `R4` below means ruling R4 there.
 - **Owner:** Alex. Decides what the tool should do.
 - **Lead:** Claude, in the owner's conversation. Plans, briefs, checks, merges, and is
   the only writer of the protected documents.
-- **Worker and auditor:** agents the lead starts. The lead starts one only when the
-  owner has said so (see Open questions, Q1).
+- **Auditor:** an agent the lead starts, one per step (R7).
+- **Worker:** an agent the lead starts only when the owner has said so.
 
 ## What is being built
 
@@ -44,9 +44,39 @@ Following principle 1, each law is first a shape in the code, and only then a te
 | L4 | File access exists in one module, which can name only the program's own files (see the reading below). No other module may use the file system. |
 | L5 | A frame is a type with no way to turn into bytes on disk; the file module does not accept it. |
 
-`[ASSUMED]` Lead's reading of L4, not yet ruled (Q3): the program must keep three files
-of its own, in one folder of its own: its HTTPS certificate, the key for it, and its
-log. L4 is read as "never reads, writes or sends any file but those three".
+Ruled reading of L4 (R7): the program keeps three files of its own, in one folder of
+its own: its HTTPS certificate, the key for it, and its log. L4 means "never reads,
+writes or sends any file but those three".
+
+## The record (R7)
+
+The record of who asked, what was refused, what was approved, and when sessions started
+and ended is always on. It never holds a frame or a pointer position. Debug logging is
+off by default. This replaces the base rule "logging is off by default" for the record.
+
+## Proving tests, the lighter way (R7)
+
+This replaces "Proving tests" and steps 2 to 5 of "Audit before merge" in Part 2. The
+aim is the owner's: a cycle takes minutes, and every test is still shown to mean
+something.
+
+- Every test names its break in a comment above it: `// BREAK: <what it must catch>`.
+- Breaks are one line each in `breaks/breaks.txt`: the file, the text to find, the text
+  to put in its place, and the test that must go red.
+- `./x prove` applies each break in turn, runs only the test it names, and restores the
+  file. It prints RED (proven), SURVIVED (the test means nothing yet: fix the test) or
+  BROKEN (the break did not compile: fix the break). It checks at the end that every
+  file is back as it was.
+- A step merges when every break is RED and the full suite is green on restored files.
+- The auditor reads the tests against the design, attacks the running program from
+  outside, and adds breaks of their own only where a test looks weak. Any survivor is
+  fixed before the merge. There are no widening rounds.
+- Dropped: a patch file and a note per break, hashing files around each break, a full
+  suite run per break, the fixed count of auditor breaks, the seeded sample of old
+  tests.
+- Kept from Part 2: a crashed or uncompiled run is never reported as caught; nothing
+  ships from a tree with a break applied (`./x prove` refuses to start on a tree with
+  uncommitted changes, and restores from git).
 
 ## Size limits (R4: the lead sets them, within reason)
 
@@ -68,7 +98,10 @@ and this section is updated in the same step. Known now:
 - All builds and tests go through one wrapper, `./x`, which takes and releases a lock.
 - The lead's workspace has 2 cores, Rust 1.97, no desktop and no PipeWire. It can build
   and test everything except the desktop shell.
-- The owner's computer is the only place the desktop shell can run.
+- The owner's computer is the only place the desktop shell can run. The owner runs its
+  scripted checks from time to time (R7); until then such work is reported as "not run
+  on a desktop".
+- GitHub builds and tests every push (R5). Pushes are batched (R6).
 
 ## Outside libraries
 
@@ -93,16 +126,6 @@ is marked "Ruled". Only the lead edits them. Where sealed copies live is open (Q
 
 Nothing here is built on until ruled. Each has the lead's lean.
 
-- **Q1. May the lead start an auditor agent for every step, without asking each time?**
-  The base rules need a non-author audit before every merge. Lean: yes, one auditor per
-  step, and a worker only when a step is too big for the lead.
-- **Q2. Is the record of connections always on?** The base says logging is "off by
-  default". Lean: debug logging off by default; the record of who asked, what was
-  approved, and when sessions started and ended is always on.
-- **Q3. Is the lead's reading of L4 right?** See under Laws.
-- **Q4. Does the owner run a scripted check on the desktop and paste the output back?**
-  The other half is ruled (R5): GitHub builds and tests every push, so "it compiles" is
-  not the lead's word. Lean: yes, one scripted check per step that touches the desktop.
 - **Q5. The four suggestions laid in the base document** (thin wall; every dependency
   has a home; hostile input is a behaviour; attack from outside first). Until accepted
   there, they bind only where a ruling already says the same: dependencies (R4).

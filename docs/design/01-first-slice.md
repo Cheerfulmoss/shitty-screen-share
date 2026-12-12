@@ -1,6 +1,6 @@
 # Design 01: the first thin slice
 
-State: **proposed, not ruled.** Nothing is built until the owner rules on it.
+State: **Ruled** (R7, 2026-12-12), with the leans under Open questions taken.
 
 One thin path through every part: the phone asks, the computer approves, the phone sees
 the screen and can move and click the pointer, the computer ends it. Everything else

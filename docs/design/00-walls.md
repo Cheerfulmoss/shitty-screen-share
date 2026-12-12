@@ -1,6 +1,6 @@
 # Design 00: the walls ("slice 0")
 
-State: **proposed, not ruled.** Nothing is built until the owner rules on it.
+State: **Ruled** (R7, 2026-12-12), with the leans under Open questions taken.
 
 Slice 0 builds no feature. It sets up the parts, the walls between them, and the tests
 that keep the walls standing, so that the laws are shapes in the code before any

@@ -111,3 +111,39 @@ once per commit. Work is not left unpushed across the end of a reply. Each push 
 an automatic build, which is one more reason to keep them few.
 
 Note (lead): three pushes had already gone out in the minutes before this ruling.
+
+## R7. First slice, auditor, own files, the record, desktop checks, lighter proof
+When: 2026-12-12 11:38.
+
+> 1) Sounds good, 2) Yes, 3) Yes, 4) Yes, 5) I can run them periodically.
+>
+> Also the rules doc has very tedious testing that can take hours per cycle, no need to
+> be THAT rigorous, with the breaks and stuff, but you still need to prove that a test is
+> meaningful and helpful
+
+The five questions these answer, as the lead asked them:
+
+1. "Is the first slice right? The phone asks, you type `allow` in the terminal, KDE shows
+   its own share dialog, and the phone then sees the screen and can move and click the
+   pointer. Keyboard, scrolling, remembered devices and everything else are left out."
+2. "May I start one auditor agent per step without asking each time?"
+3. "The law says 'never reads, writes or sends files', but the program has to keep its
+   own HTTPS certificate, key and log. Is 'no files but those three' the right reading?"
+4. "Should the record of who connected and what was approved be always on?"
+5. "Will you run a short scripted check on your desktop for each step that touches KDE
+   and paste the output back?"
+
+Reading (lead):
+
+1. Design 01 is ruled, with its leans. Design 00 is the groundwork it stands on and is
+   built with it.
+2. Q1 ruled: one auditor agent per step, without asking each time.
+3. Q3 ruled: L4 means no files but the program's own certificate, key and log.
+4. Q2 ruled: the record of connections is always on. Debug logging stays off by default.
+5. Q4 ruled: the owner runs desktop checks from time to time, not after every step. So
+   desktop steps may wait unconfirmed, and are reported as "not run on a desktop" until
+   the owner's output is in.
+6. Proof is lighter than Part 2 of the rules says. What stays: every test must be shown
+   to go red when the thing it guards is broken. What goes: anything that makes a cycle
+   take hours. The lead's wording of the lighter procedure is in RULES.md Part 1,
+   "Proving tests, the lighter way", and is the lead's, not the owner's.

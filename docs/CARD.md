@@ -10,7 +10,7 @@ interruption, with the latest entries of `RULINGS.md` and your own notes.
 - L1. Answer anything outside the home network.
 - L2. Show the screen or accept input before approval on the computer.
 - L3. Run a session that is not visible on the computer and stoppable there at once.
-- L4. Read, write or send files.
+- L4. Read, write or send files, other than its own certificate, key and log.
 - L5. Store anything of the screen.
 
 ## Before you write
@@ -41,13 +41,12 @@ interruption, with the latest entries of `RULINGS.md` and your own notes.
 - Direction, not size. No hollow clauses.
 - Every edge crossed both ways. Everything arriving from the phone is also sent wrong
   on purpose (design 01, rows E; as a standing rule it is proposed, Q5).
-- A test is a claim until its break turns it red in a full run, with the files hashed
-  before applying and after restoring.
+- A test is a claim until `./x prove` shows its break turning it red.
 
 ## Before a merge
 
-- A non-author audits: tests read against the design, about 10 breaks of their own, the
-  full suite. Two or more survivors: no merge.
+- A non-author audits: tests read against the design, the running program attacked
+  from outside, extra breaks where a test looks weak. Any survivor: no merge.
 - Size limits, full tests, no `[DEBUG]` or `[WIP]`, protected documents unchanged.
 
 ## The report
