@@ -616,3 +616,21 @@ it heavy; and the parts where time and bytes flow are naive (whole frames copied
 a lock, the shrink pixel by pixel, one polling thread per phone for reading and
 writing, the phone's painter dropping pictures still loading). Nothing is changed on
 this reading yet: what to cut is the owner's to rule.
+
+## R16. Less process, then a big review
+When: 2026-12-13, 01:41.
+
+Shown the third reader's four cuts (A9), the owner, in their words: "1-4) sounds good".
+And: "I want a big review session, multiple redundant agents, we fix everything we can
+then we can move onto more things". On scrolling: "Surely the zoom amount could be
+based on how far you're dragging your fingers on the screen? Zooming in would give
+super precise scrolling, zooming out is course and fast."
+
+Reading (lead): (1) the breaks file is cut to what guards the laws: the door, the
+request, the passphrase, the desk, the connection; (2) the walls are cut to the cheap
+three, the dependencies' rows, the size limits and leftovers, the compiler holding
+the rest; (3) from the next feature on, one reviewer a feature, this big review
+aside (R7 and R9 changed); (4) the docs are trimmed. Then one review of the whole by
+several readers with overlapping briefs, and everything found that can be fixed is
+fixed. The scroll is already measured against the picture as zoomed, so zoomed in it
+is fine and zoomed out coarse; the owner is told so.
