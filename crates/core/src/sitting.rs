@@ -3,13 +3,32 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
+use crate::code::Code;
 use crate::desk::SessionNo;
-use crate::input::Point;
+use crate::input::{InputEvent, Point};
 use crate::peer::LanPeer;
 use crate::signal::{ConnId, Moment};
 use crate::tuning::INPUTS_PER_SECOND;
 
 const ONE_SECOND: Duration = Duration::from_secs(1);
+
+/// An input the desk let through. Only the desk can make one, and only in
+/// a live session, so nothing else can reach the pointer (law L2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PassedInput {
+    pub(crate) event: InputEvent,
+    pub(crate) session: SessionNo,
+}
+
+impl PassedInput {
+    pub fn event(&self) -> InputEvent {
+        self.event
+    }
+
+    pub fn session(&self) -> SessionNo {
+        self.session
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Step {
@@ -25,6 +44,8 @@ pub(crate) struct Sitting {
     pub(crate) conn: ConnId,
     pub(crate) peer: LanPeer,
     pub(crate) since: Moment,
+    /// The figures this phone was shown; `allow` counts only with them.
+    pub(crate) code: Code,
     pub(crate) early_inputs: u32,
     pub(crate) dropped_inputs: u32,
     /// When each move let through in the last second arrived.

@@ -8,7 +8,7 @@ use std::fs;
 use std::time::{Duration, Instant};
 
 use common::{next_picture, settled_picture, start};
-use sss_test_phone::{ask, page_request, read_frame, send_message};
+use sss_test_phone::{ask, page_request, read_asked, read_frame, send_message};
 
 // "What the owner will see", steps 1 to 7, and rows B2 to B4, C2, G1, G3.
 // BREAK: the app applies input or sends pictures without the desk's word,
@@ -21,8 +21,8 @@ fn a_whole_session_from_request_to_stop() {
     assert!(page.starts_with("HTTP/1.1 200 OK"), "{page}");
 
     let mut phone = program.channel();
-    assert_eq!(read_frame(&mut phone), (2, vec![2, 1]));
-    let console = program.shown.wait_for("allow or deny");
+    let allow = read_asked(&mut phone);
+    let console = program.shown.wait_for("or deny, then Enter.");
     assert!(console.contains("127.0.0.1 asks to see and control this screen"), "{console}");
 
     // Input before approval changes nothing and brings no picture.
@@ -30,7 +30,14 @@ fn a_whole_session_from_request_to_stop() {
     // The press and the typed word travel by different threads. Give the
     // press time to arrive first, so that it is truly an early one.
     std::thread::sleep(Duration::from_millis(150));
-    program.type_line("allow");
+    // `allow` alone, or with other figures, lets nobody in: the figures
+    // are what say that it is this phone.
+    let other = if allow == "allow 0000" { "allow 0001" } else { "allow 0000" };
+    for wrong in ["allow", other] {
+        program.type_line(wrong);
+    }
+    program.shown.wait_for_times("Those are not the figures on the phone that is asking", 2);
+    program.type_line(&allow);
     assert_eq!(read_frame(&mut phone), (2, vec![2, 2]));
     assert_eq!(read_frame(&mut phone), (2, vec![2, 3]));
     program.shown.wait_for("LIVE");
@@ -101,7 +108,7 @@ fn a_whole_session_from_request_to_stop() {
 fn deny_busy_and_asking_again() {
     let program = start("again");
     let mut first = program.channel();
-    assert_eq!(read_frame(&mut first), (2, vec![2, 1]));
+    read_asked(&mut first);
     let mut second = program.channel();
     assert_eq!(read_frame(&mut second), (2, vec![2, 15]));
     assert_eq!(read_frame(&mut second), (8, vec![0x03, 0xE8]));
@@ -110,7 +117,7 @@ fn deny_busy_and_asking_again() {
     program.shown.wait_for("denied.");
 
     let mut third = program.channel();
-    assert_eq!(read_frame(&mut third), (2, vec![2, 1]));
+    read_asked(&mut third);
     let console = program.shown.text();
     assert_eq!(console.matches("asks to see and control").count(), 2, "{console}");
     // Nothing was approved this time: no picture comes, only the question.

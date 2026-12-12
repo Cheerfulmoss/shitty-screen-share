@@ -24,10 +24,14 @@ to continue. The terminal then asks whether to let the phone in:
 
 | Type | To |
 | --- | --- |
-| `allow` | let the asking phone in; KDE then shows its own dialog, which must be allowed too |
+| `allow 0427` | let the asking phone in: `allow` and the four figures that phone shows. KDE then shows its own dialog, which must be allowed too |
 | `deny` | turn it down |
 | `stop` | end the session that is running |
 | `quit` | end the session and close the program |
+
+The figures are there because the computer knows a phone only by its address, which
+another device on the network could borrow. They are on the phone in your hand, so
+what you allow is that phone.
 
 ### Open mode: when nobody is at the computer
 
@@ -40,7 +44,8 @@ address that ends in six words, such as
 `https://192.168.20.180:8443/apple-river-stone-cloud-green-seven`. Whoever opens that
 address on the home network gets the screen and the pointer, with nobody typing
 `allow`. The words are new every time the program starts. Without them the computer
-answers nothing at all.
+answers nothing at all. `stop` ends the session and also keeps every phone out, the
+passphrase or not, until `open` is typed at the computer.
 
 This is less safe than the ordinary way, and is meant for being elsewhere in the
 house. Keep the screen from locking: there is no keyboard yet to unlock it with. If

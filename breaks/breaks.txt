@@ -225,8 +225,8 @@ put: actions.push(Action::Show(Shown::Words));
 test: sss-core desk_stages a_request_puts_the_question_on_the_computer
 
 file: crates/core/src/desk.rs
-find: (Word::Unknown, _) => vec![Action::Show(Shown::Words)],
-put: (Word::Unknown, _) => self.approve(now),
+find: (Word::Unknown | Word::Open, _) => vec![Action::Show(Shown::Words)],
+put: (Word::Unknown | Word::Open, _) => self.approve(now),
 test: sss-core desk_stages nothing_but_allow_on_the_computer_approves
 
 file: crates/core/src/desk.rs
@@ -690,8 +690,8 @@ put: let stage = Stage::Approved;
 test: sss-core open at_an_open_desk_a_phone_is_approved_at_once
 
 file: crates/core/src/desk.rs
-find: (Word::Unknown, _) if self.open => vec![Action::Show(Shown::OpenWords)],
-put: (Word::Unknown, _) if false => vec![Action::Show(Shown::OpenWords)],
+find: (Word::Unknown | Word::Open, _) if self.open => vec![Action::Show(Shown::OpenWords)],
+put: (Word::Unknown | Word::Open, _) if false => vec![Action::Show(Shown::OpenWords)],
 test: sss-core open at_an_open_desk_a_phone_is_approved_at_once
 
 file: crates/shell-net/src/lib.rs
@@ -718,3 +718,34 @@ file: crates/shell-net/src/mailbox.rs
 find: if with_picture {
 put: if true {
 test: sss-shell-net mailbox a_status_throws_away_the_picture_waiting_before_it
+
+file: crates/core/src/desk.rs
+find: (Word::Allow(code), Some(Step::Asked)) if code == self.asking_code() => {
+put: (Word::Allow(_), Some(Step::Asked)) if self.asking_code().is_some() => {
+test: sss-core desk_stages allow_counts_only_with_the_figures_of_the_phone_that_is_asking
+
+file: crates/core/src/desk.rs
+find: let code = self.codes.next();
+put: let code = Codes::default().next();
+test: sss-core desk_stages allow_counts_only_with_the_figures_of_the_phone_that_is_asking
+
+file: crates/core/src/code.rs
+find: let four = text.len() == 4 && text.bytes().all(|byte| byte.is_ascii_digit());
+put: let four = text.len() <= 5;
+test: sss-core small only_the_exact_words_are_understood
+
+file: crates/core/src/desk.rs
+find: self.shut = true;
+put: self.shut = false;
+test: sss-core open stop_in_open_mode_keeps_phones_out_until_open_is_typed
+
+file: crates/core/src/desk.rs
+find: (Word::Stop, _) if self.open => {
+put: (Word::Stop, _) if !self.open => {
+test: sss-core open stop_in_open_mode_keeps_phones_out_until_open_is_typed
+
+file: crates/core/src/desk.rs
+find: if self.shut {<NL>            let mut actions = self.note(Line::Shut { peer }, now);
+put: if self.shut && now < Moment(std::time::Duration::ZERO) {<NL>            let mut actions = self.note(Line::Shut { peer }, now);
+test: shitty-screen-share open in_open_mode_the_passphrase_lets_a_phone_in_and_nothing_else_does
+

@@ -31,10 +31,21 @@ pub fn jpeg() -> Jpeg {
 
 pub fn statuses(actions: &[Action]) -> Vec<(ConnId, Vec<u8>)> {
     let told = |a: &Action| match a {
-        Action::Tell { conn, message } => Some((*conn, message.bytes().to_vec())),
+        // The figures that come with an asking differ from desk to desk,
+        // and are left out here; tests of them look at the message itself.
+        Action::Tell { conn, message } => match message.bytes() {
+            [2, 1, _, _] => Some((*conn, vec![2, 1])),
+            bytes => Some((*conn, bytes.to_vec())),
+        },
         _ => None,
     };
     actions.iter().filter_map(told).collect()
+}
+
+/// `allow` as it must be typed for the phone that is asking: with its
+/// figures.
+pub fn allow(desk: &Desk) -> Word {
+    Word::Allow(desk.asking_code())
 }
 
 pub fn session_of(actions: &[Action]) -> SessionNo {
@@ -53,7 +64,7 @@ pub fn asked() -> Desk {
 
 pub fn approved() -> (Desk, SessionNo) {
     let mut desk = asked();
-    let session = session_of(&desk.handle(Event::Typed(Word::Allow), at(0)));
+    let session = session_of(&desk.handle(Event::Typed(allow(&desk)), at(0)));
     (desk, session)
 }
 

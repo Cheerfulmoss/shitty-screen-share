@@ -45,6 +45,10 @@ pub enum Line {
     Busy {
         peer: LanPeer,
     },
+    /// Open mode after `stop`: turned away until `open` is typed.
+    Shut {
+        peer: LanPeer,
+    },
     Allowed {
         peer: LanPeer,
         /// In open mode: by its passphrase, not by a person here.
@@ -78,6 +82,7 @@ impl fmt::Display for Line {
             Line::PageServed { peer } => write!(f, "PAGE {}", peer.addr()),
             Line::Asked { peer } => write!(f, "ASKED {}", peer.addr()),
             Line::Busy { peer } => write!(f, "BUSY {} (another session is open)", peer.addr()),
+            Line::Shut { peer } => write!(f, "SHUT {} (stopped here until opened)", peer.addr()),
             Line::Allowed { peer, by_phrase: false } => write!(f, "ALLOWED {}", peer.addr()),
             Line::Allowed { peer, by_phrase: true } => {
                 write!(f, "ALLOWED {} (open mode: by its passphrase)", peer.addr())

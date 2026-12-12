@@ -58,6 +58,7 @@ fn share(practice: bool, open: bool, network: Option<Net>, port: u16) -> io::Res
         port,
         phrase,
         qr: io::stdout().is_terminal(),
+        code_seed: random_numbers()?.iter().fold(0, |seed, &n| (seed << 11) ^ u64::from(n)),
         typed: Box::new(BufReader::new(io::stdin())),
         console: Box::new(io::stdout()),
         clock: Box::new(move || Moment(started.elapsed())),

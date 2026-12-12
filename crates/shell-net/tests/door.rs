@@ -19,8 +19,8 @@ use sss_core::tuning::{CONNECTIONS_PER_ADDRESS, HEAD_MAX, HEAD_WAIT, PHONE_SILEN
 use sss_shell_net::Door;
 use sss_shell_net::random_numbers;
 use sss_test_phone::{
-    ask, channel_at, channel_request, page_request, read_any_frame, read_frame, read_to_close,
-    send_message,
+    ask, channel_at, channel_request, page_request, read_any_frame, read_asked, read_frame,
+    read_to_close, send_message,
 };
 
 const LOCAL: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
@@ -199,7 +199,7 @@ fn the_channel_carries_messages_both_ways_and_ends_cleanly() {
     let Event::Ask { conn, peer } = fixture.next_event() else { panic!("no ask") };
     assert_eq!(peer.addr(), LOCAL);
     decide(&mut desk, &fixture.door, Event::Ask { conn, peer });
-    assert_eq!(read_frame(&mut phone), (2, vec![2, 1]));
+    read_asked(&mut phone);
     send_message(&mut phone, &[1, 0, 0, 0, 0]);
     let Event::FromPhone { conn: from, bytes } = fixture.next_event() else { panic!("no input") };
     assert_eq!((from, bytes), (conn, vec![1, 0, 0, 0, 0]));
@@ -225,7 +225,7 @@ fn a_frame_of_the_wrong_shape_breaks_the_channel() {
     let mut phone = fixture.channel();
     let Event::Ask { conn, peer } = fixture.next_event() else { panic!("no ask") };
     decide(&mut desk, &fixture.door, Event::Ask { conn, peer });
-    assert_eq!(read_frame(&mut phone), (2, vec![2, 1]));
+    read_asked(&mut phone);
     phone.write_all(&[0x82, 0x01, 0x07]).unwrap();
     assert!(matches!(fixture.next_event(), Event::ChannelBroken { conn: c } if c == conn));
     decide(&mut desk, &fixture.door, Event::ChannelBroken { conn });

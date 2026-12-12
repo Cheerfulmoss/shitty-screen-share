@@ -145,6 +145,7 @@ pub fn start_drawn(
         port: 0,
         phrase,
         qr,
+        code_seed: 7,
         typed: Box::new(Typed { lines, waiting: Vec::new() }),
         console: Box::new(shown.clone()),
         clock: Box::new(move || Moment(began.elapsed() * speed)),

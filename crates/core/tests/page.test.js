@@ -90,6 +90,11 @@ const cases = {
     const b = browser();
     assert.equal(b.channel.address, "wss://computer:8443/channel");
     b.told(2, 1);
+    assert.equal(b.parts.says.textContent, "Waiting for approval on the computer");
+    // With the asking come the figures to type at the computer: 0x01AB
+    // is 427, shown as four figures.
+    b.told(2, 1, 0x01, 0xab);
+    assert.equal(b.parts.says.textContent, "At the computer, type: allow 0427");
     b.finger("down", 100, 400);
     b.finger("up", 100, 400);
     b.frame(16);

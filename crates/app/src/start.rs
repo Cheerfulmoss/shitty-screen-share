@@ -67,7 +67,7 @@ pub fn greeting(host: &str, phrase: Option<&Phrase>, qr: bool) -> Vec<String> {
         let no_code = || vec!["(This address is too long to draw as a QR code.)".to_owned()];
         lines.extend(code_of(&address).unwrap_or_else(no_code));
     }
-    let words = if phrase.is_some() { "stop, quit" } else { "allow, deny, stop, quit" };
+    let words = if phrase.is_some() { "stop, open, quit" } else { "allow, deny, stop, quit" };
     lines.push(format!("Words: {words}."));
     lines
 }

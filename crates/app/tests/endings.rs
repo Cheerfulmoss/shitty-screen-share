@@ -13,7 +13,7 @@ use sss_core::desk::PassedInput;
 use sss_core::desktop::{Declined, Desktop, Hands, Opened, Screen, ScreenOver, Withdrawal};
 use sss_core::frame::{Frame, Layout};
 use sss_core::tuning::FRAMES_PER_SECOND;
-use sss_test_phone::{Phone, read_any_frame, read_frame, send_message};
+use sss_test_phone::{Phone, read_any_frame, read_asked, read_frame, send_message};
 
 /// What the test can see of the watched desktop, and tell it to do.
 #[derive(Default)]
@@ -100,8 +100,7 @@ fn next_status(phone: &mut Phone) -> u8 {
 
 fn go_live(program: &common::Program) -> Phone {
     let mut phone = program.channel();
-    assert_eq!(next_status(&mut phone), 1);
-    program.type_line("allow");
+    program.type_line(&read_asked(&mut phone));
     assert_eq!(next_status(&mut phone), 2);
     assert_eq!(next_status(&mut phone), 3);
     phone
@@ -226,8 +225,7 @@ fn a_question_nobody_answers_is_taken_back() {
     watch.nobody_answers.store(true, Ordering::SeqCst);
     let program = start_with("unanswered", Box::new(Watched(watch.clone())), 100);
     let mut phone = program.channel();
-    assert_eq!(next_status(&mut phone), 1);
-    program.type_line("allow");
+    program.type_line(&read_asked(&mut phone));
     assert_eq!(next_status(&mut phone), 2);
     assert_eq!(next_status(&mut phone), 11);
     let give_up = Instant::now() + Duration::from_secs(8);

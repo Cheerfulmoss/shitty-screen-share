@@ -185,3 +185,12 @@ impl ServerCertVerifier for OnlyThis {
         self.provider.signature_verification_algorithms.supported_schemes()
     }
 }
+
+/// Reads the answer to the asking, and gives what is to be typed at the
+/// computer to let this phone in: `allow` and the four figures it was
+/// sent.
+pub fn read_asked(phone: &mut Phone) -> String {
+    let (kind, payload) = read_frame(phone);
+    assert_eq!((kind, &payload[..2], payload.len()), (2, &[2u8, 1][..], 4), "expected the asking");
+    format!("allow {:04}", u16::from_be_bytes([payload[2], payload[3]]))
+}

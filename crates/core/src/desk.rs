@@ -4,6 +4,7 @@
 
 use std::collections::VecDeque;
 
+use crate::code::{Code, Codes};
 use crate::console::Word;
 use crate::frame::Jpeg;
 use crate::input::{self, InputEvent};
@@ -12,6 +13,7 @@ use crate::peer::LanPeer;
 use crate::ration::Ration;
 use crate::record::{Ending, Line};
 use crate::signal::{Action, ConnId, Event, Moment, Shown, Stage};
+pub use crate::sitting::PassedInput;
 use crate::sitting::{Sitting, Step};
 use crate::tuning::ANSWER_WAIT;
 
@@ -19,24 +21,6 @@ use crate::tuning::ANSWER_WAIT;
 /// that asked, so a late answer cannot be taken for a newer session's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SessionNo(u64);
-
-/// An input the desk let through. Only the desk can make one, and only in
-/// a live session, so nothing else can reach the pointer (law L2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PassedInput {
-    event: InputEvent,
-    session: SessionNo,
-}
-
-impl PassedInput {
-    pub fn event(&self) -> InputEvent {
-        self.event
-    }
-
-    pub fn session(&self) -> SessionNo {
-        self.session
-    }
-}
 
 /// Holds the one session there may be (row B6).
 #[derive(Debug, Default)]
@@ -47,6 +31,9 @@ pub struct Desk {
     /// Open mode (design 05): a phone that asks is approved at once. It
     /// could only ask because it gave the passphrase.
     open: bool,
+    /// Open mode after `stop`: no phone is let in until `open` is typed.
+    shut: bool,
+    codes: Codes,
 }
 
 impl Desk {
@@ -57,6 +44,16 @@ impl Desk {
     /// A desk for open mode. There is no way to make a desk open later.
     pub fn for_open_mode() -> Desk {
         Desk { open: true, ..Desk::default() }
+    }
+
+    /// The same desk, its codes starting from `seed`.
+    pub fn with_codes(self, seed: u64) -> Desk {
+        Desk { codes: Codes::seeded(seed), ..self }
+    }
+
+    /// The figures of the phone that is asking now, if one is.
+    pub fn asking_code(&self) -> Option<Code> {
+        self.sitting.as_ref().filter(|s| s.step == Step::Asked).map(|s| s.code)
     }
 
     /// The one mutator. Takes what happened and when; gives what to do, in
@@ -90,6 +87,13 @@ impl Desk {
             actions.extend([Action::Tell { conn, message }, Action::HangUp { conn }]);
             return actions;
         }
+        if self.shut {
+            let mut actions = self.note(Line::Shut { peer }, now);
+            let message = Outgoing::status(Status::Ended(Ending::StoppedOnComputer));
+            actions.extend([Action::Tell { conn, message }, Action::HangUp { conn }]);
+            return actions;
+        }
+        let code = self.codes.next();
         self.sessions_so_far += 1;
         self.sitting = Some(Sitting {
             step: Step::Asked,
@@ -97,13 +101,15 @@ impl Desk {
             conn,
             peer,
             since: now,
+            code,
             early_inputs: 0,
             dropped_inputs: 0,
             recent_inputs: VecDeque::new(),
             held_at: None,
         });
         let mut actions = self.note(Line::Asked { peer }, now);
-        actions.push(Action::Tell { conn, message: Outgoing::status(Status::Asked) });
+        let figures = (!self.open).then_some(code);
+        actions.push(Action::Tell { conn, message: Outgoing::asked(figures) });
         if self.open {
             actions.extend(self.approve(now));
         } else {
@@ -120,18 +126,33 @@ impl Desk {
     fn typed(&mut self, word: Word, now: Moment) -> Vec<Action> {
         let step = self.sitting.as_ref().map(|s| s.step);
         match (word, step) {
-            (Word::Allow, Some(Step::Asked)) => self.approve(now),
+            (Word::Allow(code), Some(Step::Asked)) if code == self.asking_code() => {
+                self.approve(now)
+            }
+            (Word::Allow(_), Some(Step::Asked)) => vec![Action::Show(Shown::WrongFigures)],
             (Word::Deny, Some(Step::Asked)) => self.end(Ending::Denied, now),
-            (Word::Allow | Word::Deny, _) => vec![Action::Show(Shown::NothingAsking)],
+            (Word::Allow(_) | Word::Deny, _) => vec![Action::Show(Shown::NothingAsking)],
+            (Word::Stop, _) if self.open => {
+                // Whoever has the passphrase could be back at once: the
+                // door stays shut until it is opened from here.
+                self.shut = true;
+                let mut actions = self.end(Ending::StoppedOnComputer, now);
+                actions.push(Action::Show(Shown::Shut));
+                actions
+            }
             (Word::Stop, Some(_)) => self.end(Ending::StoppedOnComputer, now),
             (Word::Stop, None) => vec![Action::Show(Shown::NothingToStop)],
+            (Word::Open, _) if self.shut => {
+                self.shut = false;
+                vec![Action::Show(Shown::Reopened)]
+            }
             (Word::Quit, _) => {
                 let mut actions = self.end(Ending::Quit, now);
                 actions.extend([Action::Record(Line::Stopping), Action::Quit]);
                 actions
             }
-            (Word::Unknown, _) if self.open => vec![Action::Show(Shown::OpenWords)],
-            (Word::Unknown, _) => vec![Action::Show(Shown::Words)],
+            (Word::Unknown | Word::Open, _) if self.open => vec![Action::Show(Shown::OpenWords)],
+            (Word::Unknown | Word::Open, _) => vec![Action::Show(Shown::Words)],
         }
     }
 

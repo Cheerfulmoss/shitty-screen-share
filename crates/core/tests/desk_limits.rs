@@ -102,7 +102,7 @@ fn a_picture_goes_only_to_the_live_session() {
     let (mut desk, _) = live();
     desk.handle(Event::Typed(Word::Stop), at(1));
     desk.handle(Event::Ask { conn: OTHER, peer: peer(77) }, at(2));
-    let newer = session_of(&desk.handle(Event::Typed(Word::Allow), at(2)));
+    let newer = session_of(&desk.handle(Event::Typed(allow(&desk)), at(2)));
     desk.handle(Event::DesktopOpened { session: newer }, at(2));
     assert_ne!(another, newer);
     assert_eq!(desk.handle(Event::Picture { session: another, jpeg: jpeg() }, at(3)), []);
@@ -147,7 +147,7 @@ fn noise_at_the_door_is_rationed_but_a_session_is_always_recorded() {
     // Asking is noise too, and this minute's share is used up.
     let asked = desk.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(2));
     assert!(!asked.iter().any(|a| matches!(a, Action::Record(_))), "{asked:?}");
-    let allowed = desk.handle(Event::Typed(Word::Allow), at(3));
+    let allowed = desk.handle(Event::Typed(allow(&desk)), at(3));
     assert!(allowed.contains(&Action::Record(Line::Allowed { peer: peer(198), by_phrase: false })));
     let session = session_of(&allowed);
     let went_live = desk.handle(Event::DesktopOpened { session }, at(4));

@@ -416,6 +416,25 @@ several readers with overlapping briefs, and everything found that can be fixed 
 fixed. The scroll is already measured against the picture as zoomed, so zoomed in it
 is fine and zoomed out coarse; the owner is told so.
 
+## R17. After the big review: figures for `allow`, `stop` in open mode
+When: 2026-12-13, 02:25.
+
+Asked four things the review raised, the owner, in their words: "1) sounds good, 2) eh
+we have the option to select network and port so I think it's fine as is, 3) yup, 4)
+nah it's fine".
+
+Reading (lead): (1) `allow` counts only with four figures shown on the phone that is
+asking, so that what is allowed is the phone in the owner's hand and not whoever has
+its address. (2) The network is still the first private one found unless `--network`
+names one; nothing changes. (3) In open mode `stop` also keeps every phone out until
+`open` is typed at the computer. (4) The passphrase is still printed when the output
+is not a terminal; nothing changes.
+
+Earlier the same night, on waiting for builds: "You should check actual times for the
+full chain with failures at each point, so you're not idle for 10 minutes when it's
+failed within 1". The lead now asks GitHub every 20 seconds and stops at the first
+answer.
+
 ## A note on the audit reports
 The reports A1 to A9, of what each review and audit found and what was done about it,
 stood between the entries above. They were taken out under R16 to keep this log to the

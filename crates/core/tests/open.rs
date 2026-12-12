@@ -143,7 +143,10 @@ fn at_an_open_desk_a_phone_is_approved_at_once() {
     assert_eq!(statuses(&live), [(PHONE, vec![2, 3])]);
     let busy = desk.handle(Event::Ask { conn: OTHER, peer: peer(77) }, at(2));
     assert_eq!(statuses(&busy), [(OTHER, vec![2, 15])]);
-    assert_eq!(desk.handle(Event::Typed(Word::Allow), at(2)), [Action::Show(Shown::NothingAsking)]);
+    assert_eq!(
+        desk.handle(Event::Typed(allow(&desk)), at(2)),
+        [Action::Show(Shown::NothingAsking)]
+    );
     let stopped = desk.handle(Event::Typed(Word::Stop), at(3));
     assert_eq!(statuses(&stopped), [(PHONE, vec![2, 12])]);
     // An ordinary desk still asks the person at the computer.
@@ -182,4 +185,37 @@ fn the_record_says_open_mode_and_never_the_passphrase() {
     assert_eq!(by_phrase, "ALLOWED 192.168.20.198 (open mode: by its passphrase)");
     let by_hand = Line::Allowed { peer: peer(198), by_phrase: false }.to_string();
     assert_eq!(by_hand, "ALLOWED 192.168.20.198");
+}
+
+// R17: in open mode `stop` shuts the door as well. Whoever has the
+// passphrase could otherwise be back the next moment. A phone that asks
+// while it is shut is told the session was stopped and is hung up on,
+// with nothing asked of the desktop; `open` lets phones in again. At an
+// ordinary desk `stop` shuts nothing and `open` is no word at all.
+// BREAK: after `stop` in open mode the phone simply connects again.
+#[test]
+fn stop_in_open_mode_keeps_phones_out_until_open_is_typed() {
+    let mut desk = Desk::for_open_mode();
+    desk.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(1));
+    let stopped = desk.handle(Event::Typed(Word::Stop), at(2));
+    assert_eq!(statuses(&stopped), [(PHONE, vec![2, 12])]);
+    assert_eq!(stopped.last(), Some(&Action::Show(Shown::Shut)));
+    let back = desk.handle(Event::Ask { conn: OTHER, peer: peer(198) }, at(3));
+    assert_eq!(back[0], Action::Record(Line::Shut { peer: peer(198) }));
+    assert_eq!(statuses(&back), [(OTHER, vec![2, 12])]);
+    assert_eq!(back[2], Action::HangUp { conn: OTHER });
+    assert!(!back.iter().any(|action| matches!(action, Action::OpenDesktop { .. })));
+    assert_eq!(Line::Shut { peer: peer(198) }.to_string().split(' ').next(), Some("SHUT"));
+    // With nobody connected `stop` shuts it too.
+    assert_eq!(desk.handle(Event::Typed(Word::Stop), at(4)), [Action::Show(Shown::Shut)]);
+    assert_eq!(desk.handle(Event::Typed(Word::Open), at(5)), [Action::Show(Shown::Reopened)]);
+    let again = desk.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(6));
+    assert!(again.iter().any(|action| matches!(action, Action::OpenDesktop { .. })));
+    // Open already: `open` is then only one of the words.
+    assert_eq!(desk.handle(Event::Typed(Word::Open), at(7)), [Action::Show(Shown::OpenWords)]);
+    let mut ordinary = asked();
+    ordinary.handle(Event::Typed(Word::Stop), at(1));
+    assert_eq!(ordinary.handle(Event::Typed(Word::Open), at(2)), [Action::Show(Shown::Words)]);
+    let asks = ordinary.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(3));
+    assert!(asks.contains(&Action::Show(Shown::Question(peer(198)))));
 }

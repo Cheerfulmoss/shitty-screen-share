@@ -3,6 +3,7 @@
 
 pub mod arguments;
 pub mod channel;
+pub mod code;
 pub mod console;
 pub mod desk;
 pub mod desktop;

@@ -60,7 +60,12 @@ pub enum Shown {
         stage: Stage,
     },
     NothingAsking,
+    /// `allow` came without the figures of the phone that is asking.
+    WrongFigures,
     NothingToStop,
+    /// Open mode: stopped, and no phone is let in until `open` is typed.
+    Shut,
+    Reopened,
     Words,
     /// The words there are in open mode, where nothing is allowed or denied.
     OpenWords,

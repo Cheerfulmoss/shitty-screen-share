@@ -19,7 +19,7 @@ fn messages() -> Vec<Outgoing> {
     let mut desk = Desk::new();
     let now = Moment(Duration::ZERO);
     let mut actions = desk.handle(Event::Ask { conn: ConnId(1), peer }, now);
-    actions.extend(desk.handle(Event::Typed(Word::Allow), now));
+    actions.extend(desk.handle(Event::Typed(Word::Allow(desk.asking_code())), now));
     let open = |a: &Action| match a {
         Action::OpenDesktop { session } => Some(*session),
         _ => None,
@@ -44,7 +44,9 @@ fn every_status_waits_but_only_the_newest_picture() {
     for message in messages() {
         mailbox.put(message);
     }
-    let waiting: Vec<Vec<u8>> = mailbox.take(true).iter().map(|m| m.bytes().to_vec()).collect();
+    let mut waiting: Vec<Vec<u8>> = mailbox.take(true).iter().map(|m| m.bytes().to_vec()).collect();
+    // The asking carries its four figures, which are not this test's.
+    waiting[0].truncate(2);
     assert_eq!(
         waiting,
         [

@@ -7,14 +7,20 @@ use sss_core::signal::{Shown, Stage};
 pub fn wording(shown: Shown) -> String {
     match shown {
         Shown::Question(peer) => format!(
-            "\n{} asks to see and control this screen.\nType allow or deny, then Enter.",
+            "\n{} asks to see and control this screen.\nType allow and the four figures the \
+             phone shows, or deny, then Enter.",
             peer.addr()
         ),
         Shown::Stage { peer, stage } => format!("{}: {}", peer.addr(), stage_words(stage)),
         Shown::NothingAsking => "Nothing is asking.".to_owned(),
+        Shown::WrongFigures => "Those are not the figures on the phone that is asking. Type \
+                                allow and its four figures, like: allow 0123"
+            .to_owned(),
         Shown::NothingToStop => "There is no session to stop.".to_owned(),
+        Shown::Shut => "No phone is let in now. Type open to let phones in again.".to_owned(),
+        Shown::Reopened => "Phones with the passphrase are let in again.".to_owned(),
         Shown::Words => "Words: allow, deny, stop, quit.".to_owned(),
-        Shown::OpenWords => "Words: stop, quit.".to_owned(),
+        Shown::OpenWords => "Words: stop, open, quit.".to_owned(),
     }
 }
 

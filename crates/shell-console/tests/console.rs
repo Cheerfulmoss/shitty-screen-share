@@ -40,7 +40,12 @@ fn names_in(dir: &PathBuf) -> Vec<String> {
 fn the_question_names_the_phone() {
     let text = wording(Shown::Question(peer()));
     assert!(text.contains("192.168.20.198 asks to see and control this screen"), "{text}");
-    assert!(text.contains("allow or deny"), "{text}");
+    assert!(text.contains("allow and the four figures the phone shows, or deny"), "{text}");
+    // What is said when the figures are missing or wrong says how to type them.
+    assert!(wording(Shown::WrongFigures).contains("allow 0123"));
+    assert!(
+        wording(Shown::Shut).contains("Type open") && wording(Shown::Reopened).contains("again")
+    );
 }
 
 // Row C1: each stage is said with the phone's address, and differently.
@@ -66,7 +71,7 @@ fn each_stage_has_its_own_words() {
     // Open mode's own words: nothing is left to answer, and nothing to
     // allow or deny.
     assert!(said[1].contains("passphrase") && !said[1].contains("answer"), "{}", said[1]);
-    assert_eq!(wording(Shown::OpenWords), "Words: stop, quit.");
+    assert_eq!(wording(Shown::OpenWords), "Words: stop, open, quit.");
     said.sort();
     said.dedup();
     assert_eq!(said.len(), 11);
@@ -81,7 +86,7 @@ fn typed_lines_arrive_as_words_and_the_end_of_typing_is_quit() {
     let typed = Cursor::new("allow\nnonsense\nstop\n");
     read_words(typed, move |word| send.send(word).is_ok()).join().unwrap();
     let words: Vec<Word> = receive.iter().collect();
-    assert_eq!(words, [Word::Allow, Word::Unknown, Word::Stop, Word::Quit]);
+    assert_eq!(words, [Word::Allow(None), Word::Unknown, Word::Stop, Word::Quit]);
 }
 
 // Rows G1, G2: the folder holds the certificate, its key and the record,

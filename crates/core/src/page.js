@@ -43,10 +43,17 @@ function say(text, ended = false) {
   againMark.hidden = !ended;
 }
 
-function status(code) {
+// With the asking come four figures: typed at the computer after `allow`,
+// they say that it is this phone that is being let in, and no other.
+function status(code, figures) {
   live = code === 3;
   if (code >= 10) over = true;
-  if (!live) say(SAYS[code] || "The computer sent something this page does not know", over);
+  let words = SAYS[code] || "The computer sent something this page does not know";
+  if (code === 1 && figures.length === 2) {
+    const four = String(figures[0] * 256 + figures[1]).padStart(4, "0");
+    words = "At the computer, type: allow " + four;
+  }
+  if (!live) say(words, over);
 }
 
 // Each picture is a blob with an address of its own, which must be given
@@ -130,7 +137,7 @@ function open() {
     heard = true;
     const bytes = new Uint8Array(message.data);
     if (bytes[0] === 1) show(bytes.subarray(1));
-    else if (bytes[0] === 2) status(bytes[1]);
+    else if (bytes[0] === 2) status(bytes[1], bytes.subarray(2));
   };
   channel.onclose = () => {
     live = false;

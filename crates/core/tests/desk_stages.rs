@@ -3,6 +3,7 @@
 mod common;
 
 use common::*;
+use sss_core::code::Code;
 use sss_core::console::Word;
 use sss_core::desk::Desk;
 use sss_core::record::{Ending, Line};
@@ -41,7 +42,7 @@ fn nothing_but_allow_on_the_computer_approves() {
         let applies = actions.iter().any(|a| matches!(a, Action::Apply(_)));
         assert!(!opens && !applies, "{actions:?}");
     }
-    let actions = desk.handle(Event::Typed(Word::Allow), at(2));
+    let actions = desk.handle(Event::Typed(allow(&desk)), at(2));
     assert_eq!(actions[0], Action::Record(Line::Allowed { peer: peer(198), by_phrase: false }));
     assert_eq!(statuses(&actions), [(PHONE, vec![2, 2])]);
     assert!(matches!(actions[2], Action::OpenDesktop { .. }));
@@ -67,7 +68,7 @@ fn only_the_desktops_yes_makes_it_live() {
 fn input_before_live_is_dropped_and_counted() {
     let mut desk = asked();
     assert_eq!(desk.handle(Event::FromPhone { conn: PHONE, bytes: MOVE.to_vec() }, at(1)), []);
-    let session = session_of(&desk.handle(Event::Typed(Word::Allow), at(1)));
+    let session = session_of(&desk.handle(Event::Typed(allow(&desk)), at(1)));
     assert_eq!(desk.handle(Event::FromPhone { conn: PHONE, bytes: MOVE.to_vec() }, at(1)), []);
     assert_eq!(desk.handle(Event::FromPhone { conn: PHONE, bytes: vec![9] }, at(1)), []);
     let scroll = vec![4, 0, 9, 0, 9];
@@ -96,7 +97,10 @@ fn deny_ends_the_request() {
     assert!(actions.contains(&Action::HangUp { conn: PHONE }));
     assert!(!actions.iter().any(|a| matches!(a, Action::CloseDesktop { .. })));
     // The session is over: a late allow approves nothing.
-    assert_eq!(desk.handle(Event::Typed(Word::Allow), at(2)), [Action::Show(Shown::NothingAsking)]);
+    assert_eq!(
+        desk.handle(Event::Typed(allow(&desk)), at(2)),
+        [Action::Show(Shown::NothingAsking)]
+    );
 }
 
 // Row B5: 60 seconds without an answer.
@@ -130,7 +134,7 @@ fn a_live_session_does_not_run_out() {
 #[test]
 fn an_approval_the_desktop_never_answers_runs_out() {
     let mut desk = asked();
-    let session = session_of(&desk.handle(Event::Typed(Word::Allow), at(50)));
+    let session = session_of(&desk.handle(Event::Typed(allow(&desk)), at(50)));
     assert_eq!(desk.handle(Event::Tick, at(109)), []);
     let actions = desk.handle(Event::Tick, at(110));
     assert_eq!(ended(&actions), Some(Ending::NoAnswer));
@@ -173,7 +177,7 @@ fn a_new_request_asks_again_and_an_old_yes_does_not_count() {
     desk.handle(Event::Typed(Word::Stop), at(1));
     let actions = desk.handle(Event::Ask { conn: OTHER, peer: peer(198) }, at(2));
     assert!(actions.contains(&Action::Show(Shown::Question(peer(198)))));
-    let second = session_of(&desk.handle(Event::Typed(Word::Allow), at(3)));
+    let second = session_of(&desk.handle(Event::Typed(allow(&desk)), at(3)));
     assert_ne!(first, second);
     // The first session's desktop says yes only now. It is closed, not used.
     let late = desk.handle(Event::DesktopOpened { session: first }, at(4));
@@ -197,7 +201,8 @@ fn every_stage_is_shown_on_the_computer() {
         actions
     };
     run(&mut desk, Event::Ask { conn: PHONE, peer: peer(198) });
-    let session = session_of(&run(&mut desk, Event::Typed(Word::Allow)));
+    let allow = Event::Typed(allow(&desk));
+    let session = session_of(&run(&mut desk, allow));
     run(&mut desk, Event::DesktopOpened { session });
     run(&mut desk, Event::Typed(Word::Stop));
     let stage = |stage| Shown::Stage { peer: peer(198), stage };
@@ -303,8 +308,49 @@ fn another_connection_cannot_touch_the_session() {
 fn words_that_do_not_apply_only_get_a_hint() {
     let mut desk = Desk::new();
     assert_eq!(desk.handle(Event::Typed(Word::Stop), at(0)), [Action::Show(Shown::NothingToStop)]);
-    assert_eq!(desk.handle(Event::Typed(Word::Allow), at(0)), [Action::Show(Shown::NothingAsking)]);
+    assert_eq!(
+        desk.handle(Event::Typed(allow(&desk)), at(0)),
+        [Action::Show(Shown::NothingAsking)]
+    );
     assert_eq!(desk.handle(Event::Typed(Word::Unknown), at(0)), [Action::Show(Shown::Words)]);
     let (mut desk, _) = live();
-    assert_eq!(desk.handle(Event::Typed(Word::Allow), at(0)), [Action::Show(Shown::NothingAsking)]);
+    assert_eq!(
+        desk.handle(Event::Typed(allow(&desk)), at(0)),
+        [Action::Show(Shown::NothingAsking)]
+    );
+}
+
+// R17: `allow` counts only with the four figures the asking phone was
+// sent. The console knows a phone by its address alone, which another
+// device can borrow; the figures are on the phone in the owner's hand.
+// Without them, with others, or with those of an earlier asking, nobody
+// is let in and the question stands; a desk seeded otherwise gives others.
+// BREAK: `allow` lets in whoever is asking, whichever phone was meant.
+#[test]
+fn allow_counts_only_with_the_figures_of_the_phone_that_is_asking() {
+    let mut desk = Desk::new().with_codes(41);
+    let asked = desk.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(0));
+    let Some(Action::Tell { message, .. }) = asked.get(1) else { panic!("{asked:?}") };
+    let [2, 1, high, low] = message.bytes() else { panic!("{message:?}") };
+    let figures = format!("{:04}", u16::from_be_bytes([*high, *low]));
+    let first = Code::typed(&figures);
+    assert_eq!((first.is_some(), desk.asking_code()), (true, first));
+    let other = Code::typed(if figures == "0000" { "0001" } else { "0000" });
+    for wrong in [None, other] {
+        let actions = desk.handle(Event::Typed(Word::Allow(wrong)), at(1));
+        assert_eq!(actions, [Action::Show(Shown::WrongFigures)]);
+    }
+    // Another phone asks in the first one's place: the first one's figures
+    // do not let it in.
+    desk.handle(Event::PhoneGone { conn: PHONE }, at(2));
+    desk.handle(Event::Ask { conn: OTHER, peer: peer(77) }, at(3));
+    assert_ne!(desk.asking_code(), first);
+    let stale = desk.handle(Event::Typed(Word::Allow(first)), at(4));
+    assert_eq!(stale, [Action::Show(Shown::WrongFigures)]);
+    let right = desk.handle(Event::Typed(allow(&desk)), at(5));
+    assert!(right.iter().any(|action| matches!(action, Action::OpenDesktop { .. })));
+    assert_eq!(desk.asking_code(), None);
+    let mut elsewhere = Desk::new().with_codes(42);
+    elsewhere.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(0));
+    assert_ne!(elsewhere.asking_code(), first);
 }

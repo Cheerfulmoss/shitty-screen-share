@@ -1,5 +1,6 @@
 //! What may be sent to the phone over the channel.
 
+use crate::code::Code;
 use crate::frame::Jpeg;
 use crate::record::Ending;
 
@@ -47,6 +48,14 @@ impl Status {
 impl Outgoing {
     pub(crate) fn status(status: Status) -> Outgoing {
         Outgoing { bytes: vec![KIND_STATUS, status.code()] }
+    }
+
+    /// That the phone's asking was heard, with the figures to type at the
+    /// computer where there are any.
+    pub(crate) fn asked(code: Option<Code>) -> Outgoing {
+        let mut bytes = vec![KIND_STATUS, Status::Asked.code()];
+        bytes.extend(code.iter().flat_map(|code| code.bytes()));
+        Outgoing { bytes }
     }
 
     pub(crate) fn picture(jpeg: &Jpeg) -> Outgoing {

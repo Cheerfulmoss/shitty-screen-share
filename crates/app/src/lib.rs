@@ -41,6 +41,8 @@ pub struct Parts {
     /// Whether the address is also drawn as a QR code: when the console
     /// is a terminal (design 06, row Q1).
     pub qr: bool,
+    /// Where the figures for `allow` start from: random in the program.
+    pub code_seed: u64,
     pub typed: Box<dyn BufRead + Send>,
     pub console: Box<dyn Write + Send>,
     /// The time since the program started. The program's only clock.
@@ -126,6 +128,7 @@ pub fn run(mut parts: Parts) -> io::Result<()> {
     running.greet(parts.phrase.as_ref(), parts.qr)?;
     feed(&inbox, parts.typed, parts.tick_every);
     let desk = if parts.phrase.is_some() { Desk::for_open_mode() } else { Desk::new() };
+    let desk = desk.with_codes(parts.code_seed);
     running.serve(desk, &inbox, &*parts.clock)
 }
 

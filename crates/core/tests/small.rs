@@ -2,6 +2,7 @@
 
 use std::net::Ipv4Addr;
 
+use sss_core::code::Code;
 use sss_core::console::Word;
 use sss_core::frame::{BadFrame, Frame, Jpeg, Layout, Part, fit_within};
 use sss_core::newest::Newest;
@@ -110,12 +111,22 @@ fn record_lines_say_who_and_what() {
 // BREAK: a line that merely contains "allow" counts as allow.
 #[test]
 fn only_the_exact_words_are_understood() {
-    assert_eq!(Word::typed("allow"), Word::Allow);
-    assert_eq!(Word::typed("  ALLOW \n"), Word::Allow);
+    assert_eq!(Word::typed("allow"), Word::Allow(None));
+    assert_eq!(Word::typed("  ALLOW \n"), Word::Allow(None));
+    // With `allow` go the four figures the phone shows, and nothing else.
+    assert_eq!(Word::typed(" Allow  0427 "), Word::Allow(Code::typed("0427")));
+    assert_eq!(Code::typed("0427").map(Code::figures), Some("0427".to_owned()));
+    for not_figures in ["427", "04270", "04 27", "-427", "o427", "+427", ""] {
+        assert_eq!(Code::typed(not_figures), None, "{not_figures:?}");
+        let typed = Word::typed(&format!("allow {not_figures}"));
+        let wanted = if not_figures.contains(' ') { Word::Unknown } else { Word::Allow(None) };
+        assert_eq!(typed, wanted, "{not_figures:?}");
+    }
+    assert_eq!(Word::typed("open"), Word::Open);
     assert_eq!(Word::typed("deny"), Word::Deny);
     assert_eq!(Word::typed("stop"), Word::Stop);
     assert_eq!(Word::typed("quit"), Word::Quit);
-    for other in ["", "allow all", "do not allow", "y", "yes", "allowed"] {
+    for other in ["", "allow 0427 now", "do not allow", "y", "yes", "allowed", "stop it"] {
         assert_eq!(Word::typed(other), Word::Unknown, "{other:?}");
     }
 }

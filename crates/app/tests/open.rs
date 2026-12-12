@@ -53,7 +53,7 @@ fn in_open_mode_the_passphrase_lets_a_phone_in_and_nothing_else_does() {
     let shown = program.shown.text();
     assert!(shown.contains("OPEN MODE"), "{shown}");
     assert!(shown.contains(&format!("https://{}/{words}\n", program.host)), "{shown}");
-    assert!(shown.contains("Words: stop, quit."), "{shown}");
+    assert!(shown.contains("Words: stop, open, quit."), "{shown}");
     assert!(!shown.contains('\u{2588}'), "no code is drawn unless asked for: {shown}");
 
     let (host, certificate) = (&program.host, &program.certificate);
@@ -75,6 +75,15 @@ fn in_open_mode_the_passphrase_lets_a_phone_in_and_nothing_else_does() {
         last = read_frame(&mut phone);
     }
     assert_eq!(last, (2, vec![2, 12]));
+    // Stopped, the door is shut even to the passphrase, until it is
+    // opened again from the computer (R17).
+    program.shown.wait_for("Type open to let phones in again.");
+    let mut back = channel_at(host, certificate, &format!("/{words}/channel"));
+    assert_eq!(read_frame(&mut back), (2, vec![2, 12]));
+    program.type_line("open");
+    program.shown.wait_for("let in again");
+    let mut again = channel_at(host, certificate, &format!("/{words}/channel"));
+    assert_eq!(read_frame(&mut again), (2, vec![2, 1]));
 
     let record = program.record();
     assert!(record.contains("in OPEN MODE"), "{record}");
@@ -101,6 +110,7 @@ fn open_mode_does_not_start_without_the_screen_shared() {
         port: 0,
         phrase: Some(Phrase::from_numbers([1, 1, 1, 1, 1, 1])),
         qr: false,
+        code_seed: 7,
         typed: Box::new(io::empty()),
         console: Box::new(io::sink()),
         clock: Box::new(|| Moment(Duration::ZERO)),
@@ -124,7 +134,7 @@ fn the_address_is_also_drawn_as_a_code_when_asked() {
     let phrase = Some(Phrase::from_numbers([1, 2, 3, 4, 5, 6]));
     let program = start_drawn("code", Box::new(PracticeDesktop), 1, phrase, true);
     let code = sss_shell_console::code::code_of(&address(&program)).unwrap().join("\n");
-    let expected = format!("open  {}\n{code}\nWords: stop, quit.", address(&program));
+    let expected = format!("open  {}\n{code}\nWords: stop, open, quit.", address(&program));
     let shown = program.shown.text();
     assert!(shown.contains(&expected), "{shown}");
     program.type_line("quit");

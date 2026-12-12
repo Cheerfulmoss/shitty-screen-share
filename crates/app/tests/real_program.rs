@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::process::{Child, ChildStdout, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use sss_test_phone::{Phone, channel, read_frame};
+use sss_test_phone::{Phone, channel, read_asked, read_frame};
 
 const PROGRAM: &str = env!("CARGO_BIN_EXE_shitty-screen-share");
 
@@ -68,8 +68,8 @@ impl Real {
     fn go_live(&mut self) -> Phone {
         let certificate = std::fs::read(self.own_folder.join("certificate.pem")).unwrap();
         let mut phone = channel(&self.host, &certificate);
-        assert_eq!(read_frame(&mut phone), (2, vec![2, 1]));
-        self.type_line("allow");
+        let allow = read_asked(&mut phone);
+        self.type_line(&allow);
         assert_eq!(read_frame(&mut phone), (2, vec![2, 2]));
         assert_eq!(read_frame(&mut phone), (2, vec![2, 3]));
         phone
