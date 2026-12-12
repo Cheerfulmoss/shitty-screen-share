@@ -98,3 +98,16 @@ Reading (lead): the repository builds itself on GitHub on every push, and carrie
 instructions for building it by hand. This rules the first half of Q4 (built by GitHub's
 build service: yes). The second half (the owner runs a scripted check on the desktop and
 pastes the output back) is still open.
+
+## R6. Pushing
+When: 2026-12-12 11:35.
+
+> Also! Don't spam github too much, limit pushes, don't forget to commit locally. Don't
+> procrastinate pushing for too long though
+
+Reading (lead): commit locally as the work goes; push in batches, once per finished piece
+of work (a step ready for the owner to look at, or the end of a working session), never
+once per commit. Work is not left unpushed across the end of a reply. Each push starts
+an automatic build, which is one more reason to keep them few.
+
+Note (lead): three pushes had already gone out in the minutes before this ruling.
