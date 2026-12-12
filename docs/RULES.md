@@ -100,9 +100,9 @@ Nothing here is built on until ruled. Each has the lead's lean.
   default". Lean: debug logging off by default; the record of who asked, what was
   approved, and when sessions started and ended is always on.
 - **Q3. Is the lead's reading of L4 right?** See under Laws.
-- **Q4. Where does the desktop shell get built and run?** Lean: built by GitHub's own
-  build service on every push (so "it compiles" is not the lead's word), and run by the
-  owner with a scripted check whose output is pasted back.
+- **Q4. Does the owner run a scripted check on the desktop and paste the output back?**
+  The other half is ruled (R5): GitHub builds and tests every push, so "it compiles" is
+  not the lead's word. Lean: yes, one scripted check per step that touches the desktop.
 - **Q5. The four suggestions laid in the base document** (thin wall; every dependency
   has a home; hostile input is a behaviour; attack from outside first). Until accepted
   there, they bind only where a ruling already says the same: dependencies (R4).
