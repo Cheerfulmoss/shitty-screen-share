@@ -5,32 +5,46 @@
 
 use std::process::Command;
 
-fn case(name: &str) {
+/// Runs the script with one word; gives what it printed, or `None` where
+/// there is no Node and none is needed.
+fn node(word: &str) -> Option<String> {
     let script = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/touch.test.js");
-    match Command::new("node").args([script, name]).output() {
+    match Command::new("node").args([script, word]).output() {
         Ok(ran) => {
             let said = String::from_utf8_lossy(&ran.stderr);
-            assert!(ran.status.success(), "{name}:\n{said}");
+            assert!(ran.status.success(), "{word}:\n{said}");
+            Some(String::from_utf8_lossy(&ran.stdout).into_owned())
         }
         Err(why) if std::env::var_os("SSS_NEED_NODE").is_none() => {
-            eprintln!("NOT RUN, no Node here ({why}): {name}");
+            eprintln!("NOT RUN, no Node here ({why}): {word}");
+            None
         }
         Err(why) => panic!("Node is needed and could not be run: {why}"),
     }
 }
 
-// Every case in the script is run from here, and no other.
+fn case(name: &str) {
+    node(name);
+}
+
+// Every case the script itself says it has is run from here.
 #[test]
 fn every_case_is_run() {
-    let script = include_str!("touch.test.js");
+    let Some(names) = node("--names") else { return };
     let here = include_str!("touch_js.rs");
-    let named = script.lines().filter(|line| line.starts_with("  ") && line.ends_with("() {"));
-    let named: Vec<&str> = named.filter(|line| !line.starts_with("   ")).collect();
-    assert_eq!(named.len(), 16);
-    for line in named {
-        let name = line.trim().trim_end_matches("() {");
+    assert_eq!(names.lines().count(), 17);
+    for name in names.lines() {
         assert!(here.contains(&format!("fn {name}() {{\n    case(\"{name}\");")), "{name}");
     }
+}
+
+// The script that is served is the fingers' file, then the page's.
+#[test]
+fn the_served_script_holds_the_fingers_and_then_the_page() {
+    let script = sss_core::page::SCRIPT;
+    let fingers = script.find("function touch(t, e) {").expect("the fingers are not served");
+    let page = script.find("function happened(kind, event) {").expect("the page is not served");
+    assert!(fingers < page);
 }
 
 #[test]
@@ -111,4 +125,9 @@ fn a_touch_on_the_zoomed_picture_lands_where_it_shows() {
 #[test]
 fn a_finger_beside_the_picture_does_nothing() {
     case("a_finger_beside_the_picture_does_nothing");
+}
+
+#[test]
+fn the_two_files_make_one_script() {
+    case("the_two_files_make_one_script");
 }

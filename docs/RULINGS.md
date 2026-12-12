@@ -407,3 +407,28 @@ Reading (lead): design 03 is to be written on these and built without a further
 ruling, as the owner asked for both features outright. Zoom happens on the phone only
 and changes nothing the computer does. Scroll is a new, fourth kind of input, and
 rows E6 and K9 ("one of three kinds") change to say so.
+
+## A6. Audit and code review of zoom and scroll (design 03)
+When: 2026-12-12, night.
+
+Neither reviewer could try an iPhone or KDE's scrolling. Both worked on the first
+commit of the step.
+
+- The code reviewer read the fingers' script against 800,000 random events (no
+  button left held, nothing thrown) and read KDE's portal source. It found: up-and-
+  down scroll would run backwards on KDE 6.5 to 6.8, whose portal turns it round; a
+  tap near an edge while zoomed became a drag; two fingers landing in one frame left
+  the pointer where it was, so the scroll landed elsewhere; a scroll along the line of
+  the fingers was taken for a pinch; each scroll message was rounded by itself, so
+  slow scrolls were lost; a finger whose lifting went untold left the page deaf.
+- The auditor drove the raw channel, the fingers' script (7.7 million events) and the
+  real page in a headless browser. No law was broken. It measured the lost slow
+  scrolls (500 messages that should move the card 243 pixels moved it 0), found a
+  second finger on the way-back mark let the first one click, and that nothing
+  checked the served script held the fingers' file at all. 2 of the step's own
+  breaks and 11 of its 20 survived.
+
+Fixed: all of the above; design 03 "After the reviews". The lead had found and fixed
+the lost slow scrolls before either report came. Left, and said in the design: two
+fingers landing more than 50 ms apart click first; the page's glue has no test of its
+own. The fixes have not been read by a third reviewer.

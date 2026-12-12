@@ -276,4 +276,5 @@ fn a_scroll_is_rationed_and_leaves_a_held_button_alone() {
     let ended = desk.handle(Event::Typed(Word::Stop), at(2));
     let Some(Action::Apply(let_up)) = ended.first() else { panic!("no button let up") };
     assert_eq!(let_up.event(), read(&[3, 0, 7, 0, 7]).unwrap());
+    assert!(format!("{ended:?}").contains("dropped_inputs: 1"), "{ended:?}");
 }

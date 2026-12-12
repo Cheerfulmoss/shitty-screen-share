@@ -26,6 +26,14 @@ kde_left_out() {
     fi
 }
 
+# The tests of the phone's fingers are run by Node. Without it they pass
+# unrun, which is said here; GitHub's build must run them.
+node_left_out() {
+    if ! command -v node >/dev/null 2>&1; then
+        echo "x: the tests of the phone's fingers were not run: no Node here" >&2
+    fi
+}
+
 case "${1:-}" in
 check)
     cargo fmt --all --check
@@ -34,11 +42,7 @@ check)
     # with the test switch off, as it is in every shipped build.
     cargo test -p sss-core --locked
     cargo test --workspace --locked
-    # The tests of the phone's fingers are run by Node. Without it they
-    # pass unrun, which is said here; GitHub's build must run them.
-    if ! command -v node >/dev/null 2>&1; then
-        echo "x: the tests of the phone's fingers were not run: no Node here" >&2
-    fi
+    node_left_out
     if kde_can_build; then
         cargo clippy -p sss-probe --features kde --all-targets --locked -- -D warnings
         cargo clippy -p shitty-screen-share --features kde --all-targets --locked -- -D warnings
@@ -48,6 +52,7 @@ check)
     ;;
 test)
     cargo test --workspace --locked
+    node_left_out
     ;;
 build)
     if kde_can_build; then

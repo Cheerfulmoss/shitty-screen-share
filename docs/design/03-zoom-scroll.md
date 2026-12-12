@@ -31,10 +31,11 @@ scrolling not tried on KDE.**
 | --- | --- |
 | Z1 | Zoom is the phone's own business. The computer is told nothing of it, and a touch on the zoomed picture lands on the same place of the screen as it shows. |
 | Z2 | One finger: the pointer goes to it at once; the button goes down 50 ms later, or when the finger has moved 8 points, or when it lifts (then down and up together). |
-| Z3 | A second finger before the button is down means no press at all. A second finger after it is down lets the button up first. Two fingers never click. |
-| Z4 | Two fingers that change their distance by 10 points before their middle has moved 10 are zooming; otherwise they are scrolling. The choice holds until every finger has lifted, and whatever fingers remain do nothing until then. |
+| Z3 | A second finger before the button is down means no press at all. A second finger after it is down lets the button up first. Two fingers never click. Either way the pointer is first put under the first finger: that is where a scroll lands. |
+| Z4 | Two fingers that change their distance by 10 points before their middle has moved 10 are zooming; otherwise they are scrolling. They are measured once a drawn frame, when both have moved, and what they moved before the choice is not made up for. The choice holds until every finger has lifted, and whatever fingers remain do nothing until then. |
 | Z5 | The zoom stays between 1 and 8, and the picture never leaves the view: zoomed in, it covers the view; not zoomed, it sits where it sat. |
-| Z6 | Zoomed, with one finger within 12 percent of an edge of the view, the view slides towards that edge at 90 percent of the view a second, and the pointer follows the finger over the moving picture. |
+| Z6 | Zoomed, with a drag held within 12 percent of an edge of the view, the view slides towards that edge at 90 percent of the view a second, and the pointer follows the finger over the moving picture. Only a drag: a tap or a still finger near an edge slides nothing. (Changed after review: R12's choice said "a finger or drag"; a still finger sliding the view turned every tap near an edge into a small drag.) |
+| Z7 | A finger the phone takes away, or whose lifting is never told, neither clicks nor leaves the button down: it is let go where it was last seen, at the latest when the next finger lands alone or the page is put away. |
 | S1 | A scroll is a fourth kind of input: the fingers' movement as signed ten-thousandths of the picture's width and height, each between -10,000 and 10,000. Anything else of that kind ends the session like any bad message. (E6, K9: one of four kinds now.) |
 | S2 | The computer scrolls against the fingers, so the content follows them, by the same share of the screen's own points as the fingers moved of the picture. It scrolls by whole points; what one message leaves under a point is kept for the next, so slow fingers still scroll. |
 | S3 | Scrolls are rationed together with moves (E5); a scroll is never passed before a session is live (L2); a scroll neither presses nor lets up the button, nor moves the place a held button is let up at (K4). |
@@ -53,8 +54,33 @@ run on GitHub. S rows are kept by the core.
 | Movement that decides zoom or scroll | 10 points | the phone's script |
 | Greatest zoom | 8 | the phone's script |
 | Edge that slides the view; its speed | 12 percent; 0.9 views a second | the phone's script |
-| Scroll strength | 100 percent | the core's tuning place |
+| Scroll strength | 30 percent | the core's tuning place |
+| KDE turns up-and-down scroll round | yes | the core's tuning place |
 
-`[ASSUMED]` That KDE scrolls about one point of content for each unit it is given.
-If it does not, the scroll strength is what to change; the owner's try will show.
+`[ASSUMED]` Two things about KDE, both read from source and neither tried:
+
+- KDE's portal, versions 6.5 to 6.8, turns the up-and-down scroll it is given the
+  other way round before passing it on, so the program turns it first. The portal's
+  newest source no longer does. If scrolling up and down runs backwards on the
+  owner's desktop, or starts to after an upgrade, that one switch is what to change.
+- KDE's programs take 15 units as one notch of a wheel, about three lines, which is
+  several times 15 points of content. The strength of 30 percent is a first guess at
+  making the content keep pace with the fingers.
+
 KDE is given no "the scroll has ended" word: its portal throws that away.
+
+## After the reviews (2026-12-12, rulings log A6)
+
+Changed: Z3, Z4 and Z6 as marked; Z7 and S2's kept remainder added; the box of the
+picture is asked of the browser in fractions of a point.
+
+Known and left:
+
+- Two fingers that land more than 50 ms apart click first, then scroll: the first
+  finger's press has gone by then (Z2, Z3 as ruled). If that happens in real use, the
+  50 ms is what to lengthen.
+- The page's own glue (what is sent only when live, the five bytes of a message, the
+  transform, the Safari guard) has no test but a headless desktop browser driven by
+  hand. The fingers' meaning, which is where the decisions are, is tested.
+- A tap is now a press and a release in the same instant. A program on the computer
+  that wants the button held a moment may not take it.

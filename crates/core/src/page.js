@@ -91,14 +91,20 @@ open();
 // page, so that the second finger of a pinch may land beside the picture.
 const fingers = newTouch();
 
+// The picture's box as laid out, before any zoom: what the browser shows
+// now, with the zoom now on it taken back out. Asked this way because the
+// browser gives it in fractions of a point; the laid-out sizes it also
+// offers are rounded.
 function box() {
+  const now = picture.getBoundingClientRect();
+  const { x, y, scale } = fingers.zoom;
   return {
     viewWidth: window.innerWidth,
     viewHeight: window.innerHeight,
-    left: picture.offsetLeft,
-    top: picture.offsetTop,
-    width: picture.offsetWidth,
-    height: picture.offsetHeight,
+    left: now.left - x,
+    top: now.top - y,
+    width: now.width / scale,
+    height: now.height / scale,
     border: picture.clientLeft,
   };
 }

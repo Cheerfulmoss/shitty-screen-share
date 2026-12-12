@@ -131,16 +131,27 @@ const cases = {
 
   // Rows Z1 and Z4: fingers moving apart zoom, and what was under their
   // middle stays under it. Apart from putting the pointer under the first
-  // finger, nothing is sent to the computer. The 20 points the fingers
-  // moved apart before it was a zoom are not made up for: from 120 apart
-  // to 240 is twice.
+  // finger, nothing is sent to the computer. It is a zoom once the
+  // fingers are 10 points further apart: 8 is not enough, 18 is. What they
+  // moved before that is not made up for: from 118 apart to 236 is twice.
   a_pinch_zooms_about_the_middle_of_the_fingers() {
     const p = phone();
-    const frames = [[[1, 140, 400], [2, 260, 400]], [[1, 80, 400], [2, 320, 400]]];
+    const frames = [
+      [[1, 146, 400], [2, 254, 400]],
+      [[1, 141, 400], [2, 259, 400]],
+      [[1, 82, 400], [2, 318, 400]],
+    ];
     assert.deepEqual(twoFingers(p, frames), [[1, 3750, 5000]]);
     assert.deepEqual(p.t.zoom, { scale: 2, x: -200, y: -112.5 });
-    p.up(1, 80, 400, 200);
-    p.up(2, 320, 400, 210);
+    p.up(1, 82, 400, 200);
+    p.up(2, 318, 400, 210);
+    // Up and down too: on a picture that fills the view, what was under
+    // the fingers' middle a fifth of the way down stays there.
+    const wide = { viewWidth: 400, viewHeight: 225, left: 0, top: 0, width: 400, height: 225 };
+    const q = phone({ ...wide, border: 0 });
+    const pinch = [[[1, 141, 45], [2, 259, 45]], [[1, 82, 45], [2, 318, 45]]];
+    twoFingers(q, pinch, [150, 45], [250, 45]);
+    assert.deepEqual(q.t.zoom, { scale: 2, x: -200, y: -45 });
     // The middle of the picture is still under the middle of the view,
     // and the left edge of the view now shows a quarter of the way in.
     p.down(3, 200, 400, 300);
@@ -152,25 +163,37 @@ const cases = {
   // for the next message and dropped when the fingers have lifted.
   a_two_finger_drag_scrolls() {
     const p = phone();
-    const frames = [[[1, 150, 415], [2, 250, 415]], [[1, 150, 460], [2, 250, 460]]];
+    // It is a scroll once the fingers' middle has moved 10 points: 9 is
+    // not enough, 19 is, and what they moved before that is not sent.
+    const frames = [
+      [[1, 150, 409], [2, 250, 409]],
+      [[1, 150, 419], [2, 250, 419]],
+      [[1, 150, 464], [2, 250, 464]],
+    ];
     assert.deepEqual(twoFingers(p, frames), [[1, 3750, 5000], [4, 0, 2000]]);
-    p.move(1, 150, 460.5, 60);
-    assert.deepEqual(p.time(70), [[4, 0, 11]]);
-    p.move(1, 150, 461, 71);
-    assert.deepEqual(p.time(80), [[4, 0, 11]]);
-    p.move(1, 114, 461, 81);
-    p.move(2, 214, 460, 82);
-    assert.deepEqual(p.up(1, 114, 461, 90), [[4, -900, 0]]);
+    // Ten steps of a quarter point are 11.1 shares each: 11 is sent each
+    // time and once 12, a hundred and eleven in all, none lost.
+    let slow = 0;
+    for (let step = 1; step <= 10; step += 1) {
+      p.move(1, 150, 464 + step / 2, 60 + step * 16);
+      const [[kind, x, y]] = p.time(70 + step * 16);
+      assert.deepEqual([kind, x, y === 11 || y === 12], [4, 0, true]);
+      slow += y;
+    }
+    assert.equal(slow, 111);
+    p.move(1, 114, 469, 300);
+    p.move(2, 214, 464, 301);
+    assert.deepEqual(p.up(1, 114, 469, 310), [[4, -900, 0]]);
     assert.deepEqual(p.t.zoom, { scale: 1, x: 0, y: 0 });
-    p.up(2, 214, 460, 95);
+    p.up(2, 214, 464, 320);
     assert.deepEqual(p.t.owed, { x: 0, y: 0 });
     // On a picture zoomed to twice the size the same fingers move half the
     // share; and no message says more than the whole picture.
     const q = phone();
     q.t.zoom = { scale: 2, x: -200, y: -112.5 };
     assert.deepEqual(twoFingers(q, frames).pop(), [4, 0, 1000]);
-    q.move(1, 150, 9460, 100);
-    q.move(2, 250, 9460, 101);
+    q.move(1, 150, 9464, 100);
+    q.move(2, 250, 9464, 101);
     assert.deepEqual(q.time(110), [[4, 0, 10000]]);
   },
 
@@ -240,14 +263,18 @@ const cases = {
     p.t.zoom = { scale: 2, x: -200, y: -112.5 };
     p.down(1, 300, 400, 0);
     assert.deepEqual(p.time(0), [[1, 6250, 5000]]);
-    assert.deepEqual(p.move(1, 390, 400, 10), [[2, 6250, 5000]]);
-    assert.deepEqual(p.time(16), [[1, 7447, 5000]]);
+    // The edge is the outer 12 percent: beyond 352 of a view 400 wide.
+    assert.deepEqual(p.move(1, 351, 400, 10), [[2, 6250, 5000]]);
+    assert.deepEqual(p.time(16), [[1, 6888, 5000]]);
+    assert.equal(p.t.zoom.x, -200);
+    p.move(1, 390, 400, 20);
+    assert.deepEqual(p.time(32), [[1, 7447, 5000]]);
     assert.equal(p.t.zoom.x, -205.76);
-    assert.deepEqual(p.time(66), [[1, 7672, 5000]]);
+    assert.deepEqual(p.time(82), [[1, 7672, 5000]]);
     // A page that stalled a whole second slides one step of 50 ms, no more.
-    p.time(1066);
+    p.time(1082);
     assert.equal(p.t.zoom.x, -241.76);
-    for (let now = 1082; now < 3000; now += 16) p.time(now);
+    for (let now = 1098; now < 3000; now += 16) p.time(now);
     assert.equal(p.t.zoom.x, -400);
     assert.deepEqual(p.time(3000), []);
     // Away from the edges nothing slides; at the left edge it slides back.
@@ -306,9 +333,36 @@ const cases = {
     assert.deepEqual(sent, []);
     p.down(2, 100, 400, 300);
     assert.deepEqual(p.up(2, 100, 400, 310), [[2, 2500, 5000], [3, 2500, 5000]]);
+    // Below it, left of it and right of it are beside it too, and a
+    // picture of no size has no inside at all.
+    const narrow = phone({ ...PLAIN, left: 50, width: 300 });
+    const none = phone({ ...PLAIN, height: 0 });
+    const beside = [narrow.down(1, 200, 600, 0), narrow.up(1, 200, 600, 5)];
+    beside.push(narrow.down(2, 20, 400, 10), narrow.up(2, 20, 400, 15));
+    beside.push(narrow.down(3, 380, 400, 20), narrow.up(3, 380, 400, 25));
+    beside.push(none.down(1, 100, 287.5, 0), none.up(1, 100, 287.5, 5));
+    assert.deepEqual(beside.flat(), []);
+  },
+
+  // The page's whole script is the fingers' file and then the page's, as
+  // one. They must make one script a browser will take: a name used in
+  // both, or the fingers left out, is caught here and nowhere else.
+  the_two_files_make_one_script() {
+    const fs = require("node:fs");
+    const vm = require("node:vm");
+    const read = (name) => fs.readFileSync(require("node:path").join(__dirname, "../src", name));
+    const whole = read("touch.js") + "" + read("page.js");
+    assert.doesNotThrow(() => new vm.Script(whole));
+    const uses = ["newTouch()", "touch(fingers,", "resetZoom(fingers)", "isZoomed(fingers)"];
+    for (const used of uses) assert.ok(String(read("page.js")).includes(used), used);
   },
 };
 
-const run = cases[process.argv[2]];
-assert.ok(run, "no such case: " + process.argv[2]);
-run();
+// "--names" lists the cases, for the runner to check that it runs them all.
+const asked = process.argv[2];
+if (asked === "--names") {
+  console.log(Object.keys(cases).join("\n"));
+} else {
+  assert.ok(Object.hasOwn(cases, asked), "no such case: " + asked);
+  cases[asked]();
+}

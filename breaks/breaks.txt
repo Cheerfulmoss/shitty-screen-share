@@ -1353,3 +1353,55 @@ file: crates/practice/src/lib.rs
 find: let scrolled = (dot.scrolled.0 + across, dot.scrolled.1 + down);
 put: let scrolled = (dot.scrolled.0 - across, dot.scrolled.1 - down);
 test: sss-practice card a_scroll_moves_the_card_under_the_dot
+
+# --- After the audit of design 03.
+
+file: crates/core/src/touch.js
+find: decide: 10,
+put: decide: 20,
+test: sss-core touch_js a_two_finger_drag_scrolls
+
+file: crates/core/src/touch.js
+find: decide: 10,
+put: decide: 20,
+test: sss-core touch_js a_pinch_zooms_about_the_middle_of_the_fingers
+
+file: crates/core/src/touch.js
+find: zoom.y = to.middle.y - box.top - (from.middle.y - box.top - zoom.y) * by;
+put: zoom.y = zoom.y * by;
+test: sss-core touch_js a_pinch_zooms_about_the_middle_of_the_fingers
+
+file: crates/core/src/touch.js
+find: edge: 0.12,
+put: edge: 0.3,
+test: sss-core touch_js a_drag_near_the_edge_slides_the_view
+
+file: crates/core/src/touch.js
+find: if (!(s.width > 0 && s.height > 0)) return false;<NL>  return at.x >= s.left && at.x <= s.left + s.width && at.y >= s.top && at.y <= s.top + s.height;
+put: return at.y >= s.top;
+test: sss-core touch_js a_finger_beside_the_picture_does_nothing
+
+file: crates/core/src/touch.js
+find: if (!(s.width > 0 && s.height > 0)) return false;
+put: if (s.width < 0) return false;
+test: sss-core touch_js a_finger_beside_the_picture_does_nothing
+
+file: crates/core/src/desk.rs
+find: if rationed && !sitting.move_fits(now) {<NL>            sitting.dropped_inputs = sitting.dropped_inputs.saturating_add(1);
+put: if rationed && !sitting.move_fits(now) {<NL>            sitting.dropped_inputs = sitting.dropped_inputs.saturating_add(0);
+test: sss-core desk_limits a_scroll_is_rationed_and_leaves_a_held_button_alone
+
+file: crates/core/src/page.rs
+find: pub const SCRIPT: &str = concat!(include_str!("touch.js"), include_str!("page.js"));
+put: pub const SCRIPT: &str = include_str!("page.js");
+test: sss-core touch_js the_served_script_holds_the_fingers_and_then_the_page
+
+file: crates/core/src/page.js
+find: const fingers = newTouch();
+put: const fingers = newTouch();<NL>const TOUCH = 1;
+test: sss-core touch_js the_two_files_make_one_script
+
+file: crates/core/tests/touch.test.js
+find: const cases = {
+put: const cases = {<NL>  never_run: () => assert.fail("never run"),
+test: sss-core touch_js every_case_is_run

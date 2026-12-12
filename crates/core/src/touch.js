@@ -67,8 +67,10 @@ function place(kind, at, zoom, box) {
   return [kind, share(at.x - s.left, s.width), share(at.y - s.top, s.height)];
 }
 
+// A picture of no size, as before the first one has come, has no inside.
 function inside(at, zoom, box) {
   const s = shown(zoom, box);
+  if (!(s.width > 0 && s.height > 0)) return false;
   return at.x >= s.left && at.x <= s.left + s.width && at.y >= s.top && at.y <= s.top + s.height;
 }
 
