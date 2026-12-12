@@ -352,7 +352,7 @@ fn a_code_is_drawn_dark_on_light_with_its_border() {
     use sss_core::qr::lines;
     let drawn = |size, dark: fn(usize, usize) -> bool| -> Vec<String> {
         let within = |line: String| {
-            let inner = line.strip_prefix("\x1b[30;47m").expect("black on white");
+            let inner = line.strip_prefix("\x1b[30;107m").expect("black on white");
             inner.strip_suffix("\x1b[0m").expect("colours given back").to_owned()
         };
         lines(size, dark).into_iter().map(within).collect()

@@ -23,7 +23,9 @@ function browser(pathname = "/") {
     const style = {};
     const measured = () => box;
     const own = {};
-    const looks = { id, hidden, style, clientLeft: 2, heard: own };
+    const set = {};
+    const looks = { id, hidden, style, clientLeft: 2, heard: own, set };
+    looks.setAttribute = (name, value) => (set[name] = value);
     const hears = (kind, heed) => (own[kind] = heed);
     return { ...looks, addEventListener: hears, getBoundingClientRect: measured };
   };
@@ -192,7 +194,7 @@ const cases = {
     assert.deepEqual(b.bytes(), []);
     b.parts.mode.heard.click();
     assert.deepEqual(b.bytes(), [[3, ...at]]);
-    assert.equal(b.parts.mode.ariaPressed, "true");
+    assert.equal(b.parts.mode.set["aria-pressed"], "true");
     b.finger("up", 101, 399.5);
     b.finger("down", 200, 400, 3);
     b.finger("move", 240, 430, 3);
@@ -203,7 +205,7 @@ const cases = {
     assert.equal(b.parts.fit.hidden, false);
     assert.deepEqual(b.bytes(), []);
     b.parts.mode.heard.click();
-    assert.equal(b.parts.mode.ariaPressed, "false");
+    assert.equal(b.parts.mode.set["aria-pressed"], "false");
     // With the pointer again. (This stand-in for a browser measures the
     // picture where it first was, moved or not, so the tap is there.)
     b.finger("down", 101, 399.5, 4);

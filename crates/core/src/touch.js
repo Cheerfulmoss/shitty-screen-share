@@ -96,6 +96,19 @@ function downViewing(t, e) {
   }
 }
 
+// Row M2: when a finger lifts, one that is left goes on moving the
+// picture, and two that are left go on zooming it.
+function stillViewing(t) {
+  const left = [...t.fingers.keys()];
+  if (left.length === 0 || left.length > 2) return;
+  t.first = left[0];
+  t.mode = left.length === 1 ? "moving" : "zoom";
+  if (left.length === 2) {
+    t.pair = left;
+    t.last = measure(t);
+  }
+}
+
 function move(t, e, out) {
   const at = t.fingers.get(e.id);
   if (!at) return;
@@ -158,11 +171,7 @@ function up(t, e, out) {
     owedScroll(t, out);
   }
   t.mode = t.fingers.size === 0 ? "idle" : "spent";
-  if (t.viewing && t.fingers.size === 1) {
-    // Row M2: the finger that is left goes on moving the picture.
-    t.mode = "moving";
-    t.first = t.fingers.keys().next().value;
-  }
+  if (t.viewing) stillViewing(t);
   if (t.mode === "idle") {
     t.first = null;
     t.pair = null;
@@ -191,8 +200,8 @@ function owedScroll(t, out) {
 function slide(t, e) {
   const passed = t.seenAt === null ? 0 : Math.min(TOUCH.stepMost, e.now - t.seenAt);
   const at = t.fingers.get(t.first);
-  // Not zoomed, nothing slides either: fit() then holds the picture still.
-  if (t.mode !== "pressed" || !t.dragging) return;
+  // A picture neither zoomed nor moved stays where the page put it.
+  if (t.mode !== "pressed" || !t.dragging || !isZoomed(t)) return;
   const pull = (where, view) => {
     const step = (TOUCH.edgeSpeed * view * passed) / 1000;
     if (where < TOUCH.edge * view) return step;

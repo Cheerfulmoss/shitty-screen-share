@@ -179,7 +179,7 @@ fn a_half_made_key_is_made_again() {
 fn squares(lines: &[String]) -> Vec<Vec<bool>> {
     let mut rows = Vec::new();
     for line in lines {
-        let drawn = line.trim_start_matches("\x1b[30;47m").trim_end_matches("\x1b[0m");
+        let drawn = line.trim_start_matches("\x1b[30;107m").trim_end_matches("\x1b[0m");
         let halves = |upper: bool| {
             let dark = move |square| match square {
                 '\u{2588}' => true,
@@ -204,7 +204,7 @@ fn squares(lines: &[String]) -> Vec<Vec<bool>> {
 fn an_address_is_drawn_as_a_code() {
     use sss_shell_console::code::code_of;
     let lines = code_of("https://192.168.1.20:8443").unwrap();
-    assert_eq!((lines.len(), lines[0].chars().count()), (17, 33 + 12));
+    assert_eq!((lines.len(), lines[0].chars().count()), (17, 33 + 13));
     let code = squares(&lines);
     assert_eq!(code.len(), 25);
     let mark = |left: usize, top: usize| {
@@ -238,7 +238,7 @@ fn an_address_is_drawn_as_a_code() {
         "                             ",
     ];
     let drawn = code_of("https://a").unwrap();
-    let inner = |line: &String| line[8..line.len() - 4].to_owned();
+    let inner = |line: &String| line[9..line.len() - 4].to_owned();
     assert_eq!(drawn.iter().map(inner).collect::<Vec<_>>(), known);
     let with_words = code_of("https://192.168.1.20:8443/a-b-c-d-e-f").unwrap();
     assert!(with_words.len() > lines.len());

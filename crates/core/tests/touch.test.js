@@ -268,6 +268,13 @@ const cases = {
     p.time(1016);
     p.time(1032);
     assert.deepEqual(p.t.zoom, { scale: 1, x: 0, y: 0 });
+    // Nor where the page has put the picture off the middle of the view.
+    const q = phone({ ...PLAIN, top: 270 });
+    q.down(1, 200, 400, 0);
+    q.time(60);
+    q.move(1, 200, 20, 70);
+    for (let now = 80; now < 600; now += 16) q.time(now);
+    assert.deepEqual(q.t.zoom, { scale: 1, x: 0, y: 0 });
   },
 
   // Row Z1: a touch on the zoomed picture lands on the place it shows,

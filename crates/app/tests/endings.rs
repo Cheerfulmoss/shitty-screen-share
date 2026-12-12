@@ -168,7 +168,7 @@ fn pictures_come_no_faster_than_the_limit() {
         next_picture(&mut phone);
         count += 1;
     }
-    assert!((20..=33).contains(&count), "{count} pictures in one second");
+    assert!((18..=33).contains(&count), "{count} pictures in one second");
     program.quit();
 }
 

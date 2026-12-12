@@ -4,9 +4,9 @@
 /// The light border a QR code must have to be read, in squares.
 const QUIET: usize = 4;
 
-/// Dark on light, whatever the terminal's own colours are: black on white
-/// is asked for at the start of each line and given up at its end.
-const DARK_ON_LIGHT: &str = "\x1b[30;47m";
+/// Dark on light, whatever the terminal's own colours are: black on bright
+/// white is asked for at the start of each line and given up at its end.
+const DARK_ON_LIGHT: &str = "\x1b[30;107m";
 const AS_BEFORE: &str = "\x1b[0m";
 
 /// The lines that draw a code `size` squares each way, where `dark` says

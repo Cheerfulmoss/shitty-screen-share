@@ -103,6 +103,14 @@ const cases = {
     p.down(3, 5, 5, 400);
     p.move(3, 5, 25, 410);
     assert.equal(p.t.zoom.y, -252.1875);
+    // Of three fingers, the two that stay go on zooming, whichever they
+    // are: brought close together they are back past the whole size, and
+    // the picture is back in its place.
+    p.down(4, 105, 25, 420);
+    p.down(5, 300, 300, 430);
+    sent.push(...p.up(3, 5, 25, 440), ...p.move(5, 106, 26, 450), ...p.time(460));
+    assert.deepEqual(p.t.zoom, { scale: 1, x: 0, y: 0 });
+    assert.deepEqual(sent, []);
   },
 
   // Row M3: switching the mode lets every finger go first. A button the
