@@ -39,27 +39,28 @@ impl Kept {
     /// Mutates: keeps these rows in place of the frame kept before, if
     /// they can be the rows of a picture of `size` (row K5); if not, or if
     /// there is no `layout` for them, counts a frame refused and keeps
-    /// what it had. The copy goes into the room the last frame used.
+    /// what it had. The rows change hands: `rows` is left holding the
+    /// frame kept before, for the giver to fill with the next one. So a
+    /// frame is copied once, by its giver, and not while this is locked.
     pub fn keep(
         &mut self,
         size: (u32, u32),
         layout: Option<Layout>,
         row_length: usize,
-        rows: &[u8],
+        rows: &mut Vec<u8>,
     ) {
         let Some(layout) = layout.filter(|_| rows_fit(size, row_length, rows.len()).is_ok()) else {
             self.refused = self.refused.saturating_add(1);
             return;
         };
-        self.rows.clear();
-        self.rows.extend_from_slice(rows);
+        std::mem::swap(&mut self.rows, rows);
         (self.size, self.layout, self.row_length) = (size, Some(layout), row_length);
         self.came += 1;
     }
 
     /// Mutates: counts a frame that could not even be looked at.
     pub fn refuse(&mut self) {
-        self.keep((0, 0), None, 0, &[]);
+        self.refused = self.refused.saturating_add(1);
     }
 
     /// `part` of the frame kept, its longest side no longer than

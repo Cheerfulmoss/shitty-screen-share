@@ -39,6 +39,8 @@ struct Place {
     /// The stream's last state and the format it settled on, in words.
     state: String,
     format: String,
+    /// What the stream said was wrong, if it ended in an error.
+    failed: Option<String>,
     /// Set once there will be no more frames: how the receiving ended.
     ended: Option<Result<(), String>>,
 }
@@ -133,6 +135,8 @@ impl Drop for Frames {
 struct Seen {
     format: VideoInfoRaw,
     shared: Arc<Shared>,
+    /// Room for the next frame: the rows of the frame before the one kept.
+    spare: Vec<u8>,
 }
 
 /// Runs until told to stop or the stream ends. Mutates: this is the thread
@@ -153,11 +157,16 @@ fn receive(
     let stream =
         pw::stream::StreamBox::new(&core, "shitty-screen-share", what_we_are()).map_err(failed)?;
     let for_end = mainloop.clone();
-    let seen = Seen { format: VideoInfoRaw::default(), shared: shared.clone() };
+    let seen = Seen { format: VideoInfoRaw::default(), shared: shared.clone(), spare: Vec::new() };
     let _listener = stream
         .add_local_listener_with_user_data(seen)
         .state_changed(move |_, seen, was, now| {
-            seen.shared.place().state = format!("{now:?}");
+            let mut place = seen.shared.place();
+            place.state = format!("{now:?}");
+            if let pw::stream::StreamState::Error(why) = &now {
+                place.failed = Some(why.clone());
+            }
+            drop(place);
             if is_over(&was, &now) {
                 for_end.quit();
             }
@@ -173,8 +182,7 @@ fn receive(
         .connect(pw::spa::utils::Direction::Input, Some(stream_id), flags, &mut params)
         .map_err(failed)?;
     mainloop.run();
-    let state = shared.place().state.clone();
-    if state.starts_with("Error") { Err(state) } else { Ok(()) }
+    shared.place().failed.take().map_or(Ok(()), Err)
 }
 
 /// Whether a change of the stream's state means there will be no more
@@ -201,10 +209,14 @@ fn note_format(seen: &mut Seen, id: u32, param: Option<&Pod>) {
     seen.shared.place().format = format!("{format:?} {}x{}", size.width, size.height);
 }
 
-/// Takes one frame from the stream and has it kept, whole, in place of the
-/// one kept before; or refused.
+/// Takes the newest frame from the stream and has it kept, whole, in place
+/// of the one kept before; or refused. Frames that queued up behind a slow
+/// turn are handed straight back: only the newest is worth copying.
 fn take_frame(stream: &pw::stream::Stream, seen: &mut Seen) {
     let Some(mut buffer) = stream.dequeue_buffer() else { return };
+    while let Some(newer) = stream.dequeue_buffer() {
+        buffer = newer;
+    }
     let Some(data) = buffer.datas_mut().first_mut() else { return };
     let chunk = data.chunk();
     let (offset, size) = (chunk.offset() as usize, chunk.size() as usize);
@@ -216,9 +228,13 @@ fn take_frame(stream: &pw::stream::Stream, seen: &mut Seen) {
     let row_length = usize::try_from(chunk.stride()).unwrap_or(0);
     let size_said = (seen.format.size().width, seen.format.size().height);
     let rows = data.data().and_then(|all| all.get(offset..offset.checked_add(size)?));
+    // The one copy of the frame is made here, before the lock is taken.
+    seen.spare.clear();
+    seen.spare.extend_from_slice(rows.unwrap_or_default());
+    let layout = layout_of(seen.format.format());
     let mut place = seen.shared.place();
     match rows {
-        Some(rows) => place.kept.keep(size_said, layout_of(seen.format.format()), row_length, rows),
+        Some(_) => place.kept.keep(size_said, layout, row_length, &mut seen.spare),
         None => place.kept.refuse(),
     }
     drop(place);

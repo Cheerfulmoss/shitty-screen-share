@@ -134,19 +134,19 @@ fn the_newest_frame_is_kept_and_parts_are_given_once() {
     let quarter = part(5000, 5000, 10_000, 10_000);
     let mut kept = Kept::default();
     assert_eq!(kept.take(Part::WHOLE, 100), None);
-    kept.keep((4, 4), Some(Layout::Bgrx), 19, &rows());
+    kept.keep((4, 4), Some(Layout::Bgrx), 19, &mut rows());
     let whole = kept.take(Part::WHOLE, 100).unwrap();
     assert_eq!(whole, Frame::from_rows((4, 4), Layout::Bgrx, 19, &rows()).unwrap());
     assert_eq!(kept.take(Part::WHOLE, 100), None);
     assert_eq!(kept.take(quarter, 100), Some(whole.cut(quarter, 100)));
     assert_eq!(kept.take(quarter, 100), None);
-    kept.keep((4, 4), Some(Layout::Bgrx), 19, &[0; 40]);
-    kept.keep((4, 4), None, 19, &rows());
+    kept.keep((4, 4), Some(Layout::Bgrx), 19, &mut vec![0; 40]);
+    kept.keep((4, 4), None, 19, &mut rows());
     kept.refuse();
     assert_eq!((kept.came(), kept.refused()), (1, 3));
     assert_eq!(kept.take(quarter, 100), None);
     assert_eq!(kept.take(Part::WHOLE, 100), Some(whole));
-    kept.keep((1, 1), Some(Layout::Rgbx), 4, &[7, 8, 9, 255]);
+    kept.keep((1, 1), Some(Layout::Rgbx), 4, &mut vec![7, 8, 9, 255]);
     let small = kept.take(Part::WHOLE, 100).unwrap();
     assert_eq!((small.width(), small.height(), small.pixels()), (1, 1, &[7, 8, 9, 255][..]));
 }

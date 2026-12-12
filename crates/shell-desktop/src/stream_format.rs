@@ -5,6 +5,7 @@ use pipewire as pw;
 use pw::properties::properties;
 use pw::spa::param::video::VideoFormat;
 use sss_core::frame::Layout;
+use sss_core::tuning::FRAMES_PER_SECOND;
 
 /// The pixel layouts asked for: four bytes a pixel, the fourth unused.
 pub fn layout_of(format: VideoFormat) -> Option<Layout> {
@@ -58,6 +59,18 @@ pub fn wanted_formats() -> Vec<u8> {
             rate(30),
             rate(0),
             rate(240)
+        ),
+        // No more frames than can be sent on: the desktop need not read
+        // back and hand over every refresh of a fast screen. [ASSUMED]
+        // That KDE keeps to this; its bug 469777 says it has since 5.27.5.
+        property!(
+            FormatProperties::VideoMaxFramerate,
+            Choice,
+            Range,
+            Fraction,
+            rate(FRAMES_PER_SECOND),
+            rate(1),
+            rate(FRAMES_PER_SECOND)
         ),
     );
     let serialized = pw::spa::pod::serialize::PodSerializer::serialize(

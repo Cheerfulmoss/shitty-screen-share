@@ -285,13 +285,16 @@ fn close_within(session: &Session<RemoteDesktop>, wait: Duration) -> Result<(), 
     })
 }
 
-/// Whether the desktop's answer says that what was asked is not there.
-/// Read from the error's own description of itself, because the kinds of
-/// error belong to the message bus library, which this program does not
-/// name (wall W4). [ASSUMED] That the description carries these names; if
-/// it does not, a session the desktop ended is reported as not confirmed
-/// closed, which errs on the loud side.
+/// Whether the desktop's answer says that what was asked is not there:
+/// the message bus's own errors for an object, method or interface it
+/// does not know. Anything else is reported as not confirmed closed,
+/// which errs on the loud side.
 fn already_gone(why: &ashpd::Error) -> bool {
-    let said = format!("{why:?}");
-    ["UnknownObject", "UnknownMethod", "UnknownInterface"].iter().any(|kind| said.contains(kind))
+    use ashpd::zbus::Error as Bus;
+    use ashpd::{Error, PortalError};
+    let (Error::Portal(PortalError::ZBus(bus)) | Error::Zbus(bus)) = why else { return false };
+    let Bus::MethodError(name, ..) = bus else { return false };
+    ["UnknownObject", "UnknownMethod", "UnknownInterface"]
+        .iter()
+        .any(|kind| name.as_str() == format!("org.freedesktop.DBus.Error.{kind}"))
 }
