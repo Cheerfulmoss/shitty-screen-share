@@ -1,0 +1,65 @@
+# Outside libraries
+
+The one home for every dependency (ruling R4: "check them before use, also if they're
+used thinly then they may not be required"). Nothing is in use yet: this is the check
+done before the first design. A library moves to "In use" only with the step that first
+needs it.
+
+## How a library is checked
+
+1. What we need from it, and how much of it we would use.
+2. Could that part be written here in a size we can test? If yes, it is not taken.
+3. Size: how many crates it brings in (`cargo tree`, normal and build edges, unique).
+4. Licence.
+5. Freshness: date of the newest release.
+6. Known problems: its entries in the RustSec advisory database, and whether the
+   version we would take is past every fix.
+
+Checked 2026-12-12 by the lead. Figures 3 to 6 were run, not recalled: crates.io for
+versions, licences and dates; `cargo tree` in an empty project for counts; a fresh
+clone of `rustsec/advisory-db` for advisories. Not done: reading the source of any of
+them, and building any of them.
+
+## Proposed (not ruled, not yet used)
+
+| Library | For | Version | Crates | Licence | Newest release | Advisories |
+| --- | --- | --- | --- | --- | --- | --- |
+| `ashpd` | Asking KDE for the screen and for input, through the desktop portal | 0.14.3 | 36 | MIT | 2026-11-21 | none on record |
+| `pipewire` | Receiving the screen frames KDE hands over | 0.10.1 | 48 | MIT | 2026-08-19 | none on record |
+| `rustls` (with `ring`) | HTTPS | 0.23.49 | 14 | Apache-2.0 / ISC / MIT | 2026-12-11 | 7 on record, all fixed by 0.23.46 |
+| `jpeg-encoder` | Turning a frame into a JPEG picture | 0.7.1 | 1 | MIT or Apache-2.0, and IJG | 2026-07-27 | none on record |
+
+Counts overlap, so the total is smaller than the sum. The total is not measured yet.
+
+Why each cannot be written here:
+
+- `ashpd`: the portal is a D-Bus conversation with many steps. `ashpd` is a thin wrapper
+  over `zbus` (29 crates on its own), so it adds 7 crates to save us writing that
+  conversation by hand. Thin enough to revisit: if we use only four or five calls, the
+  lead will measure writing them on `zbus` directly.
+- `pipewire`: binds the system's PipeWire library. There is no other way to receive
+  portal screen frames. It needs PipeWire's development files and `clang` to build.
+  The lead's workspace has `clang` but no PipeWire, so **it cannot be built here.**
+- `rustls`: nobody should write TLS by hand.
+- `jpeg-encoder`: a correct, fast JPEG encoder is a few thousand lines of careful
+  arithmetic. One crate, no dependencies.
+
+Notes:
+
+- `ring` (under `rustls`) is marked in RustSec as "security maintenance only"
+  (RUSTSEC-2025-0007, informational). The other back end, `aws-lc-rs`, needs a C build
+  with more tooling. Lean: `ring`, revisit if it stops getting fixes.
+
+## Checked and not taken
+
+| Library | For | Crates | Why not |
+| --- | --- | --- | --- |
+| `hyper` | HTTP server | 12 | We serve one page and one upgrade. A strict parser for exactly that is small, pure and testable with hostile input. |
+| `tungstenite` | WebSocket | 27 | We need one fixed message shape each way. The framing is about 200 lines, pure. One old advisory (2023, fixed). |
+| `tokio` | Async runtime | 11 | Threads are enough for one phone at a time. Two advisories this year, both fixed in 1.54.2; still not needed. |
+| `rcgen` | Making the HTTPS certificate | 19 | The `openssl` command does this, as lan-share already does. |
+| `zbus` alone | The portal, without `ashpd` | 29 | Kept as the fallback described above. |
+
+## In use
+
+None.
