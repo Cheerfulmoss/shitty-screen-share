@@ -801,7 +801,7 @@ test: sss-shell-net door a_connection_slow_to_start_gets_no_second_wait
 
 file: crates/core/src/request.rs
 find: first_byte == 0x16
-put: first_byte != b'G'
+put: first_byte != 0
 test: sss-shell-net door a_request_without_https_is_pointed_to_https
 
 file: crates/core/src/arguments.rs

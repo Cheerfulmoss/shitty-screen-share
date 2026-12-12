@@ -80,10 +80,17 @@ impl Real {
         assert!(sent.unwrap().success());
     }
 
-    /// Waits for the program to end; gives its exit code and how long it took.
+    /// Waits for the program to end; gives its exit code and how long it
+    /// took. A program still running after 20 seconds fails the test.
     fn ended(&mut self) -> (Option<i32>, Duration) {
         let began = Instant::now();
-        (self.program.wait().unwrap().code(), began.elapsed())
+        while began.elapsed() < Duration::from_secs(20) {
+            if let Some(status) = self.program.try_wait().unwrap() {
+                return (status.code(), began.elapsed());
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("the program was still running after 20 seconds");
     }
 
     fn last_record_lines(&self) -> Vec<String> {
@@ -103,9 +110,11 @@ impl Real {
     }
 }
 
-/// The next status the phone is told, skipping pictures.
+/// The next status the phone is told, skipping pictures. Gives up after a
+/// few seconds, so that a status that never comes fails the test.
 fn next_status(phone: &mut Phone) -> u8 {
-    for _ in 0..600 {
+    let give_up = Instant::now() + Duration::from_secs(8);
+    while Instant::now() < give_up {
         let (kind, payload) = read_frame(phone);
         if kind == 2 && payload[0] == 2 {
             return payload[1];
