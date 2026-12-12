@@ -260,6 +260,9 @@ fn a_phone_gone_without_a_word_is_counted_gone_and_one_that_answers_stays() {
     let took = began.elapsed();
     assert!(took >= PHONE_SILENCE_MAX, "counted gone after only {took:?}");
     assert!(took < PHONE_SILENCE_MAX + Duration::from_secs(2), "took {took:?}");
+    // The answering phone has been here longer than the silent one was,
+    // and is still here.
+    fixture.no_event_for(Duration::from_millis(500));
     fixture.door.hang_up(stays);
     assert!(matches!(fixture.next_event(), Event::PhoneGone { conn } if conn == stays));
     reading.join().unwrap();

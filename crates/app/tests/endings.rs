@@ -209,7 +209,8 @@ fn a_question_nobody_answers_is_taken_back() {
     program.type_line("allow");
     assert_eq!(next_status(&mut phone), 2);
     assert_eq!(next_status(&mut phone), 11);
-    while watch.withdrawn.load(Ordering::SeqCst) == 0 && !program.running.is_finished() {
+    let give_up = Instant::now() + Duration::from_secs(8);
+    while watch.withdrawn.load(Ordering::SeqCst) == 0 && Instant::now() < give_up {
         std::thread::sleep(Duration::from_millis(5));
     }
     assert_eq!(watch.withdrawn.load(Ordering::SeqCst), 1);
