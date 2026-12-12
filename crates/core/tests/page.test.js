@@ -189,6 +189,7 @@ const cases = {
     const at = [0x09, 0xc4, 0x13, 0x88];
     assert.deepEqual(b.bytes(), [[2, ...at]]);
     b.finger("down", 30, 770, 2, b.parts.mode);
+    assert.deepEqual(b.bytes(), []);
     b.parts.mode.heard.click();
     assert.deepEqual(b.bytes(), [[3, ...at]]);
     assert.equal(b.parts.mode.ariaPressed, "true");
