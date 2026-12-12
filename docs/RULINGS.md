@@ -544,3 +544,36 @@ someone lock the owner out; guessing is hopeless at one in 2 to the 66th); sessi
 by a passphrase-holder are not rationed in the record. Unknown until the owner tries
 it: whether KDE hands over the frames a second time within one share (row O7). The
 fixes have not been read by a third reviewer.
+
+## O7. The owner tried open mode, sharp zoom and the rest
+When: 2026-12-13, 00:19.
+
+The owner, in their words: "Connect again works! Address bar does lose the words. They
+movement is all good, zooming out doesn't seem to work very well, once zoomed in, it's
+good to be able to move the screen around, so maybe make that more freely. Reaching
+stuff on the edges is hard due to my screen protecting and just generally being at the
+edge of my screen. Making it more smooth would be a good next step, I do not believe
+it's 60 fps, or even 30 tbh. Oh a QR code would be good too :)"
+
+Reading (lead): open mode works on the owner's desktop and phone, and a second
+session within one run works, so KDE does hand the frames over again (design 05's
+one unknown). Nothing was said about sharpness. Asked for: zooming out that works;
+moving the picture more freely; the picture's edges brought away from the phone's;
+a smoother picture (it is 15 a second by design, so the owner's eye is right); a QR
+code of the address.
+
+## R14. A mode for zooming and moving
+When: 2026-12-13, after 00:19.
+
+Asked which gesture should move the picture, the owner, in their words: "mmm maybe
+adding a button to the UI to go into a zoom and move mode?" Asked what goes wrong
+when zooming out: "It doesn't seem to want to zoom out". Asked how far the picture
+may move past the phone's edges, the owner chose "Half the view": any edge of the
+picture can be brought to the middle of the phone's screen.
+
+Reading (lead): design 06. A button on the page switches between using the pointer
+and a mode in which fingers only zoom and move the picture and nothing is sent to
+the computer's pointer. Why zooming out "does not want to" is not known; the lead's
+guess is that a pinch inwards has to start with the fingers far apart, at the
+phone's edges, which the owner says are hard to use. So a pinch is made to count for
+more, and the new mode takes away every other meaning two fingers could have.
