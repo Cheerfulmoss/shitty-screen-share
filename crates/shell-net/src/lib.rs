@@ -4,6 +4,7 @@
 
 mod conn;
 pub mod mailbox;
+mod talk;
 mod tls;
 
 use std::collections::HashMap;

@@ -7,18 +7,16 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use rustls::{ServerConnection, StreamOwned};
-use sss_core::channel::{self, FromPhone, Pulse};
+use sss_core::channel;
 use sss_core::peer::LanPeer;
 use sss_core::request::{self, Bad, ChannelKey, Request};
 use sss_core::signal::{ConnId, Event};
-use sss_core::tuning::{
-    HEAD_MAX, HEAD_WAIT, LAST_WORDS_WAIT, LOOK_AGAIN, PICTURE_UNANSWERED_MAX, WRITE_WAIT,
-};
+use sss_core::tuning::{HEAD_MAX, HEAD_WAIT, LAST_WORDS_WAIT, LOOK_AGAIN, WRITE_WAIT};
 
-use crate::mailbox::Mailbox;
+use crate::talk::talk;
 use crate::{Phone, Shared, lock};
 
-type Tls = StreamOwned<ServerConnection, TcpStream>;
+pub type Tls = StreamOwned<ServerConnection, TcpStream>;
 
 pub fn serve(stream: TcpStream, peer: LanPeer, shared: &Arc<Shared>) {
     let Ok(session) = ServerConnection::new(shared.tls.clone()) else {
@@ -42,7 +40,8 @@ pub fn serve(stream: TcpStream, peer: LanPeer, shared: &Arc<Shared>) {
         Ok(read) => read,
         Err(why) => {
             let answer = request::refusal_unread(why, shared.phrase.is_some());
-            return refuse(&mut tls, answer, why, peer, shared);
+            refuse(&mut tls, answer, why, peer, shared);
+            return close_gently(&mut tls);
         }
     };
     match request::read(&head, &shared.host, shared.phrase.as_ref()) {
@@ -52,7 +51,7 @@ pub fn serve(stream: TcpStream, peer: LanPeer, shared: &Arc<Shared>) {
                 (shared.report)(Event::PageServed { peer });
             }
         }
-        Ok(Request::Channel(key)) => run_channel(&mut tls, rest, &key, peer, shared),
+        Ok(Request::Channel(key)) => return run_channel(&mut tls, rest, &key, peer, shared),
         Err(why) => refuse(&mut tls, request::refusal(why), why, peer, shared),
     }
     close_gently(&mut tls);
@@ -120,7 +119,7 @@ fn refuse(tls: &mut Tls, answer: Option<Vec<u8>>, why: Bad, peer: LanPeer, share
 
 /// Whether a read failed only because nothing has arrived yet, or because
 /// the system broke off to do something else; either way, try again.
-fn waiting(error: &io::Error) -> bool {
+pub fn waiting(error: &io::Error) -> bool {
     matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted)
 }
 
@@ -152,149 +151,37 @@ fn read_head(tls: &mut Tls, give_up: Instant) -> Result<(Vec<u8>, Vec<u8>), Bad>
     }
 }
 
+/// A channel from its opening to its close.
 fn run_channel(tls: &mut Tls, rest: Vec<u8>, key: &ChannelKey, peer: LanPeer, shared: &Shared) {
+    if let Some((conn, phone)) = open_channel(tls, key, peer, shared) {
+        let _ = talk(tls, rest, conn, &phone, shared);
+        (shared.report)(Event::PhoneGone { conn });
+        // The phone counts as seen out only when its last message is
+        // safely away: quitting waits for that (row C6).
+        close_gently(tls);
+        lock(&shared.phones).remove(&conn);
+    } else {
+        close_gently(tls);
+    }
+}
+
+/// Answers the request for a channel and tells the desk a phone is
+/// asking. `None` if the answer could not be sent.
+fn open_channel(
+    tls: &mut Tls,
+    key: &ChannelKey,
+    peer: LanPeer,
+    shared: &Shared,
+) -> Option<(ConnId, Arc<Phone>)> {
     let source = channel::accept_source(key);
     let sum =
         aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA1_FOR_LEGACY_USE_ONLY, source.as_bytes());
     let mut sha1 = [0u8; 20];
     sha1.copy_from_slice(sum.as_ref());
-    if tls.write_all(&request::upgrade_answer(&channel::accept_value(sha1))).is_err() {
-        return;
-    }
+    tls.write_all(&request::upgrade_answer(&channel::accept_value(sha1))).ok()?;
     let conn = ConnId(shared.next_conn.fetch_add(1, Ordering::SeqCst));
     let phone = Arc::new(Phone { mailbox: Default::default(), hang_up: AtomicBool::new(false) });
     lock(&shared.phones).insert(conn, phone.clone());
     (shared.report)(Event::Ask { conn, peer });
-    let _ = talk(tls, rest, conn, &phone, shared);
-    lock(&shared.phones).remove(&conn);
-    (shared.report)(Event::PhoneGone { conn });
-}
-
-/// Carries messages both ways until either side ends it.
-fn talk(
-    tls: &mut Tls,
-    mut got: Vec<u8>,
-    conn: ConnId,
-    phone: &Phone,
-    shared: &Shared,
-) -> io::Result<()> {
-    let mut chunk = [0u8; 2048];
-    let (mut heard, mut asked) = (Instant::now(), Instant::now());
-    // When the last picture went, until the phone has said it has it.
-    let mut unanswered: Option<Instant> = None;
-    loop {
-        if shared.shut.load(Ordering::SeqCst) {
-            return Ok(());
-        }
-        // Looked at before the mailbox: whoever hangs up has already put
-        // the last message in, so it is still sent.
-        let hanging_up = phone.hang_up.load(Ordering::SeqCst);
-        let free = unanswered.is_none_or(|sent| sent.elapsed() >= PICTURE_UNANSWERED_MAX);
-        if send_waiting(tls, &phone.mailbox, free || hanging_up)? {
-            unanswered = Some(Instant::now());
-        }
-        if hanging_up {
-            return tls.write_all(&channel::close());
-        }
-        match hear(tls, &mut got, conn, shared, &mut unanswered)? {
-            Heard::Carry => {}
-            Heard::Closed => return tls.write_all(&channel::close()),
-            Heard::Broken => return last_words(tls, phone),
-        }
-        if !still_there(tls, heard, &mut asked)? {
-            return Ok(());
-        }
-        match tls.read(&mut chunk) {
-            Ok(0) => return Ok(()),
-            Ok(n) => {
-                heard = Instant::now();
-                got.extend_from_slice(&chunk[..n]);
-            }
-            Err(e) if waiting(&e) => {}
-            Err(e) => return Err(e),
-        }
-    }
-}
-
-/// Whether the phone still counts as there, asking it when it is time
-/// to. A phone that left without a word (Wi-Fi gone) is only ever noticed
-/// by its silence.
-fn still_there(tls: &mut Tls, heard: Instant, asked: &mut Instant) -> io::Result<bool> {
-    match channel::pulse(heard.elapsed(), asked.elapsed()) {
-        Pulse::Gone => return Ok(false),
-        Pulse::Ask => {
-            tls.write_all(&channel::ping())?;
-            tls.flush()?;
-            *asked = Instant::now();
-        }
-        Pulse::Wait => {}
-    }
-    Ok(true)
-}
-
-enum Heard {
-    Carry,
-    Closed,
-    Broken,
-}
-
-/// Hands on every whole frame that has arrived.
-fn hear(
-    tls: &mut Tls,
-    got: &mut Vec<u8>,
-    conn: ConnId,
-    shared: &Shared,
-    unanswered: &mut Option<Instant>,
-) -> io::Result<Heard> {
-    loop {
-        let (frame, used) = match channel::take(got) {
-            Ok(Some(taken)) => taken,
-            Ok(None) => return Ok(Heard::Carry),
-            Err(_) => {
-                (shared.report)(Event::ChannelBroken { conn });
-                return Ok(Heard::Broken);
-            }
-        };
-        got.drain(..used);
-        match frame {
-            FromPhone::Message(bytes) => (shared.report)(Event::FromPhone { conn, bytes }),
-            FromPhone::Ping(payload) => tls.write_all(&channel::pong(&payload))?,
-            FromPhone::Pong => *unanswered = None,
-            FromPhone::Close => return Ok(Heard::Closed),
-        }
-    }
-}
-
-/// Sends what is waiting, a picture only `with_picture`. After a picture
-/// the phone is asked whether it has it; says whether one was sent.
-fn send_waiting(
-    tls: &mut Tls,
-    mailbox: &std::sync::Mutex<Mailbox>,
-    with_picture: bool,
-) -> io::Result<bool> {
-    let waiting = lock(mailbox).take(with_picture);
-    let mut pictured = false;
-    for message in &waiting {
-        tls.write_all(&channel::message(message.bytes()))?;
-        pictured |= message.is_picture();
-    }
-    if pictured {
-        tls.write_all(&channel::ping())?;
-    }
-    if !waiting.is_empty() {
-        tls.flush()?;
-    }
-    Ok(pictured)
-}
-
-/// After the phone has broken the framing: reads nothing more from it,
-/// waits a moment for whatever it is still to be told, sends that, and
-/// closes.
-fn last_words(tls: &mut Tls, phone: &Phone) -> io::Result<()> {
-    let give_up = Instant::now() + LAST_WORDS_WAIT;
-    while !phone.hang_up.load(Ordering::SeqCst) && Instant::now() < give_up {
-        std::thread::sleep(LOOK_AGAIN);
-    }
-    send_waiting(tls, &phone.mailbox, true)?;
-    tls.write_all(&channel::close())
+    Some((conn, phone))
 }
