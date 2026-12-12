@@ -1306,8 +1306,8 @@ put: if (where < TOUCH.edge * view) return -step;
 test: sss-core touch_js a_drag_near_the_edge_slides_the_view
 
 file: crates/core/src/touch.js
-find: t.zoom.y += pull(at.y, e.box.viewHeight);
-put: t.zoom.y += 0;
+find: t.zoom.y = slid(before.y, pull(at.y, e.box.viewHeight), up, down);
+put: t.zoom.y = before.y;
 test: sss-core touch_js a_drag_near_the_edge_slides_the_view
 
 file: crates/core/src/touch.js
