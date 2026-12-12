@@ -59,10 +59,12 @@ function inside(at, zoom, box) {
 }
 
 // Row Z5: zoomed in, the picture covers the view; where it is smaller than
-// the view it sits in the middle, which is where it sat before any zoom.
+// the view it sits in the middle; not zoomed, it sits exactly where the
+// page laid it out.
 function fit(zoom, box) {
   zoom.scale = clamp(zoom.scale, 1, TOUCH.zoomMost);
   const along = (shift, start, size, view) => {
+    if (zoom.scale === 1) return 0;
     const sized = size * zoom.scale;
     if (sized <= view) return (view - sized) / 2 - start;
     // Adding 0 keeps a "minus nothing" from being told apart from nothing.

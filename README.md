@@ -29,6 +29,17 @@ to continue. The terminal then asks whether to let the phone in:
 | `stop` | end the session that is running |
 | `quit` | end the session and close the program |
 
+On the phone:
+
+| Fingers | What happens |
+| --- | --- |
+| one, tapped or dragged | the left button, where the finger is |
+| two, dragged together | scrolls what is under the pointer; the content follows the fingers |
+| two, pinched | zooms the picture on the phone; moving them slides the zoomed view |
+| one, held near an edge while zoomed | slides the view that way |
+
+Zooming enlarges the picture the phone already has; it does not make it sharper.
+
 Ctrl+C does the same as `quit`. If closing takes more than three seconds, or you press
 Ctrl+C again, the program is cut off at once.
 

@@ -161,6 +161,11 @@ const cases = {
     p.t.zoom.scale = 3;
     resetZoom(p.t);
     assert.deepEqual(p.t.zoom, { scale: 1, x: 0, y: 0 });
+    // Not zoomed, the picture is left exactly where the page put it, even
+    // where the page's own middle is half a point off.
+    const q = phone({ ...PLAIN, top: 287 });
+    q.time(0);
+    assert.deepEqual(q.t.zoom, { scale: 1, x: 0, y: 0 });
   },
 
   // Row Z6: zoomed, a finger near an edge slides the view that way at 0.9

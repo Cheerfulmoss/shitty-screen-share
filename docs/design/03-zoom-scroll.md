@@ -1,6 +1,9 @@
 # Design 03: zoom on the phone, scroll on the computer
 
-State: **Ruled** (R12, 2026-12-12). Being built.
+State: **Ruled** (R12, 2026-12-12). Built. The page was driven once in a desktop
+browser with made-up fingers against the practice desktop: tap, scroll, pinch, a tap
+while zoomed and the way back all did what the rows say. **Not tried on an iPhone, and
+scrolling not tried on KDE.**
 
 ## What the owner will see
 
