@@ -775,7 +775,7 @@ test: shitty-screen-share arguments arguments_that_are_not_understood_fail
 
 file: crates/core/src/arguments.rs
 find: "--port" => port = port_of(rest.next())?,
-put: "--port" => port = port_of(rest.next())?.max(PORT),
+put: "--port" => port = port_of(rest.next())?.min(PORT),
 test: sss-core arguments what_is_asked_for_is_what_is_read
 
 file: crates/core/src/arguments.rs
