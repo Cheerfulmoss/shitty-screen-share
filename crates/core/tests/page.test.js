@@ -1,0 +1,167 @@
+"use strict";
+// Tests of the page itself (design 03 and design 04, row V7), run against a
+// stand-in for the browser: just enough of a page, a channel and a clock
+// for the script to run as it is served. Run by touch_js.rs, one case at a
+// time: node page.test.js <case>.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const path = require("node:path");
+
+const read = (name) => fs.readFileSync(path.join(__dirname, "../src", name), "utf8");
+const SCRIPT = read("view.js") + read("touch.js") + read("page.js");
+
+// A page with the script run in it. The picture is laid out as on a phone
+// held upright: 400 wide and 229 high with its border of 2, at 0, 285.
+function browser() {
+  const heard = {};
+  const listen = (kind, heed) => (heard[kind] = heed);
+  const start = { screen: true, part: true, fit: true };
+  const made = (id) => {
+    const box = { left: 0, top: 285, width: 400, height: 229 };
+    const hidden = start[id] === true;
+    const style = {};
+    const measured = () => box;
+    return { id, hidden, style, clientLeft: 2, addEventListener: listen, getBoundingClientRect: measured };
+  };
+  const names = ["pass", "says", "screen", "whole", "part", "fit", "micro"];
+  const parts = Object.fromEntries(names.map((id) => [id, made(id)]));
+  const b = { parts, heard, sent: [], given: [], back: [], frames: [], now: 0 };
+  const world = {
+    document: { getElementById: (id) => parts[id], addEventListener: listen, hidden: false },
+    location: { host: "computer:8443" },
+    window: { innerWidth: 400, innerHeight: 800 },
+    WebSocket: function (address) {
+      Object.assign(this, { address, readyState: 1, send: (bytes) => b.sent.push(bytes) });
+      b.channel = this;
+    },
+    URL: {
+      createObjectURL: () => b.given[b.given.push("blob:" + b.given.length) - 1],
+      revokeObjectURL: (address) => b.back.push(address),
+    },
+    Blob: function () {},
+    requestAnimationFrame: (frame) => b.frames.push(frame),
+    performance: { now: () => b.now },
+    setTimeout() {},
+  };
+  vm.runInNewContext(SCRIPT, world);
+  // One drawn frame of the page, at a time in milliseconds.
+  b.frame = (now) => {
+    b.now = now;
+    b.frames.shift()(now);
+  };
+  b.told = (...bytes) => b.channel.onmessage({ data: new Uint8Array(bytes).buffer });
+  // A picture of a part of the screen arrives; its image has yet to load.
+  b.picture = (left, top, right, bottom) => {
+    const edges = [left, top, right, bottom].flatMap((edge) => [edge >> 8, edge & 255]);
+    b.told(1, ...edges, 0xff, 0xd8, 7);
+  };
+  b.finger = (kind, x, y, id = 1) => {
+    const event = { pointerId: id, clientX: x, clientY: y, isPrimary: true, preventDefault() {} };
+    heard["pointer" + kind](event);
+  };
+  b.bytes = () => b.sent.splice(0).map((message) => [...new Uint8Array(message)]);
+  return b;
+}
+
+// A page whose session is live and whose first whole picture is showing.
+function live() {
+  const b = browser();
+  b.told(2, 3);
+  b.picture(0, 0, 10000, 10000);
+  b.parts.whole.onload();
+  return b;
+}
+
+const cases = {
+  // Until the computer says the session is live and a picture has loaded,
+  // the screen is not shown, and nothing a finger does is sent.
+  nothing_is_shown_or_sent_until_the_session_is_live() {
+    const b = browser();
+    assert.equal(b.channel.address, "wss://computer:8443/channel");
+    b.told(2, 1);
+    b.finger("down", 100, 400);
+    b.finger("up", 100, 400);
+    b.frame(16);
+    assert.deepEqual([b.parts.screen.hidden, b.parts.pass.hidden, b.bytes()], [true, false, []]);
+    b.told(2, 3);
+    b.picture(0, 0, 10000, 10000);
+    assert.equal(b.parts.screen.hidden, true);
+    b.parts.whole.onload();
+    assert.deepEqual([b.parts.screen.hidden, b.parts.pass.hidden], [false, true]);
+    assert.equal(b.parts.part.hidden, true);
+  },
+
+  // What the fingers mean is sent as bytes: the kind, then each number as
+  // two bytes, the greater first. A tap a quarter across and half way down
+  // the picture is a press and a release at 2500 (09 C4), 5000 (13 88).
+  // The picture is 396 by 225 inside its border, from 2, 287.
+  a_tap_is_sent_as_a_press_and_a_release() {
+    const b = live();
+    b.finger("down", 101, 399.5);
+    b.finger("up", 101, 399.5);
+    const at = [0x09, 0xc4, 0x13, 0x88];
+    assert.deepEqual(b.bytes(), [[2, ...at], [3, ...at]]);
+    // When the session has ended, nothing more is sent.
+    b.told(2, 12);
+    b.finger("down", 101, 399.5);
+    b.finger("up", 101, 399.5);
+    assert.deepEqual([b.bytes(), b.parts.screen.hidden], [[], true]);
+  },
+
+  // Design 04, row V7: a part is laid over the whole picture where its
+  // edges say, in hundredths of a percent, and a whole picture arriving
+  // later takes it away.
+  a_part_is_laid_over_the_whole_where_its_edges_say() {
+    const b = live();
+    b.picture(2000, 500, 8000, 10000);
+    assert.equal(b.parts.part.hidden, true);
+    b.parts.part.onload();
+    const { left, top, width, height } = b.parts.part.style;
+    assert.deepEqual([left, top, width, height], ["20%", "5%", "60%", "95%"]);
+    assert.equal(b.parts.part.hidden, false);
+    b.picture(0, 0, 10000, 10000);
+    b.parts.whole.onload();
+    assert.equal(b.parts.part.hidden, true);
+  },
+
+  // Row V7: pictures finish loading in any order. A part that was sent
+  // before a whole picture but loads after it is not laid over it; a part
+  // sent after a whole picture is shown even if the whole loads last.
+  the_picture_sent_later_decides_whatever_loads_first() {
+    const b = live();
+    b.picture(2000, 0, 8000, 10000);
+    b.picture(0, 0, 10000, 10000);
+    b.parts.whole.onload();
+    b.parts.part.onload();
+    assert.equal(b.parts.part.hidden, true);
+    b.picture(0, 0, 10000, 10000);
+    b.picture(1000, 0, 9000, 10000);
+    b.parts.part.onload();
+    b.parts.whole.onload();
+    assert.equal(b.parts.part.hidden, false);
+    assert.equal(b.parts.part.style.left, "10%");
+  },
+
+  // Each picture's address is given back once a newer one has loaded or
+  // has taken its place while loading; a load that was overtaken is
+  // nothing. Six pictures came; the two on show are all that is still held.
+  the_addresses_of_old_pictures_are_given_back() {
+    const b = live();
+    for (let n = 0; n < 4; n += 1) b.picture(0, 0, 10000, 10000);
+    b.parts.whole.onload();
+    b.parts.whole.onload();
+    b.picture(0, 0, 5000, 5000);
+    b.parts.part.onload();
+    assert.equal(b.given.length, 6);
+    assert.deepEqual(b.given.filter((address) => !b.back.includes(address)), ["blob:4", "blob:5"]);
+  },
+};
+
+const asked = process.argv[2];
+if (asked === "--names") {
+  console.log(Object.keys(cases).join("\n"));
+} else {
+  assert.ok(Object.hasOwn(cases, asked), "no such case: " + asked);
+  cases[asked]();
+}

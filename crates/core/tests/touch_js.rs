@@ -5,11 +5,11 @@
 
 use std::process::Command;
 
-/// Runs the script with one word; gives what it printed, or `None` where
-/// there is no Node and none is needed.
-fn node(word: &str) -> Option<String> {
-    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/touch.test.js");
-    match Command::new("node").args([script, word]).output() {
+/// Runs one of the two scripts of tests with one word; gives what it
+/// printed, or `None` where there is no Node and none is needed.
+fn node(script: &str, word: &str) -> Option<String> {
+    let script = format!("{}/tests/{script}", env!("CARGO_MANIFEST_DIR"));
+    match Command::new("node").args([&script, word]).output() {
         Ok(ran) => {
             let said = String::from_utf8_lossy(&ran.stderr);
             assert!(ran.status.success(), "{word}:\n{said}");
@@ -23,29 +23,40 @@ fn node(word: &str) -> Option<String> {
     }
 }
 
+/// A case of the fingers' tests.
 fn case(name: &str) {
-    node(name);
+    node("touch.test.js", name);
 }
 
-// Every case the script itself says it has is run from here.
+/// A case of the page's tests.
+fn page(name: &str) {
+    node("page.test.js", name);
+}
+
+// Every case the two scripts themselves say they have is run from here.
 #[test]
 fn every_case_is_run() {
-    let Some(names) = node("--names") else { return };
     let here = include_str!("touch_js.rs");
-    assert_eq!(names.lines().count(), 19);
-    for name in names.lines() {
-        assert!(here.contains(&format!("fn {name}() {{\n    case(\"{name}\");")), "{name}");
+    for (script, call, count) in [("touch.test.js", "case", 19), ("page.test.js", "page", 5)] {
+        let Some(names) = node(script, "--names") else { return };
+        assert_eq!(names.lines().count(), count, "{script}");
+        for name in names.lines() {
+            let run = format!("fn {name}() {{\n    {call}(\"{name}\");");
+            assert!(here.contains(&run), "{script}: {name}");
+        }
     }
 }
 
-// The script that is served is the view's file, the fingers', then the page's.
+// The script that is served is the view's file, the fingers', then the
+// page's, and nothing else: the very text the tests above load and run.
 #[test]
-fn the_served_script_holds_the_fingers_and_then_the_page() {
-    let script = sss_core::page::SCRIPT;
-    let view = script.find("function inView(zoom, box) {").expect("the view is not served");
-    let fingers = script.find("function touch(t, e) {").expect("the fingers are not served");
-    let page = script.find("function happened(kind, event) {").expect("the page is not served");
-    assert!(view < fingers && fingers < page);
+fn the_served_script_is_the_three_files_in_their_order() {
+    let files = [
+        include_str!("../src/view.js"),
+        include_str!("../src/touch.js"),
+        include_str!("../src/page.js"),
+    ];
+    assert_eq!(sss_core::page::SCRIPT, files.concat());
 }
 
 #[test]
@@ -141,4 +152,29 @@ fn the_part_in_view_is_what_shows_and_a_little_more() {
 #[test]
 fn the_part_in_view_is_asked_for_when_it_changes() {
     case("the_part_in_view_is_asked_for_when_it_changes");
+}
+
+#[test]
+fn nothing_is_shown_or_sent_until_the_session_is_live() {
+    page("nothing_is_shown_or_sent_until_the_session_is_live");
+}
+
+#[test]
+fn a_tap_is_sent_as_a_press_and_a_release() {
+    page("a_tap_is_sent_as_a_press_and_a_release");
+}
+
+#[test]
+fn a_part_is_laid_over_the_whole_where_its_edges_say() {
+    page("a_part_is_laid_over_the_whole_where_its_edges_say");
+}
+
+#[test]
+fn the_picture_sent_later_decides_whatever_loads_first() {
+    page("the_picture_sent_later_decides_whatever_loads_first");
+}
+
+#[test]
+fn the_addresses_of_old_pictures_are_given_back() {
+    page("the_addresses_of_old_pictures_are_given_back");
 }

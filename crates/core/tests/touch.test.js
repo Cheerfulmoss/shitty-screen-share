@@ -275,6 +275,13 @@ const cases = {
     p.t.zoom = { scale: 1.5, x: -999, y: -999 };
     p.time(500);
     assert.deepEqual(p.t.zoom, { scale: 1.5, x: -280, y: -216.25 });
+    // The room is whole at twice the size, and no more beyond: 160 across.
+    for (const scale of [2, 3]) {
+      p.t.zoom = { scale, x: 999, y: 0 };
+      p.time(510 + scale);
+      assert.equal(p.t.zoom.x, 160);
+    }
+    p.t.zoom = { scale: 1.5, x: 0, y: 0 };
     twoFingers(p, [[[1, 190, 400], [2, 210, 400]], [[1, 199, 400], [2, 201, 400]]]);
     assert.deepEqual(p.t.zoom, { scale: 1, x: 0, y: 0 });
     p.t.zoom.scale = 3;
@@ -406,8 +413,15 @@ const cases = {
     // picture of no size is asked for whole.
     assert.deepEqual(inView({ scale: 8, x: 439, y: 0 }, PLAIN), [0, 0, 100, 3292]);
     assert.deepEqual(inView({ scale: 8, x: -3239, y: 0 }, PLAIN), [9900, 0, 10000, 3292]);
-    const none = { ...PLAIN, width: 0 };
+    const none = { ...PLAIN, left: -40, width: 0 };
     assert.deepEqual(inView({ scale: 2, x: 0, y: 0 }, none), [0, 0, 10000, 10000]);
+    // The near edges are rounded down as the far ones are up. Zoomed three
+    // times from the corner, with the picture pulled 100 left and up: the
+    // view and its tenth more reach from 60 to 540 of 1200 across, shares
+    // 500 to 4500; down from 20 to 980 of 675, less the 287.5 the picture
+    // starts at, which is 0 (kept inside) to 10000.
+    assert.deepEqual(inView({ scale: 3, x: -100, y: -100 }, PLAIN), [500, 0, 4500, 10000]);
+    assert.deepEqual(inView({ scale: 3, x: -101, y: -100 }, PLAIN), [508, 0, 4509, 10000]);
   },
 
   // Design 04, row V6: the computer is asked for the part in view when
@@ -433,6 +447,23 @@ const cases = {
     assert.deepEqual(p.asked[2], [5, 0, 0, 10000, 10000]);
     p.time(500);
     assert.equal(p.asked.length, 3);
+    // The 120 ms are counted from the last asking, whichever it was.
+    p.t.zoom = { scale: 2, x: -200, y: -112.5 };
+    p.time(419);
+    assert.equal(p.asked.length, 3);
+    p.time(420);
+    assert.equal(p.asked.length, 4);
+    // Only a drawn frame asks, never a finger moving; and the part asked
+    // for is of the picture as it is put back in bounds, not as it was
+    // pulled: zoomed twice and thrown far left, it stops 560 to the left,
+    // its right edge 160 short of the view's, and the view and its tenth
+    // more begin 520 into its 800: shares 6500 and on.
+    p.t.zoom = { scale: 2, x: -5000, y: -112.5 };
+    p.down(1, 200, 400, 600);
+    p.move(1, 200, 401, 610);
+    assert.equal(p.asked.length, 4);
+    p.time(620);
+    assert.deepEqual(p.asked[4], [5, 6500, 0, 10000, 10000]);
   },
 };
 

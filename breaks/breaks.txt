@@ -1380,7 +1380,7 @@ test: sss-core desk_limits a_scroll_is_rationed_and_leaves_a_held_button_alone
 file: crates/core/src/page.rs
 find: concat!(include_str!("view.js"), include_str!("touch.js"), include_str!("page.js"));
 put: concat!(include_str!("view.js"), include_str!("page.js"));
-test: sss-core touch_js the_served_script_holds_the_fingers_and_then_the_page
+test: sss-core touch_js the_served_script_is_the_three_files_in_their_order
 
 file: crates/core/src/page.js
 find: const fingers = newTouch();
@@ -1442,11 +1442,6 @@ put: let to = (u64::from(far) * u64::from(length) / whole) as u32;
 test: sss-core parts a_parts_edges_land_on_whole_pixels_rounded_outwards
 
 file: crates/core/src/frame.rs
-find: (from, to.clamp(from + 1, length.max(from + 1)) - from)
-put: (from, to.max(from) - from)
-test: sss-core parts a_parts_edges_land_on_whole_pixels_rounded_outwards
-
-file: crates/core/src/frame.rs
 find: let (left, top, wide, high) = part.of(size.0, size.1);
 put: let (left, top, wide, high) = Part::WHOLE.of(size.0, size.1);
 test: sss-core parts a_part_is_cut_from_the_frames_own_pixels
@@ -1493,7 +1488,7 @@ test: sss-core parts another_part_of_the_same_frame_is_due
 
 file: crates/core/src/outgoing.rs
 find: for edge in jpeg.part().edges() {
-put: for edge in Part::WHOLE.edges() {
+put: for edge in crate::frame::Part::WHOLE.edges() {
 test: sss-core desk_limits a_picture_goes_only_to_the_live_session
 
 file: crates/core/src/desk.rs
@@ -1565,3 +1560,85 @@ file: crates/core/src/kept.rs
 find: self.refused = self.refused.saturating_add(1);
 put: self.refused = self.refused.saturating_add(0);
 test: sss-core parts the_newest_frame_is_kept_and_parts_are_given_once
+
+# --- After the reviews of design 04.
+
+file: crates/core/src/page.rs
+find: concat!(include_str!("view.js"), include_str!("touch.js"), include_str!("page.js"));
+put: concat!(include_str!("view.js"), include_str!("touch.js"), include_str!("page.js"), include_str!("view.js"));
+test: sss-core touch_js the_served_script_is_the_three_files_in_their_order
+
+file: crates/core/src/page.js
+find: const numbers = new DataView(bytes.buffer, bytes.byteOffset, 8);
+put: const numbers = new DataView(bytes.buffer, bytes.byteOffset + 1, 8);
+test: sss-core touch_js a_part_is_laid_over_the_whole_where_its_edges_say
+
+file: crates/core/src/page.js
+find: part.hidden = count < wholeCount;
+put: part.hidden = false;
+test: sss-core touch_js the_picture_sent_later_decides_whatever_loads_first
+
+file: crates/core/src/page.js
+find: if (count > partCount) part.hidden = true;
+put: part.hidden = true;
+test: sss-core touch_js the_picture_sent_later_decides_whatever_loads_first
+
+file: crates/core/src/page.js
+find: if (usable) channel.send(message.buffer);
+put: channel.send(message.buffer);
+test: sss-core touch_js nothing_is_shown_or_sent_until_the_session_is_live
+
+file: crates/core/src/page.js
+find: if (!usable && (kind === "down" || kind === "time")) return;
+put: if (!usable && kind === "time") return;
+test: sss-core touch_js a_tap_is_sent_as_a_press_and_a_release
+
+file: crates/core/src/page.js
+find: numbers.forEach((number, nth) => message.setInt16(1 + 2 * nth, number));
+put: numbers.forEach((number, nth) => message.setInt16(1 + 2 * nth, number, true));
+test: sss-core touch_js a_tap_is_sent_as_a_press_and_a_release
+
+file: crates/core/src/page.js
+find: border: picture.clientLeft,
+put: border: 0,
+test: sss-core touch_js a_tap_is_sent_as_a_press_and_a_release
+
+file: crates/core/src/page.js
+find: if (shownUrl) URL.revokeObjectURL(shownUrl);
+put: if (!shownUrl) URL.revokeObjectURL(shownUrl);
+test: sss-core touch_js the_addresses_of_old_pictures_are_given_back
+
+file: crates/core/src/page.js
+find: if (!loading) return;
+put: if (!loading) loading = { url: null };
+test: sss-core touch_js the_addresses_of_old_pictures_are_given_back
+
+file: crates/core/src/desktop.rs
+find: *self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = part;
+put: let _ = part;
+test: sss-core parts what_is_wanted_is_seen_by_every_copy
+
+file: crates/core/src/frame.rs
+find: Frame::cut_from_rows(size, self.layout, row, &self.pixels, part, longest)
+put: Frame::cut_from_rows(size, Layout::Bgrx, row, &self.pixels, part, longest)
+test: sss-core parts a_part_is_cut_from_the_frames_own_pixels
+
+file: crates/core/src/view.js
+find: const near = Math.floor(clamp((-more - start) / size, 0, 1) * WHOLE);
+put: const near = Math.ceil(clamp((-more - start) / size, 0, 1) * WHOLE);
+test: sss-core touch_js the_part_in_view_is_what_shows_and_a_little_more
+
+file: crates/core/src/touch.js
+find: fit(t.zoom, e.box);<NL>  if (e.kind === "time") ask(t, e, out);
+put: if (e.kind === "time") ask(t, e, out);<NL>  fit(t.zoom, e.box);
+test: sss-core touch_js the_part_in_view_is_asked_for_when_it_changes
+
+file: crates/core/src/touch.js
+find: t.askedAt = e.now;
+put: if (t.askedAt < 0) t.askedAt = e.now;
+test: sss-core touch_js the_part_in_view_is_asked_for_when_it_changes
+
+file: crates/core/src/view.js
+find: const free = room * view * Math.min(1, zoom.scale - 1);
+put: const free = room * view * (zoom.scale < 4 ? Math.min(0.5, zoom.scale - 1) : 1);
+test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view

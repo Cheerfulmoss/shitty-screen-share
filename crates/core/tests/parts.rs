@@ -1,5 +1,6 @@
 //! Design 04: parts of the screen.
 
+use sss_core::desktop::Wanted;
 use sss_core::frame::{Frame, Jpeg, Layout, Part};
 use sss_core::input::{BadInput, InputEvent, read};
 use sss_core::kept::{Given, Kept};
@@ -70,6 +71,9 @@ fn a_part_is_cut_from_the_frames_own_pixels() {
     assert_eq!(strip.pixels(), [0, 1, 0, 255, 1, 1, 0, 255, 2, 1, 0, 255, 3, 1, 0, 255]);
     assert_eq!(whole.shrunk_to(2).part(), Part::WHOLE);
     assert_eq!(cut.shrunk_to(1).part(), quarter);
+    // A cut keeps the order of the colours it was cut from.
+    let other = Frame::from_rows((4, 4), Layout::Rgbx, 19, &rows()).unwrap();
+    assert_eq!((cut.layout(), other.cut(quarter, 100).layout()), (Layout::Bgrx, Layout::Rgbx));
 }
 
 // Row V1. 0x09C4 is 2500, 0x1D4C is 7500, 0x2710 is 10000, 0x2711 is 10001.
@@ -139,4 +143,18 @@ fn the_newest_frame_is_kept_and_parts_are_given_once() {
     kept.keep((1, 1), Some(Layout::Rgbx), 4, &[7, 8, 9, 255]);
     let small = kept.take(Part::WHOLE, 100).unwrap();
     assert_eq!((small.width(), small.height(), small.pixels()), (1, 1, &[7, 8, 9, 255][..]));
+}
+
+// Row V5: the hands, which are told which part is wanted, and the screen,
+// which cuts it, hold copies of one and the same wish; until told, the
+// whole screen is wanted.
+// BREAK: the screen never learns which part the phone asked for.
+#[test]
+fn what_is_wanted_is_seen_by_every_copy() {
+    let told = Wanted::new();
+    let cutting = told.clone();
+    assert_eq!(cutting.get(), Part::WHOLE);
+    told.set(part(0, 0, 5000, 10_000));
+    assert_eq!(cutting.get(), part(0, 0, 5000, 10_000));
+    assert_eq!(Wanted::default().get(), Part::WHOLE);
 }

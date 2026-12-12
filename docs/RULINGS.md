@@ -483,3 +483,33 @@ What changes, in open mode only, is law L2: nobody approves a session at the
 computer; the passphrase does. Open mode is chosen when the program starts and at no
 other time. Law L3 stands: a session shows on the computer and can be stopped there.
 Design 05 is to be rewritten on this; it waits behind design 04.
+
+## A7. Audit and code review of the sharp picture when zoomed (design 04)
+When: 2026-12-12, late.
+
+The receiving of frames from KDE still cannot be run here; it was read and
+type-checked. Both reviewers worked on the first commit of the step.
+
+- The code reviewer found the maths, the shape of the messages and the locking sound
+  (400,000 random parts cut without a fault; 3 million views that the computer would
+  all accept), and measured the cost of keeping a whole frame at 22 to 43 percent of
+  one core at 60 frames a second, against about 21 before. It found one fault in the
+  page: a part that finished loading after a newer whole picture stayed laid over it.
+  It also found that nothing tried or tested had ever shown a part sharper than the
+  whole, the practice card being smaller than what is sent whole; that an asking for
+  a part could be dropped by the limit on moves; and that the keeping of the newest
+  frame was logic in a shell that cannot run here.
+- The auditor could not break the running program from outside: every wrong message
+  ended the session, every picture carried the edges asked for and the right pixels,
+  a flood left `stop` answered in a fiftieth of a second, and nothing reached a file.
+  But 3 of the step's own breaks survived, 1 did not compile, and 8 of its 26
+  survived: the page had no test at all, the served script was never compared with
+  its files, and several numbers of the asking were not pinned.
+
+Fixed: the page fault; asking for a part is not rationed (row V2 changed); the
+keeping of frames is in the core with a test; the practice card is drawn with more
+pixels than are sent whole, and the whole-session test now sees a part come out
+sharper; the page has tests of its own against a stand-in browser; the survivors are
+each caught by a test. Not done: the reviewer's advice to carry "show this part" as
+its own action and not through the hands. The fixes have not been read by a third
+reviewer, and nothing of this step has run on KDE or an iPhone.

@@ -55,14 +55,16 @@ impl Part {
     /// The pixels this part covers of a picture `width` by `height`: where
     /// it starts, across and down, and how wide and high it is. Pure. The
     /// near edges are rounded down and the far ones up, so nothing asked
-    /// for is left out; a part is at least one pixel each way (row V4).
+    /// for is left out; of a picture that has pixels, a part has at least
+    /// one each way (row V4).
     pub fn of(self, width: u32, height: u32) -> (u32, u32, u32, u32) {
         let whole = u64::from(Share::WHOLE);
+        // The far edge is past the near one and rounded up, so on any
+        // side that has pixels at all there is at least one between them.
         let along = |near: u16, far: u16, length: u32| {
-            let last = length.saturating_sub(1);
-            let from = ((u64::from(near) * u64::from(length) / whole) as u32).min(last);
+            let from = (u64::from(near) * u64::from(length) / whole) as u32;
             let to = (u64::from(far) * u64::from(length)).div_ceil(whole) as u32;
-            (from, to.clamp(from + 1, length.max(from + 1)) - from)
+            (from, to - from)
         };
         let (left, wide) = along(self.left, self.right, width);
         let (top, high) = along(self.top, self.bottom, height);
