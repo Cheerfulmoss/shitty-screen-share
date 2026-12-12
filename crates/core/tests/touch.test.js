@@ -230,7 +230,8 @@ const cases = {
   the_zoom_has_limits_and_the_picture_stays_in_view() {
     const p = phone();
     twoFingers(p, [[[1, 190, 400], [2, 210, 400]], [[1, 0, 400], [2, 400, 400]]]);
-    assert.equal(p.t.zoom.scale, TOUCH.zoomMost);
+    // At the limit too, what was under the fingers' middle stays there.
+    assert.deepEqual(p.t.zoom, { scale: TOUCH.zoomMost, x: -1400, y: -787.5 });
     p.up(1, 0, 400, 300);
     p.up(2, 400, 400, 310);
     // Dragged far to one side by a pinch that also moves: the picture's

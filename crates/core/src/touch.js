@@ -233,7 +233,8 @@ function owedScroll(t, out) {
 function slide(t, e) {
   const passed = t.seenAt === null ? 0 : Math.min(TOUCH.stepMost, e.now - t.seenAt);
   const at = t.fingers.get(t.first);
-  if (t.zoom.scale <= 1 || t.mode !== "pressed" || !t.dragging) return;
+  // Not zoomed, nothing slides either: fit() then holds the picture still.
+  if (t.mode !== "pressed" || !t.dragging) return;
   const pull = (where, view) => {
     const step = (TOUCH.edgeSpeed * view * passed) / 1000;
     if (where < TOUCH.edge * view) return step;
