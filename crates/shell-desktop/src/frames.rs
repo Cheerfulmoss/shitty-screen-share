@@ -7,13 +7,14 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use pipewire as pw;
-use pw::properties::properties;
 use pw::spa::buffer::ChunkFlags;
-use pw::spa::param::video::{VideoFormat, VideoInfoRaw};
+use pw::spa::param::video::VideoInfoRaw;
 use pw::spa::pod::Pod;
 use sss_core::desktop::Given;
 use sss_core::frame::{Frame, Layout, Part, rows_fit};
 use sss_core::tuning::STILL_SCREEN_WAIT;
+
+use crate::wanted::{layout_of, wanted_formats, what_we_are};
 
 /// The screen's frames. Only the newest is kept, whole and as it came,
 /// replaced by the next (rows F1, F2; design 04 on why whole); pictures
@@ -149,15 +150,6 @@ impl Drop for Frames {
     }
 }
 
-/// The pixel layouts asked for: four bytes a pixel, the fourth unused.
-fn layout_of(format: VideoFormat) -> Option<Layout> {
-    match format {
-        VideoFormat::BGRx | VideoFormat::BGRA => Some(Layout::Bgrx),
-        VideoFormat::RGBx | VideoFormat::RGBA => Some(Layout::Rgbx),
-        _ => None,
-    }
-}
-
 /// What the receiving thread keeps between frames.
 struct Seen {
     format: VideoInfoRaw,
@@ -204,15 +196,6 @@ fn receive(
     mainloop.run();
     let state = shared.place().state.clone();
     if state.starts_with("Error") { Err(state) } else { Ok(()) }
-}
-
-/// How this stream describes itself to PipeWire.
-fn what_we_are() -> pw::properties::PropertiesBox {
-    properties! {
-        *pw::keys::MEDIA_TYPE => "Video",
-        *pw::keys::MEDIA_CATEGORY => "Capture",
-        *pw::keys::MEDIA_ROLE => "Screen",
-    }
 }
 
 /// Whether a change of the stream's state means there will be no more
@@ -271,47 +254,4 @@ fn take_frame(stream: &pw::stream::Stream, seen: &mut Seen) {
     }
     drop(place);
     seen.shared.changed.notify_all();
-}
-
-/// The description of the frames asked for: raw video, four bytes a pixel,
-/// any size and rate the screen has. Each range is given as the likeliest
-/// value, then the least and the most.
-fn wanted_formats() -> Vec<u8> {
-    use pw::spa::param::format::{FormatProperties, MediaSubtype, MediaType};
-    use pw::spa::pod::{object, property};
-    use pw::spa::utils::{Fraction, Rectangle, SpaTypes};
-    let size = |width, height| Rectangle { width, height };
-    let rate = |num| Fraction { num, denom: 1 };
-    let (bgrx, rgbx, bgra, rgba) =
-        (VideoFormat::BGRx, VideoFormat::RGBx, VideoFormat::BGRA, VideoFormat::RGBA);
-    let wanted = object!(
-        SpaTypes::ObjectParamFormat,
-        pw::spa::param::ParamType::EnumFormat,
-        property!(FormatProperties::MediaType, Id, MediaType::Video),
-        property!(FormatProperties::MediaSubtype, Id, MediaSubtype::Raw),
-        property!(FormatProperties::VideoFormat, Choice, Enum, Id, bgrx, bgrx, rgbx, bgra, rgba),
-        property!(
-            FormatProperties::VideoSize,
-            Choice,
-            Range,
-            Rectangle,
-            size(1920, 1080),
-            size(1, 1),
-            size(16384, 16384)
-        ),
-        property!(
-            FormatProperties::VideoFramerate,
-            Choice,
-            Range,
-            Fraction,
-            rate(30),
-            rate(0),
-            rate(240)
-        ),
-    );
-    let serialized = pw::spa::pod::serialize::PodSerializer::serialize(
-        std::io::Cursor::new(Vec::new()),
-        &pw::spa::pod::Value::Object(wanted),
-    );
-    serialized.map(|(cursor, _)| cursor.into_inner()).unwrap_or_default()
 }

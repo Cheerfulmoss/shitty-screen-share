@@ -406,7 +406,8 @@ const cases = {
     // picture of no size is asked for whole.
     assert.deepEqual(inView({ scale: 8, x: 439, y: 0 }, PLAIN), [0, 0, 100, 3292]);
     assert.deepEqual(inView({ scale: 8, x: -3239, y: 0 }, PLAIN), [9900, 0, 10000, 3292]);
-    assert.deepEqual(inView({ scale: 2, x: 0, y: 0 }, { ...PLAIN, width: 0 }), [0, 0, 10000, 10000]);
+    const none = { ...PLAIN, width: 0 };
+    assert.deepEqual(inView({ scale: 2, x: 0, y: 0 }, none), [0, 0, 10000, 10000]);
   },
 
   // Design 04, row V6: the computer is asked for the part in view when
