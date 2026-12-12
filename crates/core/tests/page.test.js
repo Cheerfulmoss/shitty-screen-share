@@ -134,6 +134,12 @@ const cases = {
     assert.equal(b.channel.address, b.channels[0].address);
     const says = b.parts.says.textContent;
     assert.deepEqual([b.parts.again.hidden, says], [true, "Connecting to the computer"]);
+    // The new asking is a session like any other: if its channel closes,
+    // that is said, and it can be asked for once more.
+    b.told(2, 1);
+    b.channel.onclose();
+    assert.equal(b.parts.says.textContent, "The connection to the computer closed");
+    assert.equal(b.parts.again.hidden, false);
     // And a channel that closed by itself offers the same.
     const c = browser();
     c.told(2, 1);
