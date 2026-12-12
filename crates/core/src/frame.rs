@@ -1,0 +1,139 @@
+//! The screen as it passes through (law L5, rows F1 to F3). Nothing here
+//! can be written to disk: the file module takes none of these types.
+
+use std::fmt;
+
+/// The order of the four bytes of each pixel. The fourth is always ignored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layout {
+    Rgbx,
+    Bgrx,
+}
+
+/// One picture of the screen, in memory only.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Frame {
+    width: u32,
+    height: u32,
+    layout: Layout,
+    pixels: Vec<u8>,
+}
+
+/// Why some bytes are not a frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BadFrame {
+    Empty,
+    TooLarge,
+    WrongLength,
+}
+
+/// The longest side a frame may have. JPEG cannot hold more.
+pub const SIDE_MAX: u32 = 65_535;
+
+impl Frame {
+    /// Pure. Refuses a frame whose bytes do not match its size.
+    pub fn new(
+        width: u32,
+        height: u32,
+        layout: Layout,
+        pixels: Vec<u8>,
+    ) -> Result<Frame, BadFrame> {
+        if width == 0 || height == 0 {
+            return Err(BadFrame::Empty);
+        }
+        if width > SIDE_MAX || height > SIDE_MAX {
+            return Err(BadFrame::TooLarge);
+        }
+        if pixels.len() as u64 != u64::from(width) * u64::from(height) * 4 {
+            return Err(BadFrame::WrongLength);
+        }
+        Ok(Frame {
+            width,
+            height,
+            layout,
+            pixels,
+        })
+    }
+
+    pub fn width(&self) -> u32 {
+        self.width
+    }
+
+    pub fn height(&self) -> u32 {
+        self.height
+    }
+
+    pub fn layout(&self) -> Layout {
+        self.layout
+    }
+
+    pub fn pixels(&self) -> &[u8] {
+        &self.pixels
+    }
+
+    /// The same picture with its longest side no longer than `longest`.
+    /// Pure. Never enlarges. Takes the nearest pixel, which is fast and
+    /// rough. [ASSUMED] Good enough for the first slice; a smoother method
+    /// is chosen by looking at real screens.
+    pub fn shrunk_to(&self, longest: u32) -> Frame {
+        let (width, height) = fit_within(self.width, self.height, longest);
+        if (width, height) == (self.width, self.height) {
+            return self.clone();
+        }
+        let mut pixels = Vec::with_capacity(width as usize * height as usize * 4);
+        for y in 0..height {
+            let from_y = (u64::from(y) * u64::from(self.height) / u64::from(height)) as usize;
+            for x in 0..width {
+                let from_x = (u64::from(x) * u64::from(self.width) / u64::from(width)) as usize;
+                let at = (from_y * self.width as usize + from_x) * 4;
+                pixels.extend_from_slice(&self.pixels[at..at + 4]);
+            }
+        }
+        Frame {
+            width,
+            height,
+            layout: self.layout,
+            pixels,
+        }
+    }
+}
+
+impl fmt::Debug for Frame {
+    /// Never prints the picture itself.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Frame({}x{})", self.width, self.height)
+    }
+}
+
+/// The size a `width` by `height` picture takes when its longest side must
+/// fit in `longest`. Pure. Keeps the shape, never enlarges, never gives 0.
+pub fn fit_within(width: u32, height: u32, longest: u32) -> (u32, u32) {
+    let side = width.max(height);
+    if side <= longest || longest == 0 {
+        return (width, height);
+    }
+    let scale = |v: u32| ((u64::from(v) * u64::from(longest) / u64::from(side)) as u32).max(1);
+    (scale(width), scale(height))
+}
+
+/// A frame as a JPEG picture, ready to send. In memory only.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Jpeg(Vec<u8>);
+
+impl Jpeg {
+    /// Pure. Refuses bytes that do not start as a JPEG does.
+    pub fn new(bytes: Vec<u8>) -> Option<Jpeg> {
+        bytes.starts_with(&[0xFF, 0xD8]).then_some(Jpeg(bytes))
+    }
+
+    pub fn bytes(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+impl fmt::Debug for Jpeg {
+    /// Never prints the picture itself.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Jpeg({} bytes)", self.0.len())
+    }
+}

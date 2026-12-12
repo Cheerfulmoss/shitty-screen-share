@@ -1,0 +1,129 @@
+//! Frames, the newest-only slot, the record and console words.
+
+use std::net::Ipv4Addr;
+
+use sss_core::console::Word;
+use sss_core::frame::{BadFrame, Frame, Jpeg, Layout, fit_within};
+use sss_core::newest::Newest;
+use sss_core::peer::{LanPeer, Net};
+use sss_core::record::{Ending, Line, stamp};
+
+// Row F1: a frame is refused unless its bytes match its size.
+// BREAK: the length check is dropped.
+#[test]
+fn a_frame_must_match_its_size() {
+    assert!(Frame::new(2, 2, Layout::Rgbx, vec![0; 16]).is_ok());
+    assert_eq!(
+        Frame::new(2, 2, Layout::Rgbx, vec![0; 15]),
+        Err(BadFrame::WrongLength)
+    );
+    assert_eq!(Frame::new(0, 2, Layout::Rgbx, vec![]), Err(BadFrame::Empty));
+    assert_eq!(
+        Frame::new(65_536, 1, Layout::Rgbx, vec![0; 262_144]),
+        Err(BadFrame::TooLarge)
+    );
+}
+
+// "Numbers": the longest side sent. 1920 x 1080 into 1600:
+//   width 1920 * 1600 / 1920 = 1600, height 1080 * 1600 / 1920 = 900.
+// A tall 1080 x 1920 gives 900 x 1600. A small frame is left alone.
+// 10000 x 1 into 100: height 1 * 100 / 10000 = 0, held up to 1.
+// BREAK: the shorter side is not scaled, or a small frame is enlarged.
+#[test]
+fn a_frame_is_fitted_within_the_longest_side() {
+    assert_eq!(fit_within(1920, 1080, 1600), (1600, 900));
+    assert_eq!(fit_within(1080, 1920, 1600), (900, 1600));
+    assert_eq!(fit_within(800, 600, 1600), (800, 600));
+    assert_eq!(fit_within(10_000, 1, 100), (100, 1));
+}
+
+// A 4 x 2 frame shrunk to a longest side of 2 becomes 2 x 1, taking the
+// pixels at columns 0 and 2 of row 0.
+// BREAK: the shrunk frame samples the wrong pixels.
+#[test]
+fn a_shrunk_frame_takes_the_nearest_pixels() {
+    let pixels: Vec<u8> = (0..8u8).flat_map(|n| [n, n, n, 255]).collect();
+    let small = Frame::new(4, 2, Layout::Bgrx, pixels).unwrap().shrunk_to(2);
+    assert_eq!(
+        (small.width(), small.height(), small.layout()),
+        (2, 1, Layout::Bgrx)
+    );
+    assert_eq!(small.pixels(), [0, 0, 0, 255, 2, 2, 2, 255]);
+}
+
+// Law L5: nothing that prints a frame prints the picture.
+// BREAK: Debug prints the pixel bytes.
+#[test]
+fn printing_a_frame_never_prints_the_picture() {
+    let frame = Frame::new(1, 1, Layout::Rgbx, vec![201, 202, 203, 204]).unwrap();
+    assert_eq!(format!("{frame:?}"), "Frame(1x1)");
+    let jpeg = Jpeg::new(vec![0xFF, 0xD8, 201, 202]).unwrap();
+    assert_eq!(format!("{jpeg:?}"), "Jpeg(4 bytes)");
+}
+
+// BREAK: bytes that are not a JPEG are accepted as one.
+#[test]
+fn a_jpeg_must_start_as_a_jpeg_does() {
+    assert!(Jpeg::new(vec![0xFF, 0xD8, 0xFF]).is_some());
+    assert!(Jpeg::new(vec![0x89, b'P', b'N', b'G']).is_none());
+    assert!(Jpeg::new(vec![]).is_none());
+}
+
+// Rows F1, F2.
+// BREAK: the slot keeps the older value, or keeps a value after it is taken.
+#[test]
+fn only_the_newest_is_kept() {
+    let mut slot = Newest::empty();
+    assert_eq!(slot.take(), None::<u8>);
+    slot.put(1);
+    slot.put(2);
+    assert_eq!(slot.take(), Some(2));
+    assert_eq!(slot.take(), None);
+}
+
+// Row G3: the time on a record line. Known moments:
+//   0             -> 1970-01-01 00:00:00
+//   951,782,400   -> 2000-02-29 00:00:00 (a leap day)
+//   1,000,000,000 -> 2001-09-09 01:46:40
+//   1,797,039,487 -> 2026-12-12 01:38:07
+// BREAK: the leap-year sum is wrong, or hours and minutes are swapped.
+#[test]
+fn a_record_time_is_the_right_date() {
+    assert_eq!(stamp(0), "1970-01-01 00:00:00Z");
+    assert_eq!(stamp(951_782_400), "2000-02-29 00:00:00Z");
+    assert_eq!(stamp(1_000_000_000), "2001-09-09 01:46:40Z");
+    assert_eq!(stamp(1_797_039_487), "2026-12-12 01:38:07Z");
+}
+
+// Row G3: a line names the phone and what happened.
+// BREAK: the ended line leaves out the counts or the reason.
+#[test]
+fn record_lines_say_who_and_what() {
+    let nets = [Net::new(Ipv4Addr::new(192, 168, 20, 180), 24).unwrap()];
+    let peer = LanPeer::admit("192.168.20.198".parse().unwrap(), &nets).unwrap();
+    assert_eq!(Line::Asked { peer }.to_string(), "ASKED 192.168.20.198");
+    let ended = Line::Ended {
+        peer,
+        why: Ending::Denied,
+        early_inputs: 3,
+        dropped_inputs: 4,
+    };
+    assert_eq!(
+        ended.to_string(),
+        "ENDED 192.168.20.198 (Denied; inputs before live: 3; inputs over the limit: 4)"
+    );
+}
+
+// Row B2: only the exact words mean anything.
+// BREAK: a line that merely contains "allow" counts as allow.
+#[test]
+fn only_the_exact_words_are_understood() {
+    assert_eq!(Word::typed("allow"), Word::Allow);
+    assert_eq!(Word::typed("  ALLOW \n"), Word::Allow);
+    assert_eq!(Word::typed("deny"), Word::Deny);
+    assert_eq!(Word::typed("stop"), Word::Stop);
+    assert_eq!(Word::typed("quit"), Word::Quit);
+    for other in ["", "allow all", "do not allow", "y", "yes", "allowed"] {
+        assert_eq!(Word::typed(other), Word::Unknown, "{other:?}");
+    }
+}

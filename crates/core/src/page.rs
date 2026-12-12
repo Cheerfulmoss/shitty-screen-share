@@ -1,0 +1,13 @@
+//! The one page the phone gets. Its script is kept apart so that the answer
+//! can name the script's fingerprint and the browser will run no other.
+
+/// The page's script, exactly as it stands between the script tags.
+pub const SCRIPT: &str = include_str!("page.js");
+
+const HEAD: &str = include_str!("page_head.html");
+const TAIL: &str = include_str!("page_tail.html");
+
+/// The whole page. Pure.
+pub fn html() -> String {
+    format!("{HEAD}<script>{SCRIPT}</script>{TAIL}")
+}
