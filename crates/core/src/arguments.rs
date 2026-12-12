@@ -61,8 +61,11 @@ pub fn read(arguments: &[&str]) -> Result<Asked, NotUnderstood> {
     Ok(Asked::Practice { network, port: port.unwrap_or(PORT) })
 }
 
+/// The value after a word. The next word of the command line is not one.
 fn value_of<'a>(word: &str, value: Option<&'a str>) -> Result<&'a str, NotUnderstood> {
-    value.ok_or_else(|| NotUnderstood(format!("{word} needs a value after it")))
+    value
+        .filter(|value| !value.starts_with("--"))
+        .ok_or_else(|| NotUnderstood(format!("{word} needs a value after it")))
 }
 
 /// A whole number written with digits only: no sign, no spaces.

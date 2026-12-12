@@ -145,22 +145,45 @@ fn a_dripped_request_gets_no_extra_time() {
     assert!(took < HEAD_WAIT + Duration::from_secs(2), "held for {took:?}");
 }
 
-// Row E9: a request in plain HTTP gets no page, only a pointer to the same
-// address over HTTPS, built from the door's own address and not from
-// anything the request said. Row G4: it is reported.
-// BREAK: plain HTTP is answered with something a browser cannot read.
+// Row E9: a request in plain HTTP gets a pointer to the same address over
+// HTTPS "and nothing else": the whole answer is fixed, built from the
+// door's own address and from nothing the request said, whatever the
+// request's first byte. Row G4: it is reported.
+// BREAK: plain HTTP is answered with something a browser cannot read, or
+// with anything more than the pointer.
 #[test]
 fn a_request_without_https_is_pointed_to_https() {
     let fixture = open(vec![loopback()]);
-    let mut stream = fixture.tcp();
-    let _ = stream.write_all(b"GET /x HTTP/1.1\r\nHost: evil.example\r\n\r\n");
-    let answer = read_to_close(&mut stream);
-    let wanted = format!("Location: https://{}/\r\n", fixture.door.host());
-    assert!(answer.starts_with("HTTP/1.1 307 "), "{answer}");
-    assert!(answer.contains("Cache-Control: no-store\r\n"), "{answer}");
-    assert!(answer.contains(&wanted), "{answer}");
-    assert!(answer.ends_with("\r\n\r\n") && !answer.contains("evil"), "{answer}");
-    assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::NotHttps, .. }));
+    let wanted = format!(
+        "HTTP/1.1 307 Temporary Redirect\r\nLocation: https://{}/\r\n\
+         Cache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        fixture.door.host()
+    );
+    let requests: [&[u8]; 4] = [
+        b"GET /x HTTP/1.1\r\nHost: evil.example\r\n\r\n",
+        b"POST / HTTP/1.1\r\n\r\n",
+        &[0],
+        &[0x17, 3],
+    ];
+    for request in requests {
+        let mut stream = fixture.tcp();
+        let _ = stream.write_all(request);
+        assert_eq!(read_to_close(&mut stream), wanted, "for {request:?}");
+        assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::NotHttps, .. }));
+    }
+}
+
+// Row E9: the pointer arrives even when the phone is still sending a
+// large request the door will never read.
+// BREAK: the door closes on unread bytes, and the answer is lost with them.
+#[test]
+fn the_pointer_to_https_survives_a_large_unread_request() {
+    let fixture = open(vec![loopback()]);
+    for _ in 0..3 {
+        let mut stream = fixture.tcp();
+        let _ = stream.write_all(&vec![b'G'; 1 << 20]);
+        assert!(read_to_close(&mut stream).starts_with("HTTP/1.1 307 "));
+    }
 }
 
 // Row G4: HTTPS that breaks off is reported.

@@ -47,6 +47,7 @@ fn a_word_without_its_value_is_refused() {
     let said = |arguments: &[&str]| read(arguments).unwrap_err().0;
     assert_eq!(said(&["--practice", "--port"]), "--port needs a value after it");
     assert_eq!(said(&["--practice", "--network"]), "--network needs a value after it");
+    assert_eq!(said(&["--network", "--port", "9001"]), "--network needs a value after it");
 }
 
 // Row A6, law L1. Numbers are digits only: "+8" and "08" style spellings

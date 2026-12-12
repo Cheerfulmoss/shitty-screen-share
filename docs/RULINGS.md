@@ -252,3 +252,29 @@ Reading (lead):
    allowed once checked.
 2. The work goes onto `main`.
 3. The KDE part is next. Its design comes first.
+
+## A3. Audit and code review of the clean-exit step
+When: 2026-12-12, afternoon.
+
+Two agents that wrote none of the code looked at the step that added the redirect from
+plain HTTP, Ctrl+C, and the command line read in the core: one read the code (R9), one
+attacked the running program and added 8 breaks (R7). Both said: no merge yet.
+
+- Both found the same two broken promises. The 5 seconds for a request's start had
+  become 10, because two waits ran one after the other (row E8). And any second signal
+  cut the program off, so a closing terminal, which often signals twice, ended a
+  session without the phone being told (row C7).
+- The reviewer also found that a console that had gone away stopped the program half
+  way through quitting, and that `--port` could be given twice.
+- All 8 of the auditor's breaks survived: the step's tests covered one signal out of
+  three and neither of the time rules.
+- Nothing was served or applied without approval; 65,000 plain requests in 8 seconds
+  left the record at 61 lines; nothing outlived the 3 seconds.
+
+All of it is fixed, with tests that run the real program for each signal, a doubled
+signal, the cut-off, a second Ctrl+C and a vanished console. The fixes themselves have
+been through the tests and the proof, but not a third reviewer.
+
+One thing is noted and not explained: in one proof run, made while another build was
+using the machine, the break for the vanished-console test survived once. In four
+runs since it was red every time.

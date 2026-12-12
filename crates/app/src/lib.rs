@@ -79,6 +79,11 @@ struct Running {
 /// world: this is the program.
 pub fn run(parts: Parts) -> io::Result<()> {
     let (inbox, messages) = mpsc::channel();
+    // Before anything is opened or recorded, so that there is no moment at
+    // which being asked to stop would kill the program without a trace.
+    let for_signals = inbox.clone();
+    let quit = move || drop(for_signals.send(Message::Core(Event::Typed(Word::Quit))));
+    (parts.when_asked_to_stop)(Box::new(quit))?;
     let mut running = Running {
         door: open_door(&parts.folder, parts.network, parts.port, &inbox)?,
         folder: parts.folder,
@@ -92,9 +97,6 @@ pub fn run(parts: Parts) -> io::Result<()> {
     running.greet()?;
     let for_words = inbox.clone();
     read_words(parts.typed, move |word| for_words.send(Message::Core(Event::Typed(word))).is_ok());
-    let for_signals = inbox.clone();
-    let quit = move || drop(for_signals.send(Message::Core(Event::Typed(Word::Quit))));
-    (parts.when_asked_to_stop)(Box::new(quit))?;
     let tick_every = parts.tick_every;
     thread::spawn(move || {
         while inbox.send(Message::Core(Event::Tick)).is_ok() {
@@ -131,7 +133,9 @@ fn open_door(
         key: certificate.key,
     };
     let inbox = inbox.clone();
-    Door::open(opening, move |event| drop(inbox.send(Message::Core(event))))
+    Door::open(opening, move |event| drop(inbox.send(Message::Core(event)))).map_err(|why| {
+        io::Error::other(format!("cannot listen on {}, port {port}: {why}", network.addr()))
+    })
 }
 
 impl Running {

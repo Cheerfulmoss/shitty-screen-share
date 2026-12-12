@@ -143,7 +143,7 @@ Rows added or sharpened. Each has its test and its break.
 | E5 | Sharpened: the limit holds in any one second, not in seconds counted from fixed marks. |
 | C7 | Ctrl+C, the terminal closing, or the system asking the program to end all count as `quit`: the phone is told and the record gets its lines. Whatever has not finished within 3 seconds is cut off, and a second Ctrl+C ends the program at once (R10). |
 | E7 | A phone that breaks the channel's framing is still told why (status 16) before the door closes. |
-| E8 | The whole request head must arrive within 5 seconds, however it is sent: a byte at a time earns no extra time. |
+| E8 | The whole request head must arrive within 5 seconds of the connection being made, however it is sent: a byte at a time, or nothing at first, earns no extra time. |
 | G4 | Every refusal at the door is recorded, including a connection that sent nothing, too slowly, or not HTTPS. |
 | G5 | Record lines that anyone on the network can cause without approval are rationed to 60 a minute; the rest are counted in one line at the start of the next minute. A session's own lines (allowed, live, ended) are never rationed. |
 | E9 | A request made in plain HTTP is answered with a redirect to the same address over HTTPS, and nothing else. The redirect names this program's own address, never one the request gave. Added after the owner's first run on the phone (rulings log O1). |

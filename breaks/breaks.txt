@@ -838,3 +838,35 @@ file: crates/core/src/arguments.rs
 find: Without it, {PORT}.
 put: Without it, 8080.
 test: sss-core arguments the_help_names_the_real_port
+
+# --- The second auditor's breaks, each aimed at the test written to catch it.
+
+file: crates/shell-console/src/signals.rs
+find: Signals::new([SIGINT, SIGTERM, SIGHUP])?
+put: Signals::new([SIGINT])?
+test: shitty-screen-share real_program each_signal_ends_a_live_session_the_clean_way
+
+file: crates/shell-net/src/conn.rs
+find: let give_up = Instant::now() + HEAD_WAIT;
+put: let give_up = Instant::now() + HEAD_WAIT * 2;
+test: sss-shell-net door a_connection_slow_to_start_gets_no_second_wait
+
+file: crates/shell-net/src/conn.rs
+find: .is_some_and(|byte| !request::is_https_start(byte))
+put: .is_some_and(|byte| byte == b'G')
+test: sss-shell-net door a_request_without_https_is_pointed_to_https
+
+file: crates/shell-net/src/conn.rs
+find: (shared.report)(Event::BadRequest { peer, why: Bad::NotHttps });<NL>    drain(&mut stream);
+put: (shared.report)(Event::BadRequest { peer, why: Bad::NotHttps });
+test: sss-shell-net door the_pointer_to_https_survives_a_large_unread_request
+
+file: crates/core/src/request.rs
+find: Cache-Control: no-store\r\nContent-Length: 0\r\n
+put: Cache-Control: no-store\r\nSet-Cookie: a=b\r\n
+test: sss-shell-net door a_request_without_https_is_pointed_to_https
+
+file: crates/core/src/arguments.rs
+find: .filter(|value| !value.starts_with("--"))
+put: .filter(|value| !value.is_empty())
+test: sss-core arguments a_word_without_its_value_is_refused
