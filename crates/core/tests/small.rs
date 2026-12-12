@@ -211,7 +211,8 @@ fn rows_too_short_for_the_frame_are_refused() {
     let short = Err(BadFrame::RowsTooShort);
     assert_eq!(Frame::from_rows((2, 2), Layout::Bgrx, 12, &[0; 19]), short);
     assert!(Frame::from_rows((2, 2), Layout::Bgrx, 12, &[0; 20]).is_ok());
-    assert_eq!(Frame::from_rows((2, 2), Layout::Bgrx, 7, &[0; 14]), short);
+    // Rows of 7 bytes cannot hold 2 pixels, however many bytes there are.
+    assert_eq!(Frame::from_rows((2, 2), Layout::Bgrx, 7, &[0; 15]), short);
     assert_eq!(Frame::from_rows((2, 2), Layout::Bgrx, 0, &[]), short);
     // Sums that do not fit in a number at all are too short, not wrapped:
     // three rows of more than half of everything.

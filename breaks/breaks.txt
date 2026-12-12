@@ -884,8 +884,8 @@ put: if needed.is_none_or(|needed| rows.len() < needed) {
 test: sss-core small rows_too_short_for_the_frame_are_refused
 
 file: crates/shell-desktop/src/portal.rs
-find: use async_io::block_on;
-put: use async_io::block_on;<NL>pub use std::net::TcpStream;
+find: use async_io::{Timer, block_on};
+put: use async_io::{Timer, block_on};<NL>pub use std::net::TcpStream;
 test: sss-walls walls w4_nothing_shipped_opens_an_outgoing_connection
 
 # --- After the reviews of step 2a. The auditor's breaks, each aimed at the
@@ -933,7 +933,7 @@ test: sss-core small only_a_yes_with_the_pointer_and_one_sized_screen_is_usable
 
 file: crates/shell-desktop/src/portal.rs
 find: fn failed(doing: &str, why: impl std::fmt::Display) -> Failure {
-put: pub fn phone_home() -> Result<(), Failure> {<NL>    let far = ashpd::zbus::connection::Builder::address("tcp:host=203.0.113.7,port=443");<NL>    block_on(far.map_err(|e| failed("dialling out", e))?.build()).map(drop).map_err(|e| failed("dialling out", e))<NL>}<NL><NL>fn failed(doing: &str, why: impl std::fmt::Display) -> Failure {
+put: pub fn the_bus() -> &'static str {<NL>    std::any::type_name::<ashpd::zbus::Connection>()<NL>}<NL><NL>fn failed(doing: &str, why: impl std::fmt::Display) -> Failure {
 test: sss-walls walls w4_nothing_shipped_opens_an_outgoing_connection
 
 file: crates/probe/src/report.rs
