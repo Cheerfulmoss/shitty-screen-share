@@ -78,3 +78,13 @@ When: 2026-12-12, after R4.
 The lead could read the repository (public, empty) but could not attach it with push
 rights: the tool answered "link your GitHub account to let Claude access repositories".
 Nothing has been pushed. The documents exist as local commits only.
+
+## C2. Repository attached
+When: 2026-12-12 11:33.
+
+> Go ahead, added I think
+
+Reading (lead): the owner linked GitHub and said to push. The repository attached with
+push rights. It was empty, with no `main`. The documents are pushed to the branch
+`docs/rules-and-first-design` and nothing is put on `main` until the owner says.
+This entry corrects C1's "Nothing has been pushed".
