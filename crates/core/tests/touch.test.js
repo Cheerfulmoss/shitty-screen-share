@@ -458,10 +458,11 @@ const cases = {
     // pulled: zoomed twice and thrown far left, it stops 560 to the left,
     // its right edge 160 short of the view's, and the view and its tenth
     // more begin 520 into its 800: shares 6500 and on.
-    p.t.zoom = { scale: 2, x: -5000, y: -112.5 };
+    p.t.zoom = { scale: 2, x: -300, y: -112.5 };
     p.down(1, 200, 400, 600);
     p.move(1, 200, 401, 610);
     assert.equal(p.asked.length, 4);
+    p.t.zoom = { scale: 2, x: -5000, y: -112.5 };
     p.time(620);
     assert.deepEqual(p.asked[4], [5, 6500, 0, 10000, 10000]);
   },

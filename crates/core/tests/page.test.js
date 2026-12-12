@@ -103,10 +103,16 @@ const cases = {
     b.finger("up", 101, 399.5);
     const at = [0x09, 0xc4, 0x13, 0x88];
     assert.deepEqual(b.bytes(), [[2, ...at], [3, ...at]]);
-    // When the session has ended, nothing more is sent.
-    b.told(2, 12);
+    // When the session has ended, nothing more is sent: neither the
+    // letting go of a finger that was down when it ended, nor a new tap.
     b.finger("down", 101, 399.5);
+    b.frame(60);
+    assert.deepEqual(b.bytes(), [[2, ...at]]);
+    b.told(2, 12);
     b.finger("up", 101, 399.5);
+    b.finger("down", 101, 399.5, 2);
+    b.finger("up", 101, 399.5, 2);
+    b.frame(200);
     assert.deepEqual([b.bytes(), b.parts.screen.hidden], [[], true]);
   },
 

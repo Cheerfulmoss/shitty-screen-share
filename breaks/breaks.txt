@@ -1497,8 +1497,8 @@ put: let rationed = !matches!(event, InputEvent::Press(_) | InputEvent::Release(
 test: sss-core desk_limits show_this_part_is_passed_never_dropped_and_leaves_the_button_alone
 
 file: crates/practice/src/lib.rs
-find: Some(part) => card.cut(part, FRAME_LONGEST_SIDE),
-put: Some(_) => card,
+find: draw(dot).cut(dot.showing.unwrap_or(Part::WHOLE), FRAME_LONGEST_SIDE)
+put: draw(dot).cut(Part::WHOLE, FRAME_LONGEST_SIDE)
 test: sss-practice card the_practice_screen_gives_the_part_asked_for
 
 file: crates/shell-jpeg/src/lib.rs
@@ -1586,11 +1586,6 @@ test: sss-core touch_js the_picture_sent_later_decides_whatever_loads_first
 file: crates/core/src/page.js
 find: if (usable) channel.send(message.buffer);
 put: channel.send(message.buffer);
-test: sss-core touch_js nothing_is_shown_or_sent_until_the_session_is_live
-
-file: crates/core/src/page.js
-find: if (!usable && (kind === "down" || kind === "time")) return;
-put: if (!usable && kind === "time") return;
 test: sss-core touch_js a_tap_is_sent_as_a_press_and_a_release
 
 file: crates/core/src/page.js

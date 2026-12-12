@@ -150,8 +150,9 @@ function box() {
 
 let shownAs = "";
 function happened(kind, event) {
+  // The fingers are followed whatever the session's state, so that none
+  // is ever lost track of; what they mean is sent only while it is live.
   const usable = live && !picture.hidden && channel.readyState === 1;
-  if (!usable && (kind === "down" || kind === "time")) return;
   const what = {
     kind,
     id: event.pointerId,
