@@ -432,3 +432,18 @@ Fixed: all of the above; design 03 "After the reviews". The lead had found and f
 the lost slow scrolls before either report came. Left, and said in the design: two
 fingers landing more than 50 ms apart click first; the page's glue has no test of its
 own. The fixes have not been read by a third reviewer.
+
+## O5. The owner tried zoom and scroll (design 03)
+When: 2026-12-12, 21:36.
+
+The owner, in their words: "30% is slow, moving the screen (when zoomed) vs horizontal
+scrolling is annoying, but probably unavoidable. The web page should maybe be padded in
+the edges so when you zoom the corners of the screen can be moved "more into view".
+Increase the resolution on zoom would be good :)."
+
+Reading (lead): zoom and scroll work on the iPhone and on KDE, and nothing was said
+against the direction of the scroll, so the guess that KDE turns it round stands for
+the owner's version. Asked for: a stronger scroll; room past the picture's edges when
+zoomed, so its corners can be brought further into view; a sharper picture when
+zoomed. The owner calls the clash between sliding the zoomed view and scrolling
+sideways annoying but probably unavoidable; nothing is changed for it now.

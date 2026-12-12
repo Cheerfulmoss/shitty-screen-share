@@ -225,8 +225,9 @@ const cases = {
     assert.deepEqual(p.up(4, 100, 400, 510), [[2, 2500, 5000], [3, 2500, 5000]]);
   },
 
-  // Row Z5: the zoom stays between 1 and 8 and the picture never leaves
-  // the view.
+  // Row Z5: the zoom stays between 1 and 8, and the zoomed picture can be
+  // pulled past its edges only so far: 40 percent of the view at twice
+  // the size or more, less below that, nothing when not zoomed.
   the_zoom_has_limits_and_the_picture_stays_in_view() {
     const p = phone();
     twoFingers(p, [[[1, 190, 400], [2, 210, 400]], [[1, 0, 400], [2, 400, 400]]]);
@@ -235,12 +236,27 @@ const cases = {
     p.up(1, 0, 400, 300);
     p.up(2, 400, 400, 310);
     // Dragged far to one side by a pinch that also moves: the picture's
-    // edges stop at the view's edges.
+    // left and top edges stop 160 and 320 points into the view, which is
+    // 40 percent of 400 and of 800; and the same at the other two edges.
     const far = [[[1, 111, 100]], [[1, 4111, 4100], [2, 4200, 4100]]];
     twoFingers(p, far, [100, 100], [200, 100]);
-    assert.deepEqual(p.t.zoom, { scale: 8, x: 0, y: -PLAIN.top });
+    assert.deepEqual(p.t.zoom, { scale: 8, x: 160, y: 320 - PLAIN.top });
     p.up(1, 0, 0, 450);
     p.up(2, 0, 0, 460);
+    const back = [[[1, 111, 100]], [[1, -8889, -8900], [2, -8800, -8900]]];
+    twoFingers(p, back, [100, 100], [200, 100]);
+    assert.deepEqual(p.t.zoom, { scale: 8, x: 400 - 3200 - 160, y: 800 - 1800 - 320 - PLAIN.top });
+    p.up(1, 0, 0, 470);
+    p.up(2, 0, 0, 480);
+    // At one and a half times the size there is half the room: 80 points
+    // across; and down, where the picture is smaller than the view, 160
+    // either side of the middle, which is at -56.25.
+    p.t.zoom = { scale: 1.5, x: 999, y: 999 };
+    p.time(490);
+    assert.deepEqual(p.t.zoom, { scale: 1.5, x: 80, y: 103.75 });
+    p.t.zoom = { scale: 1.5, x: -999, y: -999 };
+    p.time(500);
+    assert.deepEqual(p.t.zoom, { scale: 1.5, x: -280, y: -216.25 });
     twoFingers(p, [[[1, 190, 400], [2, 210, 400]], [[1, 199, 400], [2, 201, 400]]]);
     assert.deepEqual(p.t.zoom, { scale: 1, x: 0, y: 0 });
     p.t.zoom.scale = 3;

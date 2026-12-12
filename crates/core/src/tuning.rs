@@ -48,11 +48,9 @@ pub const INPUTS_PER_SECOND: u32 = 120;
 
 /// How far the computer scrolls for the fingers' movement: at 100, by the
 /// same share of the screen's points as the fingers moved of the picture
-/// (row S2). [ASSUMED] KDE's programs take 15 points as one notch of a
-/// wheel and scroll about three lines for it, which is several times 15
-/// points of content; 30 is a first guess at making the content keep
-/// pace with the fingers.
-pub const SCROLL_STRENGTH_PERCENT: u32 = 30;
+/// (row S2). The first guess, 30, was slow on the owner's desktop (rulings
+/// log O5).
+pub const SCROLL_STRENGTH_PERCENT: u32 = 100;
 
 /// KDE's portal turns the up-and-down scroll it is given the other way
 /// round before passing it on (read in its source, versions 6.5 to 6.8;

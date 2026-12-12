@@ -11,7 +11,9 @@
 // is the picture as laid out before any zoom: { viewWidth, viewHeight,
 // left, top, width, height, border }.
 // Waits in milliseconds, distances in points of the view. stepMost is the
-// longest time one slide step may stand for, should the page have stalled.
+// longest time one slide step may stand for, should the page have stalled;
+// room is the share of the view that may be left empty past a zoomed
+// picture's edge.
 const TOUCH = {
   pressWait: 50,
   drag: 8,
@@ -20,6 +22,7 @@ const TOUCH = {
   zoomedFrom: 1.01,
   edge: 0.12,
   edgeSpeed: 0.9,
+  room: 0.4,
   stepMost: 50,
 };
 const WHOLE = 10000;
@@ -74,20 +77,31 @@ function inside(at, zoom, box) {
   return at.x >= s.left && at.x <= s.left + s.width && at.y >= s.top && at.y <= s.top + s.height;
 }
 
-// Row Z5: zoomed in, the picture covers the view; where it is smaller than
-// the view it sits in the middle; not zoomed, it sits exactly where the
-// page laid it out.
+// Row Z5: how far the zoomed picture may be shifted, along each side: [x
+// least, x most, y least, y most]. Zoomed in, it may leave `room` of the
+// view empty past each of its edges, so that its corners can be brought
+// in from under a thumb; where it is smaller than the view it may stray as
+// far from the middle. The room grows with the zoom and is whole at twice
+// the size. Not zoomed, the picture sits exactly where the page laid it out.
+function reach(zoom, box, room) {
+  const along = (start, size, view) => {
+    if (zoom.scale === 1) return [0, 0];
+    const sized = size * zoom.scale;
+    const free = room * view * Math.min(1, zoom.scale - 1);
+    const middle = (view - sized) / 2 - start;
+    if (sized <= view) return [middle - free, middle + free];
+    return [view - sized - start - free, free - start];
+  };
+  const across = along(box.left, box.width, box.viewWidth);
+  return [...across, ...along(box.top, box.height, box.viewHeight)];
+}
+
 function fit(zoom, box) {
   zoom.scale = clamp(zoom.scale, 1, TOUCH.zoomMost);
-  const along = (shift, start, size, view) => {
-    if (zoom.scale === 1) return 0;
-    const sized = size * zoom.scale;
-    if (sized <= view) return (view - sized) / 2 - start;
-    // Adding 0 keeps a "minus nothing" from being told apart from nothing.
-    return clamp(shift, view - sized - start, -start) + 0;
-  };
-  zoom.x = along(zoom.x, box.left, box.width, box.viewWidth);
-  zoom.y = along(zoom.y, box.top, box.height, box.viewHeight);
+  const [left, right, up, down] = reach(zoom, box, TOUCH.room);
+  // Adding 0 keeps a "minus nothing" from being told apart from nothing.
+  zoom.x = clamp(zoom.x, left, right) + 0;
+  zoom.y = clamp(zoom.y, up, down) + 0;
 }
 
 function measure(t) {
@@ -240,10 +254,16 @@ function slide(t, e) {
     if (where < TOUCH.edge * view) return step;
     return where > (1 - TOUCH.edge) * view ? -step : 0;
   };
+  // The view slides as far as the picture's own edge and no further: the
+  // empty room past it is for the fingers to pull into view, not this.
+  const [left, right, up, down] = reach(t.zoom, e.box, 0);
+  const slid = (was, by, least, most) => {
+    if (by > 0) return Math.min(was + by, Math.max(was, most));
+    return by < 0 ? Math.max(was + by, Math.min(was, least)) : was;
+  };
   const before = { x: t.zoom.x, y: t.zoom.y };
-  t.zoom.x += pull(at.x, e.box.viewWidth);
-  t.zoom.y += pull(at.y, e.box.viewHeight);
-  fit(t.zoom, e.box);
+  t.zoom.x = slid(before.x, pull(at.x, e.box.viewWidth), left, right);
+  t.zoom.y = slid(before.y, pull(at.y, e.box.viewHeight), up, down);
   if (t.zoom.x !== before.x || t.zoom.y !== before.y) t.moveTo = at;
 }
 

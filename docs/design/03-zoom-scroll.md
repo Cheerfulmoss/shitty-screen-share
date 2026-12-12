@@ -33,7 +33,7 @@ scrolling not tried on KDE.**
 | Z2 | One finger: the pointer goes to it at once; the button goes down 50 ms later, or when the finger has moved 8 points, or when it lifts (then down and up together). |
 | Z3 | A second finger before the button is down means no press at all. A second finger after it is down lets the button up first. Two fingers never click. Either way the pointer is first put under the first finger: that is where a scroll lands. |
 | Z4 | Two fingers that change their distance by 10 points before their middle has moved 10 are zooming; otherwise they are scrolling. They are measured once a drawn frame, when both have moved, and what they moved before the choice is not made up for. The choice holds until every finger has lifted, and whatever fingers remain do nothing until then. |
-| Z5 | The zoom stays between 1 and 8, and the picture never leaves the view: zoomed in, it covers the view; not zoomed, it sits where it sat. |
+| Z5 | The zoom stays between 1 and 8. Not zoomed, the picture sits where it sat. Zoomed, it can be pulled past its own edges, leaving up to 40 percent of the view empty at a side, so that its corners can be brought further into view; that room grows with the zoom and is whole at twice the size. The view sliding by itself (Z6) stops at the picture's edge. (The room was asked for by the owner, O5; before, the zoomed picture always covered the view.) |
 | Z6 | Zoomed, with a drag held within 12 percent of an edge of the view, the view slides towards that edge at 90 percent of the view a second, and the pointer follows the finger over the moving picture. Only a drag: a tap or a still finger near an edge slides nothing. (Changed after review: R12's choice said "a finger or drag"; a still finger sliding the view turned every tap near an edge into a small drag.) |
 | Z7 | A finger the phone takes away, or whose lifting is never told, neither clicks nor leaves the button down: it is let go where it was last seen, at the latest when the next finger lands alone or the page is put away. |
 | S1 | A scroll is a fourth kind of input: the fingers' movement as signed ten-thousandths of the picture's width and height, each between -10,000 and 10,000. Anything else of that kind ends the session like any bad message. (E6, K9: one of four kinds now.) |
@@ -54,7 +54,8 @@ run on GitHub. S rows are kept by the core.
 | Movement that decides zoom or scroll | 10 points | the phone's script |
 | Greatest zoom | 8 | the phone's script |
 | Edge that slides the view; its speed | 12 percent; 0.9 views a second | the phone's script |
-| Scroll strength | 30 percent | the core's tuning place |
+| Scroll strength | 100 percent (30 was slow: O5) | the core's tuning place |
+| Room past a zoomed picture's edge | 40 percent of the view | the phone's script |
 | KDE turns up-and-down scroll round | yes | the core's tuning place |
 
 `[ASSUMED]` Two things about KDE, both read from source and neither tried:
