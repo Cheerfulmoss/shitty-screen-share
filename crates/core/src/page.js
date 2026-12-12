@@ -19,28 +19,32 @@ const picture = document.getElementById("screen");
 const whole = document.getElementById("whole");
 const part = document.getElementById("part");
 const fitMark = document.getElementById("fit");
+const againMark = document.getElementById("again");
 document.getElementById("micro").textContent = (location.host + " ").repeat(90);
 // In open mode the page's own address carries the passphrase (design 05,
 // row O8). It is kept here for the channel and taken out of the address
 // bar, where it would stay on show and be noted down.
-const passage = location.pathname === "/" ? "" : location.pathname;
+const passage = location.pathname.replace(/\/$/, "");
 if (passage) history.replaceState(null, "", "/");
 let live = false;
 let over = false;
 let triesLeft = 3;
 let channel = null;
 
-function say(text) {
+// Shows the pass with words on it; with `ended`, also the way to connect
+// again without loading the page anew.
+function say(text, ended = false) {
   says.textContent = text;
   pass.hidden = false;
   picture.hidden = true;
   fitMark.hidden = true;
+  againMark.hidden = !ended;
 }
 
 function status(code) {
   live = code === 3;
   if (code >= 10) over = true;
-  if (!live) say(SAYS[code] || "The computer sent something this page does not know");
+  if (!live) say(SAYS[code] || "The computer sent something this page does not know", over);
 }
 
 // Each picture is a blob with an address of its own, which must be given
@@ -124,11 +128,23 @@ function open() {
       triesLeft -= 1;
       setTimeout(open, 1500);
     } else {
-      say("The connection to the computer closed");
+      say("The connection to the computer closed", true);
     }
   };
 }
 open();
+
+// A session that has ended can be asked for again from here. In open mode
+// this matters: the passphrase is in this page's memory and nowhere else
+// on the phone, so loading the page anew would need it typed again.
+againMark.addEventListener("click", () => {
+  if (channel.readyState < 2) return;
+  over = false;
+  triesLeft = 3;
+  resetZoom(fingers);
+  say("Connecting to the computer");
+  open();
+});
 
 // What the fingers mean is worked out in touch.js and view.js; this only hands it what
 // happened and sends what it says. Fingers are followed over the whole
@@ -183,7 +199,7 @@ function happened(kind, event) {
 for (const kind of ["down", "move", "up", "cancel"]) {
   document.addEventListener("pointer" + kind, (event) => {
     // A touch that starts on the way-back mark is the mark's own.
-    if (kind === "down" && event.target === fitMark) return;
+    if (kind === "down" && (event.target === fitMark || event.target === againMark)) return;
     event.preventDefault();
     happened(kind, event);
   });

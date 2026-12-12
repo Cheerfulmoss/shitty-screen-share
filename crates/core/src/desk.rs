@@ -55,7 +55,7 @@ impl Desk {
     }
 
     /// A desk for open mode. There is no way to make a desk open later.
-    pub fn open() -> Desk {
+    pub fn for_open_mode() -> Desk {
         Desk { open: true, ..Desk::default() }
     }
 
@@ -130,6 +130,7 @@ impl Desk {
                 actions.extend([Action::Record(Line::Stopping), Action::Quit]);
                 actions
             }
+            (Word::Unknown, _) if self.open => vec![Action::Show(Shown::OpenWords)],
             (Word::Unknown, _) => vec![Action::Show(Shown::Words)],
         }
     }
@@ -141,11 +142,12 @@ impl Desk {
         sitting.step = Step::Approved;
         sitting.since = now;
         let (conn, peer, session) = (sitting.conn, sitting.peer, sitting.session);
+        let stage = if self.open { Stage::LetIn } else { Stage::Approved };
         vec![
             Action::Record(Line::Allowed { peer, by_phrase: self.open }),
             Action::Tell { conn, message: Outgoing::status(Status::Approved) },
             Action::OpenDesktop { session },
-            Action::Show(Shown::Stage { peer, stage: Stage::Approved }),
+            Action::Show(Shown::Stage { peer, stage }),
         ]
     }
 

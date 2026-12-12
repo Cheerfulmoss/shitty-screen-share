@@ -12,7 +12,8 @@ pub const PHRASE_WORDS: usize = 6;
 
 /// A passphrase: words joined by hyphens. It cannot be printed by
 /// accident: only `words` gives it, and that is called for the console.
-#[derive(Clone, PartialEq, Eq)]
+/// It is compared only by `is`, which takes its time evenly.
+#[derive(Clone)]
 pub struct Phrase(String);
 
 impl Phrase {
@@ -36,6 +37,8 @@ impl Phrase {
     pub fn is(&self, given: &[u8]) -> bool {
         let own = self.0.as_bytes();
         let differing = own.iter().zip(given).fold(0u8, |so_far, (a, b)| so_far | (a ^ b));
+        // The lengths are compared too: what is paired above stops at the
+        // shorter of the two.
         own.len() == given.len() && differing == 0
     }
 

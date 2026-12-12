@@ -9,7 +9,7 @@ use sss_core::desk::Desk;
 use sss_core::phrase::{PHRASE_WORDS, Phrase};
 use sss_core::record::Line;
 use sss_core::request::{Bad, Request, https_redirect, read, refusal, refusal_unread};
-use sss_core::signal::{Action, Event, Shown};
+use sss_core::signal::{Action, Event, Shown, Stage};
 
 const HOST: &str = "192.168.20.180:8443";
 
@@ -129,12 +129,15 @@ fn nothing_is_answered_without_the_passphrase() {
 // BREAK: open mode waits for `allow`, or an ordinary desk does not.
 #[test]
 fn at_an_open_desk_a_phone_is_approved_at_once() {
-    let mut desk = Desk::open();
+    let mut desk = Desk::for_open_mode();
     let asked = desk.handle(Event::Ask { conn: PHONE, peer: peer(198) }, at(1));
     assert_eq!(statuses(&asked), [(PHONE, vec![2, 1]), (PHONE, vec![2, 2])]);
     let allowed = Line::Allowed { peer: peer(198), by_phrase: true };
     assert!(asked.contains(&Action::Record(allowed)), "{asked:?}");
     assert!(!asked.iter().any(|action| matches!(action, Action::Show(Shown::Question(_)))));
+    let let_in = Shown::Stage { peer: peer(198), stage: Stage::LetIn };
+    assert!(asked.contains(&Action::Show(let_in)), "{asked:?}");
+    assert_eq!(desk.handle(Event::Typed(Word::Unknown), at(1)), [Action::Show(Shown::OpenWords)]);
     let session = session_of(&asked);
     let live = desk.handle(Event::DesktopOpened { session }, at(1));
     assert_eq!(statuses(&live), [(PHONE, vec![2, 3])]);

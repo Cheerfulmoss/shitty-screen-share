@@ -64,7 +64,13 @@
     color: var(--ink); background: var(--foil);
     clip-path: polygon(0 .6rem, .6rem 0, 100% 0, 100% calc(100% - .6rem),
       calc(100% - .6rem) 100%, 0 100%); }
-  #fit:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #fit:focus-visible, #again:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  /* On the pass once a session has ended: the same foil tab, in the flow. */
+  #again { align-self: flex-start; margin-top: 1.1rem; border: 0;
+    padding: .55rem 1.1rem .55rem .9rem; font: inherit; font-weight: 700;
+    color: var(--ink); background: var(--foil);
+    clip-path: polygon(0 .6rem, .6rem 0, 100% 0, 100% calc(100% - .6rem),
+      calc(100% - .6rem) 100%, 0 100%); }
   [hidden] { display: none !important; }
   @media (prefers-reduced-motion: reduce) { body { animation: none; } }
 </style>
@@ -73,6 +79,7 @@
 <main id="pass">
   <div id="micro" aria-hidden="true"></div>
   <p id="says" role="status">Connecting to the computer</p>
+  <button id="again" type="button" hidden>Connect again</button>
 </main>
 <div id="screen" hidden>
   <img id="whole" alt="The computer's screen" draggable="false">

@@ -19,12 +19,12 @@ use crate::portal::{Failure, Portal, Sharing};
 /// The KDE desktop, reached through its portal.
 pub struct KdeDesktop {
     portal: Arc<Portal>,
-    kept: Kept,
+    kept: KeptShare,
 }
 
 /// Whether the share KDE grants is kept from one phone's session to the
 /// next (open mode: design 05, row O7), and if so, where that stands.
-enum Kept {
+enum KeptShare {
     /// Not kept: KDE is asked for every session (row K2).
     Never,
     /// To be kept, once KDE has been asked the one time.
@@ -42,7 +42,7 @@ impl KdeDesktop {
     pub fn reach(keep: bool) -> Result<KdeDesktop, Failure> {
         let portal = Portal::reach()?;
         portal.offered()?;
-        let kept = if keep { Kept::NotYetAsked } else { Kept::Never };
+        let kept = if keep { KeptShare::NotYetAsked } else { KeptShare::Never };
         Ok(KdeDesktop { portal, kept })
     }
 
@@ -61,23 +61,23 @@ impl KdeDesktop {
     fn share(&mut self, withdrawal: &Withdrawal) -> Result<(Arc<Sharing>, OwnedFd), Declined> {
         let gone = "the screen share this program started with has ended; start it again";
         match &self.kept {
-            Kept::Never => {
+            KeptShare::Never => {
                 self.ask(withdrawal).map(|(sharing, handle)| (Arc::new(sharing), handle))
             }
-            Kept::NotYetAsked => {
+            KeptShare::NotYetAsked => {
                 let (sharing, handle) = self.ask(withdrawal)?;
                 let sharing = Arc::new(sharing);
-                self.kept = Kept::Share(sharing.clone());
+                self.kept = KeptShare::Share(sharing.clone());
                 Ok((sharing, handle))
             }
-            Kept::Share(sharing) => match sharing.frames_again() {
+            KeptShare::Share(sharing) => match sharing.frames_again() {
                 Ok(handle) => Ok((sharing.clone(), handle)),
                 Err(why) => {
-                    self.kept = Kept::Gone;
+                    self.kept = KeptShare::Gone;
                     Err(Declined(format!("{gone} ({why})")))
                 }
             },
-            Kept::Gone => Err(Declined(gone.into())),
+            KeptShare::Gone => Err(Declined(gone.into())),
         }
     }
 }
@@ -90,7 +90,7 @@ impl Desktop for KdeDesktop {
         let frames = Frames::watch(handle, sharing.screen().stream);
         let (over, wanted) = (Over::default(), Wanted::new());
         let began = Instant::now();
-        let kept = !matches!(self.kept, Kept::Never);
+        let kept = !matches!(self.kept, KeptShare::Never);
         let screen = KdeScreen { frames, over: over.clone(), wanted: wanted.clone(), began };
         let hands = KdeHands { sharing, kept, over, wanted, scroll_owed: ScrollOwed::new() };
         Ok(Opened { screen: Box::new(screen), hands: Box::new(hands) })
@@ -180,6 +180,13 @@ impl Hands for KdeHands {
     /// way do not each wait for a desktop that has stopped answering.
     fn apply(&mut self, input: PassedInput) -> Result<(), String> {
         if self.over.is_set() {
+            // The button is still let up, if that is what is asked: where
+            // the share is kept, nothing else would let it up (rows K4,
+            // O7). Whether the desktop took it is not asked: the session
+            // is over either way.
+            if matches!(input.event(), InputEvent::Release(_)) {
+                let _ = self.sharing.left_button(false);
+            }
             return Ok(());
         }
         let (point, button) = match input.event() {

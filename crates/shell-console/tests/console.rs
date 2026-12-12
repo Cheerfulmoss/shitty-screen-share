@@ -57,15 +57,19 @@ fn each_stage_has_its_own_words() {
         Ending::BadMessage,
         Ending::Quit,
     ];
-    let mut stages = vec![Stage::Approved, Stage::Live];
+    let mut stages = vec![Stage::Approved, Stage::LetIn, Stage::Live];
     stages.extend(endings.map(Stage::Ended));
     let mut said: Vec<String> =
         stages.iter().map(|&stage| wording(Shown::Stage { peer: peer(), stage })).collect();
     assert!(said.iter().all(|text| text.starts_with("192.168.20.198: ")));
-    assert!(said[1].contains("LIVE") && said[1].contains("stop"));
+    assert!(said[2].contains("LIVE") && said[2].contains("stop"));
+    // Open mode's own words: nothing is left to answer, and nothing to
+    // allow or deny.
+    assert!(said[1].contains("passphrase") && !said[1].contains("answer"), "{}", said[1]);
+    assert_eq!(wording(Shown::OpenWords), "Words: stop, quit.");
     said.sort();
     said.dedup();
-    assert_eq!(said.len(), 10);
+    assert_eq!(said.len(), 11);
 }
 
 // Row B2: typed lines reach the desk as words, in order. Law L3: when the

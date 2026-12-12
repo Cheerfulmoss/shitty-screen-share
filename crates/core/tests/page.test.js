@@ -16,18 +16,21 @@ const SCRIPT = read("view.js") + read("touch.js") + read("page.js");
 function browser(pathname = "/") {
   const heard = {};
   const listen = (kind, heed) => (heard[kind] = heed);
-  const start = { screen: true, part: true, fit: true };
+  const start = { screen: true, part: true, fit: true, again: true };
   const made = (id) => {
     const box = { left: 0, top: 285, width: 400, height: 229 };
     const hidden = start[id] === true;
     const style = {};
     const measured = () => box;
-    const looks = { id, hidden, style, clientLeft: 2 };
-    return { ...looks, addEventListener: listen, getBoundingClientRect: measured };
+    const own = {};
+    const looks = { id, hidden, style, clientLeft: 2, heard: own };
+    const hears = (kind, heed) => (own[kind] = heed);
+    return { ...looks, addEventListener: hears, getBoundingClientRect: measured };
   };
-  const names = ["pass", "says", "screen", "whole", "part", "fit", "micro"];
+  const names = ["pass", "says", "screen", "whole", "part", "fit", "again", "micro"];
   const parts = Object.fromEntries(names.map((id) => [id, made(id)]));
   const b = { parts, heard, sent: [], given: [], back: [], frames: [], replaced: [], now: 0 };
+  b.channels = [];
   const world = {
     document: { getElementById: (id) => parts[id], addEventListener: listen, hidden: false },
     location: { host: "computer:8443", pathname },
@@ -36,6 +39,7 @@ function browser(pathname = "/") {
     WebSocket: function (address) {
       Object.assign(this, { address, readyState: 1, send: (bytes) => b.sent.push(bytes) });
       b.channel = this;
+      b.channels.push(this);
     },
     URL: {
       createObjectURL: () => b.given[b.given.push("blob:" + b.given.length) - 1],
@@ -103,6 +107,38 @@ const cases = {
     assert.equal(b.channel.address, under);
     assert.deepEqual(b.replaced, [[null, "", "/"]]);
     assert.deepEqual(browser().replaced, []);
+    assert.equal(browser().channel.address, "wss://computer:8443/channel");
+    // An address typed with a stroke at its end is the same address.
+    const stroked = browser("/apple-river-stone/").channel.address;
+    assert.equal(stroked, "wss://computer:8443/apple-river-stone/channel");
+  },
+
+  // A session that has ended can be asked for again without loading the
+  // page anew, which in open mode would need the passphrase typed again:
+  // the way to do so shows only then, and opens the channel where it was.
+  an_ended_session_can_be_asked_for_again() {
+    const b = browser("/apple-river-stone-cloud-green-seven");
+    b.told(2, 3);
+    b.picture(0, 0, 10000, 10000);
+    b.parts.whole.onload();
+    assert.equal(b.parts.again.hidden, true);
+    b.told(2, 14);
+    assert.deepEqual([b.parts.again.hidden, b.parts.screen.hidden], [false, true]);
+    // Not while the old channel is still open; once it has closed, yes.
+    b.parts.again.heard.click();
+    assert.equal(b.channels.length, 1);
+    b.channel.readyState = 3;
+    b.channel.onclose();
+    b.parts.again.heard.click();
+    assert.equal(b.channels.length, 2);
+    assert.equal(b.channel.address, b.channels[0].address);
+    const says = b.parts.says.textContent;
+    assert.deepEqual([b.parts.again.hidden, says], [true, "Connecting to the computer"]);
+    // And a channel that closed by itself offers the same.
+    const c = browser();
+    c.told(2, 1);
+    c.channel.onclose();
+    assert.equal(c.parts.again.hidden, false);
   },
 
   // What the fingers mean is sent as bytes: the kind, then each number as

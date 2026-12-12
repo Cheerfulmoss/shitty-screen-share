@@ -116,7 +116,7 @@ pub fn run(mut parts: Parts) -> io::Result<()> {
     };
     running.greet(parts.phrase.as_ref())?;
     feed(&inbox, parts.typed, parts.tick_every);
-    let desk = if parts.phrase.is_some() { Desk::open() } else { Desk::new() };
+    let desk = if parts.phrase.is_some() { Desk::for_open_mode() } else { Desk::new() };
     running.serve(desk, &inbox, &*parts.clock)
 }
 

@@ -55,15 +55,22 @@ pub enum Action {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shown {
     Question(LanPeer),
-    Stage { peer: LanPeer, stage: Stage },
+    Stage {
+        peer: LanPeer,
+        stage: Stage,
+    },
     NothingAsking,
     NothingToStop,
     Words,
+    /// The words there are in open mode, where nothing is allowed or denied.
+    OpenWords,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
     Approved,
+    /// Open mode: let in by its passphrase, with nothing left to answer.
+    LetIn,
     Live,
     Ended(Ending),
 }

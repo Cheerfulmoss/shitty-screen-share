@@ -14,12 +14,14 @@ pub fn wording(shown: Shown) -> String {
         Shown::NothingAsking => "Nothing is asking.".to_owned(),
         Shown::NothingToStop => "There is no session to stop.".to_owned(),
         Shown::Words => "Words: allow, deny, stop, quit.".to_owned(),
+        Shown::OpenWords => "Words: stop, quit.".to_owned(),
     }
 }
 
 fn stage_words(stage: Stage) -> &'static str {
     match stage {
         Stage::Approved => "approved. Now answer the screen-sharing question on this computer.",
+        Stage::LetIn => "let in by its passphrase (open mode).",
         Stage::Live => "LIVE. It can see this screen and use the pointer. Type stop to end it.",
         Stage::Ended(Ending::Denied) => "denied.",
         Stage::Ended(Ending::NoAnswer) => "ended. Nobody answered in time.",

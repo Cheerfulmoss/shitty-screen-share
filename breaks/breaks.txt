@@ -1741,7 +1741,7 @@ put: phrase: opening.phrase.filter(|_| false),
 test: sss-shell-net door in_open_mode_nothing_is_said_without_the_passphrase
 
 file: crates/app/src/lib.rs
-find: let desk = if parts.phrase.is_some() { Desk::open() } else { Desk::new() };
+find: let desk = if parts.phrase.is_some() { Desk::for_open_mode() } else { Desk::new() };
 put: let desk = Desk::new();
 test: shitty-screen-share open in_open_mode_the_passphrase_lets_a_phone_in_and_nothing_else_does
 
@@ -1779,3 +1779,40 @@ file: crates/shell-net/src/conn.rs
 find: let answer = request::refusal_unread(why, shared.phrase.is_some());
 put: let answer = request::refusal(why);
 test: sss-shell-net door in_open_mode_nothing_is_said_without_the_passphrase
+
+# --- After the code review of design 05.
+
+file: crates/core/src/page.js
+find: const passage = location.pathname.replace(/\/$/, "");
+put: const passage = location.pathname;
+test: sss-core touch_js the_passphrase_goes_to_the_channel_and_out_of_the_address
+
+file: crates/core/src/page.js
+find: if (channel.readyState < 2) return;
+put: if (channel.readyState > 9) return;
+test: sss-core touch_js an_ended_session_can_be_asked_for_again
+
+file: crates/core/src/page.js
+find: againMark.hidden = !ended;
+put: againMark.hidden = true;
+test: sss-core touch_js an_ended_session_can_be_asked_for_again
+
+file: crates/core/src/page.js
+find: over = false;<NL>  triesLeft = 3;
+put: triesLeft = 3;
+test: sss-core touch_js an_ended_session_can_be_asked_for_again
+
+file: crates/core/src/desk.rs
+find: let stage = if self.open { Stage::LetIn } else { Stage::Approved };
+put: let stage = Stage::Approved;
+test: sss-core open at_an_open_desk_a_phone_is_approved_at_once
+
+file: crates/core/src/desk.rs
+find: (Word::Unknown, _) if self.open => vec![Action::Show(Shown::OpenWords)],
+put: (Word::Unknown, _) if false => vec![Action::Show(Shown::OpenWords)],
+test: sss-core open at_an_open_desk_a_phone_is_approved_at_once
+
+file: crates/shell-console/src/wording.rs
+find: Stage::LetIn => "let in by its passphrase (open mode).",
+put: Stage::LetIn => "approved. Now answer the screen-sharing question on this computer.",
+test: sss-shell-console console each_stage_has_its_own_words
