@@ -3,11 +3,13 @@
 use std::net::Ipv4Addr;
 
 use sss_core::console::Word;
-use sss_core::frame::{BadFrame, Frame, Jpeg, Layout, fit_within};
+use sss_core::frame::{BadFrame, Frame, Jpeg, Layout, Part, fit_within};
 use sss_core::newest::Newest;
 use sss_core::peer::{LanPeer, Net};
 use sss_core::record::{Ending, Line, stamp};
 use sss_core::turns::Turns;
+
+const WHOLE: Part = Part::WHOLE;
 
 // Row F1: a frame is refused unless its bytes match its size.
 // BREAK: the length check is dropped.
@@ -269,7 +271,7 @@ fn only_a_yes_with_the_pointer_and_one_sized_screen_is_usable() {
 fn a_frame_is_shrunk_as_it_is_cut_out_of_rows() {
     let row = |n: u8| [n, n, n, 255, n + 1, n + 1, n + 1, 255, 9, 9, 9, 9];
     let rows = [row(10), row(20), row(30), row(40)].concat();
-    let small = Frame::shrunk_from_rows((2, 4), Layout::Bgrx, 12, &rows, 2).unwrap();
+    let small = Frame::cut_from_rows((2, 4), Layout::Bgrx, 12, &rows, WHOLE, 2).unwrap();
     assert_eq!((small.width(), small.height()), (1, 2));
     assert_eq!(small.pixels(), [10, 10, 10, 255, 30, 30, 30, 255]);
 }
@@ -287,8 +289,14 @@ fn shrinking_while_cutting_equals_cutting_then_shrinking() {
             rows.chunks(row_length).flat_map(|row| &row[..in_row]).copied().collect();
         let whole = Frame::new(width, height, Layout::Rgbx, by_hand).unwrap();
         for longest in 1..=10 {
-            let at_once =
-                Frame::shrunk_from_rows((width, height), Layout::Rgbx, row_length, &rows, longest);
+            let at_once = Frame::cut_from_rows(
+                (width, height),
+                Layout::Rgbx,
+                row_length,
+                &rows,
+                WHOLE,
+                longest,
+            );
             assert_eq!(
                 at_once.as_ref(),
                 Ok(&*whole.shrunk_to(longest)),
@@ -296,7 +304,7 @@ fn shrinking_while_cutting_equals_cutting_then_shrinking() {
             );
         }
     }
-    let too_few = Frame::shrunk_from_rows((2, 2), Layout::Bgrx, 12, &[0; 19], 1);
+    let too_few = Frame::cut_from_rows((2, 2), Layout::Bgrx, 12, &[0; 19], WHOLE, 1);
     assert_eq!(too_few, Err(BadFrame::RowsTooShort));
 }
 

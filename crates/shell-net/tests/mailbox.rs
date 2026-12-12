@@ -45,7 +45,15 @@ fn every_status_waits_but_only_the_newest_picture() {
         mailbox.put(message);
     }
     let waiting: Vec<Vec<u8>> = mailbox.take_all().iter().map(|m| m.bytes().to_vec()).collect();
-    assert_eq!(waiting, [vec![2, 1], vec![2, 2], vec![2, 3], vec![1, 0xFF, 0xD8, 3]]);
+    assert_eq!(
+        waiting,
+        [
+            vec![2, 1],
+            vec![2, 2],
+            vec![2, 3],
+            vec![1, 0, 0, 0, 0, 0x27, 0x10, 0x27, 0x10, 0xFF, 0xD8, 3]
+        ]
+    );
     assert!(mailbox.take_all().is_empty());
 }
 

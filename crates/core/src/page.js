@@ -16,12 +16,12 @@ const SAYS = {
 const pass = document.getElementById("pass");
 const says = document.getElementById("says");
 const picture = document.getElementById("screen");
+const whole = document.getElementById("whole");
+const part = document.getElementById("part");
 const fitMark = document.getElementById("fit");
 document.getElementById("micro").textContent = (location.host + " ").repeat(90);
 let live = false;
 let over = false;
-let shownUrl = null;
-let loadingUrl = null;
 let triesLeft = 3;
 let channel = null;
 
@@ -40,25 +40,60 @@ function status(code) {
 
 // Each picture is a blob with an address of its own, which must be given
 // back or the phone keeps every picture it was ever sent. Two are held at
-// most: the one on show and the one still loading.
-function show(jpeg) {
-  if (loadingUrl) URL.revokeObjectURL(loadingUrl);
-  loadingUrl = URL.createObjectURL(new Blob([jpeg], { type: "image/jpeg" }));
-  picture.src = loadingUrl;
+// most for each of the two pictures: the one on show and the one loading.
+// Gives the way to paint a picture; `shown` is told what was painted.
+function painter(image, shown) {
+  let shownUrl = null;
+  let loading = null;
+  image.onload = () => {
+    if (shownUrl) URL.revokeObjectURL(shownUrl);
+    shownUrl = loading.url;
+    shown(loading);
+    loading = null;
+  };
+  image.onerror = () => {
+    if (loading) URL.revokeObjectURL(loading.url);
+    loading = null;
+  };
+  return (jpeg, edges, count) => {
+    if (loading) URL.revokeObjectURL(loading.url);
+    const url = URL.createObjectURL(new Blob([jpeg], { type: "image/jpeg" }));
+    loading = { url, edges, count };
+    image.src = url;
+  };
 }
-picture.onload = () => {
-  if (shownUrl) URL.revokeObjectURL(shownUrl);
-  shownUrl = loadingUrl;
-  loadingUrl = null;
+
+// Design 04, row V7. A picture of the whole screen is the picture; a part
+// is laid over it, where its edges say. A whole picture takes the part
+// away, unless the part came after it and was only quicker to load.
+let pictures = 0;
+let partCount = 0;
+const paintWhole = painter(whole, ({ count }) => {
+  if (count > partCount) part.hidden = true;
   if (live) {
     pass.hidden = true;
     picture.hidden = false;
   }
-};
-picture.onerror = () => {
-  if (loadingUrl) URL.revokeObjectURL(loadingUrl);
-  loadingUrl = null;
-};
+});
+const paintPart = painter(part, ({ edges, count }) => {
+  const [left, top, right, bottom] = edges;
+  part.style.left = left / 100 + "%";
+  part.style.top = top / 100 + "%";
+  part.style.width = (right - left) / 100 + "%";
+  part.style.height = (bottom - top) / 100 + "%";
+  part.hidden = false;
+  partCount = count;
+});
+
+// A picture comes as its four edges, in ten-thousandths of the screen, and
+// then the JPEG.
+function show(bytes) {
+  const numbers = new DataView(bytes.buffer, bytes.byteOffset, 8);
+  const edges = [0, 2, 4, 6].map((at) => numbers.getUint16(at));
+  pictures += 1;
+  const isWhole = String(edges) === "0,0,10000,10000";
+  (isWhole ? paintWhole : paintPart)(bytes.subarray(8), edges, pictures);
+}
 
 // The browser may have used up this phone's places at the computer's door
 // with requests of its own, so a channel that closes before the computer
@@ -86,7 +121,7 @@ function open() {
 }
 open();
 
-// What the fingers mean is worked out in touch.js; this only hands it what
+// What the fingers mean is worked out in touch.js and view.js; this only hands it what
 // happened and sends what it says. Fingers are followed over the whole
 // page, so that the second finger of a pinch may land beside the picture.
 const fingers = newTouch();
@@ -122,11 +157,10 @@ function happened(kind, event) {
     now: performance.now(),
     box: box(),
   };
-  for (const [sort, a, b] of touch(fingers, what)) {
-    const message = new DataView(new ArrayBuffer(5));
+  for (const [sort, ...numbers] of touch(fingers, what)) {
+    const message = new DataView(new ArrayBuffer(1 + 2 * numbers.length));
     message.setUint8(0, sort);
-    message.setInt16(1, a);
-    message.setInt16(3, b);
+    numbers.forEach((number, nth) => message.setInt16(1 + 2 * nth, number));
     if (usable) channel.send(message.buffer);
   }
   const { x, y, scale } = fingers.zoom;

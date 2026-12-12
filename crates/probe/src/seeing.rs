@@ -4,7 +4,7 @@
 use std::thread;
 use std::time::{Duration, Instant};
 
-use sss_core::frame::Frame;
+use sss_core::frame::{Frame, Part};
 use sss_core::tuning::JPEG_QUALITY;
 use sss_shell_desktop::frames::{Ended, Frames};
 use sss_shell_desktop::portal::{Failure, Sharing};
@@ -35,8 +35,8 @@ pub fn watch(report: &mut Report, sharing: &mut Sharing, size: &str) -> Option<W
         report.skip("P5", "there is no frame to turn into a JPEG");
         return None;
     };
-    let frames = Frames::watch(handle, sharing.screen().stream, u32::MAX);
-    let first = match frames.next(FRAME_WAIT) {
+    let frames = Frames::watch(handle, sharing.screen().stream);
+    let first = match frames.next(FRAME_WAIT, Part::WHOLE, u32::MAX) {
         Ok(Some(frame)) => frame,
         Ok(None) | Err(Ended) => {
             let standing = frames.standing();
@@ -69,7 +69,7 @@ fn count_frames(report: &mut Report, frames: &Frames, size: (u32, u32)) {
     let began = Instant::now();
     let (mut got, mut wrong_size) = (0u32, 0u32);
     while got < FRAMES_WANTED {
-        match frames.next(FRAME_WAIT) {
+        match frames.next(FRAME_WAIT, Part::WHOLE, u32::MAX) {
             Ok(Some(frame)) => {
                 got += 1;
                 wrong_size += u32::from((frame.width(), frame.height()) != size);
@@ -96,8 +96,8 @@ pub fn after_close(report: &mut Report, watched: Option<Watched>, closed: Result
     // Frames already on their way when the session closed may still land.
     // They are let in and thrown away; any frame after that is one too many.
     thread::sleep(SETTLE_AFTER_CLOSE);
-    let _: Result<Option<Frame>, Ended> = frames.next(Duration::ZERO);
-    let late = frames.next(QUIET_AFTER_CLOSE);
+    let _: Result<Option<Frame>, Ended> = frames.next(Duration::ZERO, Part::WHOLE, u32::MAX);
+    let late = frames.next(QUIET_AFTER_CLOSE, Part::WHOLE, u32::MAX);
     let standing = frames.standing();
     match (closed, late) {
         (Err(why), _) => report.fail("P7", &format!("{why} ({standing})")),

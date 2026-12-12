@@ -447,3 +447,18 @@ the owner's version. Asked for: a stronger scroll; room past the picture's edges
 zoomed, so its corners can be brought further into view; a sharper picture when
 zoomed. The owner calls the clash between sliding the zoomed view and scrolling
 sideways annoying but probably unavoidable; nothing is changed for it now.
+
+## O6. The owner asks for an "open" mode
+When: 2026-12-12, 21:42. Not yet ruled into a design; nothing is built on it.
+
+The owner, in their words: "Also also! I'd like to maybe have an "open" mode (which is
+obviously less secure, so you can only turn it on at startup not halfway through or
+anything) which has a passphrase (a sequence of english words) to connect. It only
+talks over https and if any client sends the wrong phrase (or no phrase) they are
+refused immediately, no matter what stage they made it into the program (in an effort
+to prevent "lower down" vulnerabilities affected us higher up, if that makes sense)"
+
+Reading (lead): this changes law L1, which today has the program answer nothing from
+outside the home network. A law changes only by the owner's ruling on a written
+design, so this gets a design of its own (05) with questions for the owner before
+anything is built. It waits behind design 04.

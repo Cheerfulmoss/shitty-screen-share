@@ -35,12 +35,29 @@ fn a_whole_session_from_request_to_stop() {
     assert_eq!(read_frame(&mut phone), (2, vec![2, 3]));
     program.shown.wait_for("LIVE");
 
+    // Design 04, row V3: each picture says which part of the screen it is,
+    // here the whole, and then is a JPEG.
     let untouched = settled_picture(&mut phone);
-    assert_eq!(untouched[..2], [0xFF, 0xD8]);
+    assert_eq!(untouched[..10], [0, 0, 0, 0, 0x27, 0x10, 0x27, 0x10, 0xFF, 0xD8]);
+    // Asked for the middle half across, the screen sends that part and
+    // says so; asked for the whole again, it sends the whole as before.
+    let middle = [0x09, 0xC4, 0, 0, 0x1D, 0x4C, 0x27, 0x10];
+    send_message(&mut phone, &[&[5][..], &middle].concat());
+    let give_up = Instant::now() + Duration::from_secs(8);
+    let mut part = next_picture(&mut phone);
+    while part[..8] != middle {
+        assert!(Instant::now() < give_up, "the part asked for never came");
+        part = next_picture(&mut phone);
+    }
+    assert_eq!(part[8..10], [0xFF, 0xD8]);
+    send_message(&mut phone, &[5, 0, 0, 0, 0, 0x27, 0x10, 0x27, 0x10]);
+    while part != untouched {
+        assert!(Instant::now() < give_up, "the whole screen never came back");
+        part = next_picture(&mut phone);
+    }
     // Press at a quarter across and three quarters down: the dot moves and
     // turns green, so the picture changes and then settles again.
     send_message(&mut phone, &[2, 0x09, 0xC4, 0x1D, 0x4C]);
-    let give_up = Instant::now() + Duration::from_secs(8);
     let mut pressed = next_picture(&mut phone);
     while pressed == untouched {
         assert!(Instant::now() < give_up, "the press never showed on the screen");

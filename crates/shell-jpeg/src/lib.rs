@@ -14,5 +14,5 @@ pub fn encode(frame: &Frame, quality: u8) -> Option<Jpeg> {
     let mut bytes = Vec::new();
     let encoder = Encoder::new(&mut bytes, quality);
     encoder.encode(frame.pixels(), frame.width() as u16, frame.height() as u16, colour).ok()?;
-    Jpeg::new(bytes)
+    Jpeg::of(frame.part(), bytes)
 }

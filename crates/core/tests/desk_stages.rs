@@ -72,12 +72,14 @@ fn input_before_live_is_dropped_and_counted() {
     assert_eq!(desk.handle(Event::FromPhone { conn: PHONE, bytes: vec![9] }, at(1)), []);
     let scroll = vec![4, 0, 9, 0, 9];
     assert_eq!(desk.handle(Event::FromPhone { conn: PHONE, bytes: scroll }, at(1)), []);
+    let show = vec![5, 0, 0, 0, 0, 0x27, 0x10, 0x27, 0x10];
+    assert_eq!(desk.handle(Event::FromPhone { conn: PHONE, bytes: show }, at(1)), []);
     desk.handle(Event::DesktopOpened { session }, at(1));
     let actions = desk.handle(Event::Typed(Word::Stop), at(2));
     let line = Line::Ended {
         peer: peer(198),
         why: Ending::StoppedOnComputer,
-        early_inputs: 4,
+        early_inputs: 5,
         dropped_inputs: 0,
     };
     assert!(actions.contains(&Action::Record(line)), "{actions:?}");

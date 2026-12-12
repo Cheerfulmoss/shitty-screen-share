@@ -2,11 +2,11 @@
 //! then gives frames and takes input. The KDE shell implements this for
 //! real; the practice desktop implements it for trying things out.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use crate::desk::PassedInput;
-use crate::frame::Frame;
+use crate::frame::{Frame, Part};
 
 /// The desktop said no, or could not be asked. The text is for the console.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,6 +36,53 @@ impl Withdrawal {
 
     pub fn is_withdrawn(&self) -> bool {
         self.0.load(Ordering::SeqCst)
+    }
+}
+
+/// Which part of the screen the phone has asked to be shown (design 04).
+/// The hands, which are told, and the screen, which cuts the frames, each
+/// hold a copy.
+#[derive(Debug, Clone)]
+pub struct Wanted(Arc<Mutex<Part>>);
+
+impl Wanted {
+    /// The whole screen, until told otherwise.
+    pub fn new() -> Wanted {
+        Wanted(Arc::new(Mutex::new(Part::WHOLE)))
+    }
+
+    /// Mutates: from now on this part is asked for.
+    pub fn set(&self, part: Part) {
+        *self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = part;
+    }
+
+    pub fn get(&self) -> Part {
+        *self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+}
+
+impl Default for Wanted {
+    fn default() -> Wanted {
+        Wanted::new()
+    }
+}
+
+/// What a screen last gave: of which frame, counted as they came, and
+/// which part of it. A picture is due when a frame has come that was not
+/// given, or another part is wanted than was given, even of the same
+/// frame: a screen that is not changing sends no new one (row V5).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Given(Option<(u64, Part)>);
+
+impl Given {
+    /// Whether `part` of the newest of `came` frames is still to give.
+    /// Mutates: if so, it now counts as given.
+    pub fn due(&mut self, came: u64, part: Part) -> bool {
+        let due = came > 0 && self.0 != Some((came, part));
+        if due {
+            self.0 = Some((came, part));
+        }
+        due
     }
 }
 

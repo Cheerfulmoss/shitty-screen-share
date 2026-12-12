@@ -32,19 +32,20 @@ fn case(name: &str) {
 fn every_case_is_run() {
     let Some(names) = node("--names") else { return };
     let here = include_str!("touch_js.rs");
-    assert_eq!(names.lines().count(), 17);
+    assert_eq!(names.lines().count(), 19);
     for name in names.lines() {
         assert!(here.contains(&format!("fn {name}() {{\n    case(\"{name}\");")), "{name}");
     }
 }
 
-// The script that is served is the fingers' file, then the page's.
+// The script that is served is the view's file, the fingers', then the page's.
 #[test]
 fn the_served_script_holds_the_fingers_and_then_the_page() {
     let script = sss_core::page::SCRIPT;
+    let view = script.find("function inView(zoom, box) {").expect("the view is not served");
     let fingers = script.find("function touch(t, e) {").expect("the fingers are not served");
     let page = script.find("function happened(kind, event) {").expect("the page is not served");
-    assert!(fingers < page);
+    assert!(view < fingers && fingers < page);
 }
 
 #[test]
@@ -128,6 +129,16 @@ fn a_finger_beside_the_picture_does_nothing() {
 }
 
 #[test]
-fn the_two_files_make_one_script() {
-    case("the_two_files_make_one_script");
+fn the_files_make_one_script() {
+    case("the_files_make_one_script");
+}
+
+#[test]
+fn the_part_in_view_is_what_shows_and_a_little_more() {
+    case("the_part_in_view_is_what_shows_and_a_little_more");
+}
+
+#[test]
+fn the_part_in_view_is_asked_for_when_it_changes() {
+    case("the_part_in_view_is_asked_for_when_it_changes");
 }

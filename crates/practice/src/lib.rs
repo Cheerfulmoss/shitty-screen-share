@@ -6,8 +6,9 @@ use std::sync::{Arc, Mutex};
 
 use sss_core::desk::PassedInput;
 use sss_core::desktop::{Declined, Desktop, Hands, Opened, Screen, ScreenOver, Withdrawal};
-use sss_core::frame::{Frame, Layout};
+use sss_core::frame::{Frame, Layout, Part};
 use sss_core::input::{InputEvent, ScrollOwed};
+use sss_core::tuning::FRAME_LONGEST_SIDE;
 
 /// The test card's size in pixels.
 pub const WIDTH: u32 = 960;
@@ -25,6 +26,8 @@ pub struct Dot {
     pub scrolled: (i32, i32),
     /// What is left of the scrolls so far, less than one pixel each way.
     pub owed: ScrollOwed,
+    /// Which part of the card the phone has asked to be shown.
+    pub showing: Option<Part>,
 }
 
 #[derive(Debug, Default)]
@@ -46,8 +49,8 @@ struct PracticeScreen(Shared);
 
 impl Screen for PracticeScreen {
     fn next_frame(&mut self) -> Result<Frame, ScreenOver> {
-        let dot = self.0.lock().ok().and_then(|shared| *shared);
-        dot.map(draw).ok_or(ScreenOver(None))
+        let dot = self.0.lock().ok().and_then(|shared| *shared).ok_or(ScreenOver(None))?;
+        Ok(shown(dot))
     }
 }
 
@@ -81,8 +84,20 @@ pub fn moved(dot: Dot, event: InputEvent) -> Dot {
             let scrolled = (dot.scrolled.0 + across, dot.scrolled.1 + down);
             return Dot { scrolled, owed, ..dot };
         }
+        InputEvent::Show(part) => return Dot { showing: Some(part), ..dot },
     };
     Dot { x: point.x.of(WIDTH), y: point.y.of(HEIGHT), down, ..dot }
+}
+
+/// What the practice screen gives: the card, or the part of it asked for.
+/// Pure. The card has no more pixels than it has, so a part is no sharper
+/// than the whole; it is cut all the same, as a real screen's would be.
+pub fn shown(dot: Dot) -> Frame {
+    let card = draw(dot);
+    match dot.showing {
+        Some(part) => card.cut(part, FRAME_LONGEST_SIDE),
+        None => card,
+    }
 }
 
 /// The test card with the dot on it. Pure. A grid every 60 pixels, a white

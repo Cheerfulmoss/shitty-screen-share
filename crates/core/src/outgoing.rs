@@ -50,8 +50,12 @@ impl Outgoing {
     }
 
     pub(crate) fn picture(jpeg: &Jpeg) -> Outgoing {
-        let mut bytes = Vec::with_capacity(jpeg.bytes().len() + 1);
+        // Row V3: the kind, the four edges of the part shown, the picture.
+        let mut bytes = Vec::with_capacity(jpeg.bytes().len() + 9);
         bytes.push(KIND_PICTURE);
+        for edge in jpeg.part().edges() {
+            bytes.extend_from_slice(&edge.to_be_bytes());
+        }
         bytes.extend_from_slice(jpeg.bytes());
         Outgoing { bytes }
     }

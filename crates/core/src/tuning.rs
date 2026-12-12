@@ -64,6 +64,14 @@ pub const FRAMES_PER_SECOND: u32 = 15;
 /// JPEG quality, 1 to 100. Size against sharpness.
 pub const JPEG_QUALITY: u8 = 70;
 
+/// The least a part of the screen may measure each way, in ten-thousandths
+/// of the screen (row V1). The phone's greatest zoom shows an eighth.
+pub const PART_SMALLEST: u16 = 100;
+
+/// How often the screen looks whether the phone asks for another part
+/// while no new frame comes (row V5).
+pub const PART_LOOK_EVERY: Duration = Duration::from_millis(50);
+
 /// Longest side of a frame sent, in pixels. Size against sharpness.
 pub const FRAME_LONGEST_SIDE: u32 = 1_600;
 

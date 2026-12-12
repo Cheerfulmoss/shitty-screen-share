@@ -7,25 +7,7 @@
 // An event is { kind, id, x, y, now, box, alone }: kind is "down", "move",
 // "up", "cancel", "lost" (every finger at once) or "time"; x and y are in
 // the view; alone says the finger is the only one on the glass; now is in
-// milliseconds; box
-// is the picture as laid out before any zoom: { viewWidth, viewHeight,
-// left, top, width, height, border }.
-// Waits in milliseconds, distances in points of the view. stepMost is the
-// longest time one slide step may stand for, should the page have stalled;
-// room is the share of the view that may be left empty past a zoomed
-// picture's edge.
-const TOUCH = {
-  pressWait: 50,
-  drag: 8,
-  decide: 10,
-  zoomMost: 8,
-  zoomedFrom: 1.01,
-  edge: 0.12,
-  edgeSpeed: 0.9,
-  room: 0.4,
-  stepMost: 50,
-};
-const WHOLE = 10000;
+// milliseconds; box is the picture's, as view.js describes it.
 
 function newTouch() {
   return {
@@ -42,68 +24,14 @@ function newTouch() {
     owed: { x: 0, y: 0 }, // scroll not yet sent, in shares
     seenAt: null,
     zoom: { scale: 1, x: 0, y: 0 },
+    asked: [0, 0, WHOLE, WHOLE], // the part of the screen last asked for
+    askedAt: -Infinity,
   };
 }
 
 function resetZoom(t) {
   t.zoom = { scale: 1, x: 0, y: 0 };
 }
-
-function clamp(value, least, most) {
-  return Math.min(most, Math.max(least, value));
-}
-
-// The picture itself, inside its border, as it shows with the zoom.
-function shown(zoom, box) {
-  return {
-    left: box.left + zoom.x + box.border * zoom.scale,
-    top: box.top + zoom.y + box.border * zoom.scale,
-    width: (box.width - 2 * box.border) * zoom.scale,
-    height: (box.height - 2 * box.border) * zoom.scale,
-  };
-}
-
-// Row Z1: a place in the view as shares of the picture under it.
-function place(kind, at, zoom, box) {
-  const s = shown(zoom, box);
-  const share = (part, whole) => Math.round(clamp(part / whole, 0, 1) * WHOLE);
-  return [kind, share(at.x - s.left, s.width), share(at.y - s.top, s.height)];
-}
-
-// A picture of no size, as before the first one has come, has no inside.
-function inside(at, zoom, box) {
-  const s = shown(zoom, box);
-  if (!(s.width > 0 && s.height > 0)) return false;
-  return at.x >= s.left && at.x <= s.left + s.width && at.y >= s.top && at.y <= s.top + s.height;
-}
-
-// Row Z5: how far the zoomed picture may be shifted, along each side: [x
-// least, x most, y least, y most]. Zoomed in, it may leave `room` of the
-// view empty past each of its edges, so that its corners can be brought
-// in from under a thumb; where it is smaller than the view it may stray as
-// far from the middle. The room grows with the zoom and is whole at twice
-// the size. Not zoomed, the picture sits exactly where the page laid it out.
-function reach(zoom, box, room) {
-  const along = (start, size, view) => {
-    if (zoom.scale === 1) return [0, 0];
-    const sized = size * zoom.scale;
-    const free = room * view * Math.min(1, zoom.scale - 1);
-    const middle = (view - sized) / 2 - start;
-    if (sized <= view) return [middle - free, middle + free];
-    return [view - sized - start - free, free - start];
-  };
-  const across = along(box.left, box.width, box.viewWidth);
-  return [...across, ...along(box.top, box.height, box.viewHeight)];
-}
-
-function fit(zoom, box) {
-  zoom.scale = clamp(zoom.scale, 1, TOUCH.zoomMost);
-  const [left, right, up, down] = reach(zoom, box, TOUCH.room);
-  // Adding 0 keeps a "minus nothing" from being told apart from nothing.
-  zoom.x = clamp(zoom.x, left, right) + 0;
-  zoom.y = clamp(zoom.y, up, down) + 0;
-}
-
 function measure(t) {
   const [a, b] = t.pair.map((id) => t.fingers.get(id));
   return {
@@ -185,15 +113,6 @@ function two(t, e) {
     t.owed.y += ((now.middle.y - t.last.middle.y) / s.height) * WHOLE;
   }
   if (t.mode !== "two") t.last = now;
-}
-
-// What was under the fingers' middle stays under it.
-function zoomBy(zoom, from, to, box) {
-  const scale = clamp((zoom.scale * to.apart) / from.apart, 1, TOUCH.zoomMost);
-  const by = scale / zoom.scale;
-  zoom.x = to.middle.x - box.left - (from.middle.x - box.left - zoom.x) * by;
-  zoom.y = to.middle.y - box.top - (from.middle.y - box.top - zoom.y) * by;
-  zoom.scale = scale;
 }
 
 function up(t, e, out) {
@@ -279,12 +198,22 @@ function time(t, e, out) {
   t.seenAt = e.now;
 }
 
+// Row V6: the computer is asked for the part of the screen in view, when
+// that has changed, and not too often.
+function ask(t, e, out) {
+  const part = inView(t.zoom, e.box);
+  if (String(part) === String(t.asked) || e.now - t.askedAt < TOUCH.askEvery) return;
+  t.asked = part;
+  t.askedAt = e.now;
+  out.push([5, ...part]);
+}
+
 // Whether the picture is zoomed enough to offer the way back.
 function isZoomed(t) {
   return t.zoom.scale > TOUCH.zoomedFrom;
 }
 
-// Takes one event; gives the messages to send, each [kind, a, b].
+// Takes one event; gives the messages to send, each a kind and its numbers.
 function touch(t, e) {
   const out = [];
   if (e.kind === "down") down(t, e, out);
@@ -293,7 +222,6 @@ function touch(t, e) {
   else if (e.kind === "lost") lost(t, e, out);
   else if (e.kind === "time") time(t, e, out);
   fit(t.zoom, e.box);
+  if (e.kind === "time") ask(t, e, out);
   return out;
 }
-
-if (typeof module === "object") module.exports = { TOUCH, newTouch, resetZoom, isZoomed, touch };

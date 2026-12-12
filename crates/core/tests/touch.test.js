@@ -2,18 +2,36 @@
 // Tests of the phone's fingers (design 03). Run by touch_js.rs, one case at
 // a time: node touch.test.js <case>.
 const assert = require("node:assert/strict");
-const { TOUCH, newTouch, resetZoom, isZoomed, touch } = require("../src/touch.js");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const path = require("node:path");
+
+// The script is loaded as the browser gets it: its files one after another,
+// as one. The last line hands over what the tests use.
+const read = (name) => fs.readFileSync(path.join(__dirname, "../src", name), "utf8");
+const used = "({ TOUCH, newTouch, resetZoom, isZoomed, touch, inView })";
+const fingers = read("view.js") + read("touch.js");
+const loaded = vm.runInThisContext(fingers + used);
+const { TOUCH, newTouch, resetZoom, isZoomed, touch, inView } = loaded;
 
 // A phone held upright: a view of 400 by 800 with a 16:9 picture across
 // its middle, so x 100 is a quarter across and y 400 is half way down it.
 const BOX = { viewWidth: 400, viewHeight: 800, left: 0, top: 287.5, width: 400, height: 225 };
 const PLAIN = { ...BOX, border: 0 };
 
+// What the phone sends, without its askings for a part of the screen
+// (kind 5), which are kept apart in `asked`: most tests are not about them.
 function phone(box = PLAIN) {
   const t = newTouch();
-  const did = (kind, id, x, y, now, alone) => touch(t, { kind, id, x, y, now, box, alone });
+  const asked = [];
+  const did = (kind, id, x, y, now, alone) => {
+    const sent = touch(t, { kind, id, x, y, now, box, alone });
+    asked.push(...sent.filter(([sort]) => sort === 5));
+    return sent.filter(([sort]) => sort !== 5);
+  };
   return {
     t,
+    asked,
     down: (id, x, y, now, alone = false) => did("down", id, x, y, now, alone),
     move: (id, x, y, now) => did("move", id, x, y, now),
     up: (id, x, y, now) => did("up", id, x, y, now),
@@ -364,14 +382,56 @@ const cases = {
   // The page's whole script is the fingers' file and then the page's, as
   // one. They must make one script a browser will take: a name used in
   // both, or the fingers left out, is caught here and nowhere else.
-  the_two_files_make_one_script() {
-    const fs = require("node:fs");
-    const vm = require("node:vm");
-    const read = (name) => fs.readFileSync(require("node:path").join(__dirname, "../src", name));
-    const whole = read("touch.js") + "" + read("page.js");
-    assert.doesNotThrow(() => new vm.Script(whole));
+  the_files_make_one_script() {
+    assert.doesNotThrow(() => new vm.Script(fingers + read("page.js")));
     const uses = ["newTouch()", "touch(fingers,", "resetZoom(fingers)", "isZoomed(fingers)"];
-    for (const used of uses) assert.ok(String(read("page.js")).includes(used), used);
+    for (const one of uses) assert.ok(read("page.js").includes(one), one);
+  },
+
+  // Design 04, row V6: the part of the picture in view, and a tenth of
+  // the view more each side, rounded outwards and kept inside the
+  // picture; the whole of it when not zoomed.
+  //   Zoomed twice with the picture's middle in the middle of the view,
+  //   the picture shows 800 wide from -200: the view's 400 and 40 more
+  //   each side are 240 to 760 of those 800, shares 2000 to 8000. Down, it
+  //   is 450 high and all in view: the whole height.
+  //   Zoomed 8 times at the top left corner, 440 of 3200 across is 1375,
+  //   and 880 less the 287.5 the picture starts at, 592.5 of 1800 down,
+  //   is 3291.7, rounded outwards to 3292.
+  the_part_in_view_is_what_shows_and_a_little_more() {
+    assert.deepEqual(inView({ scale: 1, x: 0, y: 0 }, PLAIN), [0, 0, 10000, 10000]);
+    assert.deepEqual(inView({ scale: 2, x: -200, y: -112.5 }, PLAIN), [2000, 0, 8000, 10000]);
+    assert.deepEqual(inView({ scale: 8, x: 0, y: 0 }, PLAIN), [0, 0, 1375, 3292]);
+    // Slid almost out of view, there is still a part to ask for; and a
+    // picture of no size is asked for whole.
+    assert.deepEqual(inView({ scale: 8, x: 439, y: 0 }, PLAIN), [0, 0, 100, 3292]);
+    assert.deepEqual(inView({ scale: 8, x: -3239, y: 0 }, PLAIN), [9900, 0, 10000, 3292]);
+    assert.deepEqual(inView({ scale: 2, x: 0, y: 0 }, { ...PLAIN, width: 0 }), [0, 0, 10000, 10000]);
+  },
+
+  // Design 04, row V6: the computer is asked for the part in view when
+  // that has changed, once a drawn frame at most and not within 120 ms of
+  // the last asking; what changed meanwhile is asked for then.
+  the_part_in_view_is_asked_for_when_it_changes() {
+    const p = phone();
+    p.time(0);
+    p.time(16);
+    assert.deepEqual(p.asked, []);
+    p.t.zoom = { scale: 2, x: -200, y: -112.5 };
+    p.time(32);
+    assert.deepEqual(p.asked, [[5, 2000, 0, 8000, 10000]]);
+    p.time(48);
+    p.t.zoom = { scale: 8, x: 0, y: 0 };
+    p.time(64);
+    p.time(151);
+    assert.equal(p.asked.length, 1);
+    p.time(152);
+    assert.deepEqual(p.asked[1], [5, 0, 0, 1375, 3292]);
+    resetZoom(p.t);
+    p.time(300);
+    assert.deepEqual(p.asked[2], [5, 0, 0, 10000, 10000]);
+    p.time(500);
+    assert.equal(p.asked.length, 3);
   },
 };
 

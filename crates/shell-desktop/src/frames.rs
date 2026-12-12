@@ -11,13 +11,14 @@ use pw::properties::properties;
 use pw::spa::buffer::ChunkFlags;
 use pw::spa::param::video::{VideoFormat, VideoInfoRaw};
 use pw::spa::pod::Pod;
-use sss_core::frame::{Frame, Layout};
-use sss_core::newest::Newest;
+use sss_core::desktop::Given;
+use sss_core::frame::{Frame, Layout, Part, rows_fit};
+use sss_core::tuning::STILL_SCREEN_WAIT;
 
-/// The screen's frames, as they arrive, each already shrunk to the longest
-/// side asked for. Only the newest is kept waiting: a frame not taken yet
-/// is replaced by the next (rows F1, F2). Receiving stops when this is
-/// dropped.
+/// The screen's frames. Only the newest is kept, whole and as it came,
+/// replaced by the next (rows F1, F2; design 04 on why whole); pictures
+/// are cut from it when asked for. Receiving stops when this is dropped,
+/// and the frame kept goes with it.
 pub struct Frames {
     shared: Arc<Shared>,
     stop: pw::channel::Sender<()>,
@@ -33,7 +34,14 @@ struct Shared {
 
 #[derive(Default)]
 struct Place {
-    newest: Newest<Frame>,
+    /// The newest frame's rows as they came, and what they are rows of.
+    rows: Vec<u8>,
+    row_length: usize,
+    size: (u32, u32),
+    layout: Option<Layout>,
+    /// How many frames have come, and what was last given of them.
+    came: u64,
+    given: Given,
     /// Frames refused because their bytes did not fit what the stream
     /// said of itself (row K5).
     refused: u32,
@@ -42,6 +50,16 @@ struct Place {
     format: String,
     /// Set once there will be no more frames: how the receiving ended.
     ended: Option<Result<(), String>>,
+}
+
+impl Place {
+    /// The part asked for, cut from the frame kept. `None` only if the
+    /// rows kept do not fit their size, which they were checked to do
+    /// when they were kept.
+    fn cut_out(&self, part: Part, longest: u32) -> Option<Frame> {
+        let layout = self.layout?;
+        Frame::cut_from_rows(self.size, layout, self.row_length, &self.rows, part, longest).ok()
+    }
 }
 
 impl Shared {
@@ -55,14 +73,13 @@ impl Shared {
 pub struct Ended;
 
 impl Frames {
-    /// Starts receiving the frames of `stream` through `handle`, each
-    /// shrunk to fit `longest` pixels on its longer side.
-    pub fn watch(handle: OwnedFd, stream: u32, longest: u32) -> Frames {
+    /// Starts receiving the frames of `stream` through `handle`.
+    pub fn watch(handle: OwnedFd, stream: u32) -> Frames {
         let shared = Arc::new(Shared::default());
         let (stop, stopped) = pw::channel::channel();
         let for_thread = shared.clone();
         let spawned = thread::Builder::new().name("frames".into()).spawn(move || {
-            let ended = receive(handle, stream, longest, &for_thread, stopped);
+            let ended = receive(handle, stream, &for_thread, stopped);
             for_thread.place().ended = Some(ended);
             for_thread.changed.notify_all();
         });
@@ -72,14 +89,18 @@ impl Frames {
         Frames { shared, stop, thread: spawned.ok() }
     }
 
-    /// The newest frame, waiting at most `wait` for one. `Ok(None)` when
-    /// none came in time; `Err` when there will be no more.
-    pub fn next(&self, wait: Duration) -> Result<Option<Frame>, Ended> {
+    /// `part` of the newest frame, no longer than `longest` on its longer
+    /// side, if it has not been given yet: that is, if a frame has come
+    /// since the last time, or another part is asked for than was last
+    /// cut (row V5). Waits at most `wait` for a new frame. `Ok(None)` when
+    /// there is nothing new; `Err` when there will be no more.
+    pub fn next(&self, wait: Duration, part: Part, longest: u32) -> Result<Option<Frame>, Ended> {
         let give_up = Instant::now() + wait;
         let mut place = self.shared.place();
         loop {
-            if let Some(frame) = place.newest.take() {
-                return Ok(Some(frame));
+            let came = place.came;
+            if place.given.due(came, part) {
+                return Ok(place.cut_out(part, longest));
             }
             if place.ended.is_some() {
                 return Err(Ended);
@@ -93,9 +114,11 @@ impl Frames {
         }
     }
 
-    /// How many frames were refused so far (row K5).
-    pub fn refused(&self) -> u32 {
-        self.shared.place().refused
+    /// Whether, `waited` after the frames were first asked for, every one
+    /// that came had to be refused and none could be kept (row K5).
+    pub fn none_usable(&self, waited: Duration) -> bool {
+        let place = self.shared.place();
+        waited >= STILL_SCREEN_WAIT && place.came == 0 && place.refused > 0
     }
 
     /// Why the receiving ended, if it ended because something went wrong.
@@ -138,7 +161,6 @@ fn layout_of(format: VideoFormat) -> Option<Layout> {
 /// What the receiving thread keeps between frames.
 struct Seen {
     format: VideoInfoRaw,
-    longest: u32,
     shared: Arc<Shared>,
 }
 
@@ -147,7 +169,6 @@ struct Seen {
 fn receive(
     handle: OwnedFd,
     stream_id: u32,
-    longest: u32,
     shared: &Arc<Shared>,
     stopped: pw::channel::Receiver<()>,
 ) -> Result<(), String> {
@@ -161,7 +182,7 @@ fn receive(
     let stream =
         pw::stream::StreamBox::new(&core, "shitty-screen-share", what_we_are()).map_err(failed)?;
     let for_end = mainloop.clone();
-    let seen = Seen { format: VideoInfoRaw::default(), longest, shared: shared.clone() };
+    let seen = Seen { format: VideoInfoRaw::default(), shared: shared.clone() };
     let _listener = stream
         .add_local_listener_with_user_data(seen)
         .state_changed(move |_, seen, was, now| {
@@ -218,8 +239,9 @@ fn note_format(seen: &mut Seen, id: u32, param: Option<&Pod>) {
     seen.shared.place().format = format!("{format:?} {}x{}", size.width, size.height);
 }
 
-/// Takes one frame from the stream and puts it in the waiting place, in
-/// place of any frame not taken yet; or refuses it.
+/// Takes one frame from the stream and keeps it, whole, in place of the
+/// one kept before; or refuses it. The copy is made into the room the
+/// last frame used, so nothing is asked of the memory but the copying.
 fn take_frame(stream: &pw::stream::Stream, seen: &mut Seen) {
     let Some(mut buffer) = stream.dequeue_buffer() else { return };
     let Some(data) = buffer.datas_mut().first_mut() else { return };
@@ -232,14 +254,19 @@ fn take_frame(stream: &pw::stream::Stream, seen: &mut Seen) {
     }
     let row_length = usize::try_from(chunk.stride()).unwrap_or(0);
     let size_said = (seen.format.size().width, seen.format.size().height);
-    let frame = layout_of(seen.format.format()).and_then(|layout| {
+    let usable = layout_of(seen.format.format()).and_then(|layout| {
         let rows = data.data()?.get(offset..offset.checked_add(size)?)?;
-        // Shrunk as it is taken: the whole frame is never copied.
-        Frame::shrunk_from_rows(size_said, layout, row_length, rows, seen.longest).ok()
+        rows_fit(size_said, row_length, rows.len()).ok()?;
+        Some((layout, rows))
     });
     let mut place = seen.shared.place();
-    match frame {
-        Some(frame) => drop(place.newest.put(frame)),
+    match usable {
+        Some((layout, rows)) => {
+            place.rows.clear();
+            place.rows.extend_from_slice(rows);
+            (place.row_length, place.size, place.layout) = (row_length, size_said, Some(layout));
+            place.came += 1;
+        }
         None => place.refused = place.refused.saturating_add(1),
     }
     drop(place);

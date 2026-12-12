@@ -7,6 +7,7 @@ use std::time::Duration;
 use common::*;
 use sss_core::console::Word;
 use sss_core::desk::Desk;
+use sss_core::frame::{Jpeg, Part};
 use sss_core::record::{Ending, Line};
 use sss_core::signal::{Action, Event, Moment};
 use sss_core::tuning::INPUTS_PER_SECOND;
@@ -84,7 +85,15 @@ fn send(desk: &mut Desk, millis: u64) -> usize {
 fn a_picture_goes_only_to_the_live_session() {
     let (mut desk, session) = live();
     let actions = desk.handle(Event::Picture { session, jpeg: jpeg() }, at(1));
-    assert_eq!(statuses(&actions), [(PHONE, vec![1, 0xFF, 0xD8, 7, 7])]);
+    // Row V3: the kind, the part's four edges (here the whole screen: 0, 0,
+    // 10000, 10000), then the picture.
+    let whole = vec![1, 0, 0, 0, 0, 0x27, 0x10, 0x27, 0x10, 0xFF, 0xD8, 7, 7];
+    assert_eq!(statuses(&actions), [(PHONE, whole)]);
+    let part = Part::new(2500, 0, 7500, 10_000).unwrap();
+    let of_part = Jpeg::of(part, vec![0xFF, 0xD8, 8]).unwrap();
+    let actions = desk.handle(Event::Picture { session, jpeg: of_part }, at(1));
+    let middle = vec![1, 0x09, 0xC4, 0, 0, 0x1D, 0x4C, 0x27, 0x10, 0xFF, 0xD8, 8];
+    assert_eq!(statuses(&actions), [(PHONE, middle)]);
     let [Action::Tell { message, .. }] = actions.as_slice() else {
         panic!("expected one message, got {actions:?}");
     };
@@ -222,7 +231,7 @@ fn a_held_button_is_let_up_where_the_pointer_really_is() {
     };
     let point_of = |bytes: &[u8]| match read(bytes).unwrap() {
         InputEvent::MoveTo(point) | InputEvent::Press(point) | InputEvent::Release(point) => point,
-        InputEvent::Scroll(_) => panic!("a scroll has no place"),
+        InputEvent::Scroll(_) | InputEvent::Show(_) => panic!("this has no place"),
     };
     // The second fills with moves to one place; the move after is dropped.
     let (mut desk, _) = live();
@@ -277,4 +286,28 @@ fn a_scroll_is_rationed_and_leaves_a_held_button_alone() {
     let Some(Action::Apply(let_up)) = ended.first() else { panic!("no button let up") };
     assert_eq!(let_up.event(), read(&[3, 0, 7, 0, 7]).unwrap());
     assert!(format!("{ended:?}").contains("dropped_inputs: 1"), "{ended:?}");
+}
+
+// Design 04, row V2: "show this part" is passed to the desktop for a live
+// session, is rationed with moves and scrolls, and leaves a held button
+// alone.
+// BREAK: asking for a part escapes the limit, or lets a held button go.
+#[test]
+fn show_this_part_is_passed_rationed_and_leaves_the_button_alone() {
+    use sss_core::input::{InputEvent, read};
+    let from_phone = |bytes: &[u8]| Event::FromPhone { conn: PHONE, bytes: bytes.to_vec() };
+    let show = [5, 0x09, 0xC4, 0, 0, 0x1D, 0x4C, 0x27, 0x10];
+    let (mut desk, session) = live();
+    desk.handle(from_phone(&[2, 0, 7, 0, 7]), at(1));
+    let passed = desk.handle(from_phone(&show), at(1));
+    let [Action::Apply(input)] = passed.as_slice() else { panic!("not passed: {passed:?}") };
+    let part = Part::new(2500, 0, 7500, 10_000).unwrap();
+    assert_eq!((input.event(), input.session()), (InputEvent::Show(part), session));
+    for _ in 1..INPUTS_PER_SECOND {
+        assert_eq!(desk.handle(from_phone(&[1, 0, 7, 0, 7]), at(1)).len(), 1);
+    }
+    assert_eq!(desk.handle(from_phone(&show), at(1)), []);
+    let ended = desk.handle(Event::Typed(Word::Stop), at(2));
+    let Some(Action::Apply(let_up)) = ended.first() else { panic!("no button let up") };
+    assert_eq!(let_up.event(), read(&[3, 0, 7, 0, 7]).unwrap());
 }

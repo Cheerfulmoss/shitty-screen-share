@@ -1,5 +1,6 @@
 //! What the phone may ask the pointer to do (rows E3, E4; design 03, S1).
 
+use crate::frame::Part;
 use crate::tuning::SCROLL_STRENGTH_PERCENT;
 
 /// A share of the screen's width or height, from 0 to 1, held in
@@ -99,6 +100,9 @@ pub enum InputEvent {
     Press(Point),
     Release(Point),
     Scroll(Shift),
+    /// Not the pointer's business but the picture's: which part of the
+    /// screen to send (design 04).
+    Show(Part),
 }
 
 /// Why a message from the phone is not an input.
@@ -110,10 +114,16 @@ pub enum BadInput {
 }
 
 /// Reads one input message. Pure. The shape is fixed: one byte of kind,
-/// then two big-endian numbers. For a move (1), a press (2) and a release
-/// (3) they are x and y in ten-thousandths of the screen; for a scroll (4)
-/// they are the fingers' movement, signed, in the same measure.
+/// then big-endian numbers. For a move (1), a press (2) and a release (3)
+/// they are x and y in ten-thousandths of the screen; for a scroll (4) the
+/// fingers' movement, signed, in the same measure; for "show this part"
+/// (5) there are four: left, top, right, bottom.
 pub fn read(bytes: &[u8]) -> Result<InputEvent, BadInput> {
+    if let &[5, l0, l1, t0, t1, r0, r1, b0, b1] = bytes {
+        let edge = u16::from_be_bytes;
+        let part = Part::new(edge([l0, l1]), edge([t0, t1]), edge([r0, r1]), edge([b0, b1]));
+        return part.map(InputEvent::Show).ok_or(BadInput::OutsideScreen);
+    }
     let &[kind, x0, x1, y0, y1] = bytes else {
         return Err(BadInput::Length);
     };

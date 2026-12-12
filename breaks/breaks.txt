@@ -148,8 +148,8 @@ put: write!(f, "Frame({}x{} {:?})", self.width, self.height, self.pixels)
 test: sss-core small printing_a_frame_never_prints_the_picture
 
 file: crates/core/src/frame.rs
-find: bytes.starts_with(&[0xFF, 0xD8]).then_some(Jpeg(bytes))
-put: Some(Jpeg(bytes))
+find: bytes.starts_with(&[0xFF, 0xD8]).then_some(Jpeg { bytes, part })
+put: Some(Jpeg { bytes, part })
 test: sss-core small a_jpeg_must_start_as_a_jpeg_does
 
 file: crates/core/src/newest.rs
@@ -869,18 +869,18 @@ test: sss-core arguments a_word_without_its_value_is_refused
 # --- The KDE part, step 2a: cutting a frame out of padded rows (K5).
 
 file: crates/core/src/frame.rs
-find: let at = from_y * row_length + nearest(x, width, to_width) * 4;
-put: let at = from_y * row_length + (row_length - in_row) + nearest(x, width, to_width) * 4;
+find: let at = from_y * row_length + (left as usize + nearest(x, wide, width)) * 4;
+put: let at = from_y * row_length + (row_length - size.0 as usize * 4) + nearest(x, wide, width) * 4;
 test: sss-core small a_frame_is_cut_out_of_rows_with_unused_ends
 
 file: crates/core/src/frame.rs
-find: if row_length < in_row || needed.is_none_or(|needed| rows.len() < needed) {
+find: if row_length < in_row || needed.is_none_or(|needed| given < needed) {
 put: if row_length < in_row || needed.is_none() {
 test: sss-core small rows_too_short_for_the_frame_are_refused
 
 file: crates/core/src/frame.rs
-find: if row_length < in_row || needed.is_none_or(|needed| rows.len() < needed) {
-put: if needed.is_none_or(|needed| rows.len() < needed) {
+find: if row_length < in_row || needed.is_none_or(|needed| given < needed) {
+put: if needed.is_none_or(|needed| given < needed) {
 test: sss-core small rows_too_short_for_the_frame_are_refused
 
 file: crates/shell-desktop/src/portal.rs
@@ -892,23 +892,23 @@ test: sss-walls walls w4_nothing_shipped_opens_an_outgoing_connection
 # test written to catch it, then the lead's for the tests added.
 
 file: crates/core/src/frame.rs
-find: if row_length.checked_mul(count).is_none_or(|most| rows.len() > most) {
+find: if row_length.checked_mul(count).is_none_or(|most| given > most) {
 put: if false {
 test: sss-core small more_rows_than_the_frame_has_are_refused
 
 file: crates/core/src/frame.rs
-find: longest: u32,<NL>    ) -> Result<Frame, BadFrame> {<NL>        if width == 0 || height == 0 {
-put: longest: u32,<NL>    ) -> Result<Frame, BadFrame> {<NL>        if width == 0 {
+find: let (width, height) = size;<NL>    if width == 0 || height == 0 {
+put: let (width, height) = size;<NL>    if width == 0 {
 test: sss-core small a_frame_from_rows_keeps_the_size_limits
 
 file: crates/core/src/frame.rs
-find: if width > SIDE_MAX || height > SIDE_MAX {<NL>            return Err(BadFrame::TooLarge);<NL>        }<NL>        let (in_row, count)
-put: if width > SIDE_MAX {<NL>            return Err(BadFrame::TooLarge);<NL>        }<NL>        let (in_row, count)
+find: if width > SIDE_MAX || height > SIDE_MAX {<NL>        return Err(BadFrame::TooLarge);<NL>    }<NL>    let (in_row, count)
+put: if width > SIDE_MAX {<NL>        return Err(BadFrame::TooLarge);<NL>    }<NL>    let (in_row, count)
 test: sss-core small a_frame_from_rows_keeps_the_size_limits
 
 file: crates/core/src/frame.rs
-find: Ok(Frame { width: to_width, height: to_height, layout, pixels })
-put: Ok(Frame { width: to_width, height: to_height, layout: Layout::Bgrx, pixels })
+find: Ok(Frame { width, height, layout, part, pixels })
+put: Ok(Frame { width, height, layout: Layout::Bgrx, part, pixels })
 test: sss-core small a_frame_is_cut_out_of_rows_with_unused_ends
 
 file: crates/core/src/frame.rs
@@ -999,13 +999,13 @@ test: sss-walls reading every_form_of_dependency_is_seen
 # --- The KDE part, step 2b.
 
 file: crates/core/src/frame.rs
-find: let at = from_y * row_length + nearest(x, width, to_width) * 4;
-put: let at = from_y * in_row + nearest(x, width, to_width) * 4;
+find: let at = from_y * row_length + (left as usize + nearest(x, wide, width)) * 4;
+put: let at = from_y * (size.0 as usize * 4) + (left as usize + nearest(x, wide, width)) * 4;
 test: sss-core small a_frame_is_shrunk_as_it_is_cut_out_of_rows
 
 file: crates/core/src/frame.rs
-find: let from_y = nearest(y, height, to_height);
-put: let from_y = nearest(y, height, to_height).saturating_sub(1);
+find: let from_y = top as usize + nearest(y, high, height);
+put: let from_y = top as usize + nearest(y, high, height).saturating_sub(1);
 test: sss-core small shrinking_while_cutting_equals_cutting_then_shrinking
 
 file: crates/core/src/desktop.rs
@@ -1170,13 +1170,13 @@ put: *owed = 0;
 test: sss-core input the_computer_scrolls_against_the_fingers
 
 file: crates/core/src/desk.rs
-find: let rationed = matches!(event, InputEvent::MoveTo(_) | InputEvent::Scroll(_));
+find: let rationed = !matches!(event, InputEvent::Press(_) | InputEvent::Release(_));
 put: let rationed = matches!(event, InputEvent::MoveTo(_));
 test: sss-core desk_limits a_scroll_is_rationed_and_leaves_a_held_button_alone
 
 file: crates/core/src/desk.rs
-find: InputEvent::Scroll(_) => sitting.held_at,
-put: InputEvent::Scroll(_) => None,
+find: InputEvent::Scroll(_) | InputEvent::Show(_) => sitting.held_at,
+put: InputEvent::Scroll(_) | InputEvent::Show(_) => None,
 test: sss-core desk_limits a_scroll_is_rationed_and_leaves_a_held_button_alone
 
 file: crates/core/src/input.rs
@@ -1239,7 +1239,7 @@ find: if (t.mode === "pressed") release(t, t.fingers.get(t.first), e, out);
 put: if (t.mode === "nothing") release(t, t.fingers.get(t.first), e, out);
 test: sss-core touch_js a_second_finger_after_the_press_lets_the_button_up
 
-file: crates/core/src/touch.js
+file: crates/core/src/view.js
 find: zoom.x = to.middle.x - box.left - (from.middle.x - box.left - zoom.x) * by;
 put: zoom.x = zoom.x * by;
 test: sss-core touch_js a_pinch_zooms_about_the_middle_of_the_fingers
@@ -1289,7 +1289,7 @@ find: if (TWO.includes(t.mode) && !paired) return;
 put: if (t.mode === "nothing") return;
 test: sss-core touch_js zoom_or_scroll_is_decided_once
 
-file: crates/core/src/touch.js
+file: crates/core/src/view.js
 find: const scale = clamp((zoom.scale * to.apart) / from.apart, 1, TOUCH.zoomMost);
 put: const scale = clamp((zoom.scale * to.apart) / from.apart, 1, TOUCH.zoomMost * 2);
 test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
@@ -1325,7 +1325,7 @@ find: if (t.mode !== "pressed" || !t.dragging) return;
 put: if (t.mode !== "pressed") return;
 test: sss-core touch_js a_tap_near_the_edge_slides_nothing
 
-file: crates/core/src/touch.js
+file: crates/core/src/view.js
 find: left: box.left + zoom.x + box.border * zoom.scale,
 put: left: box.left + zoom.x + box.border,
 test: sss-core touch_js a_touch_on_the_zoomed_picture_lands_where_it_shows
@@ -1342,32 +1342,32 @@ test: sss-practice card a_scroll_moves_the_card_under_the_dot
 
 # --- After the audit of design 03.
 
-file: crates/core/src/touch.js
+file: crates/core/src/view.js
 find: decide: 10,
 put: decide: 20,
 test: sss-core touch_js a_two_finger_drag_scrolls
 
-file: crates/core/src/touch.js
+file: crates/core/src/view.js
 find: decide: 10,
 put: decide: 20,
 test: sss-core touch_js a_pinch_zooms_about_the_middle_of_the_fingers
 
-file: crates/core/src/touch.js
+file: crates/core/src/view.js
 find: zoom.y = to.middle.y - box.top - (from.middle.y - box.top - zoom.y) * by;
 put: zoom.y = zoom.y * by;
 test: sss-core touch_js a_pinch_zooms_about_the_middle_of_the_fingers
 
-file: crates/core/src/touch.js
+file: crates/core/src/view.js
 find: edge: 0.12,
 put: edge: 0.3,
 test: sss-core touch_js a_drag_near_the_edge_slides_the_view
 
-file: crates/core/src/touch.js
+file: crates/core/src/view.js
 find: if (!(s.width > 0 && s.height > 0)) return false;<NL>  return at.x >= s.left && at.x <= s.left + s.width && at.y >= s.top && at.y <= s.top + s.height;
 put: return at.y >= s.top;
 test: sss-core touch_js a_finger_beside_the_picture_does_nothing
 
-file: crates/core/src/touch.js
+file: crates/core/src/view.js
 find: if (!(s.width > 0 && s.height > 0)) return false;
 put: if (s.width < 0) return false;
 test: sss-core touch_js a_finger_beside_the_picture_does_nothing
@@ -1378,14 +1378,14 @@ put: if rationed && !sitting.move_fits(now) {<NL>            sitting.dropped_inp
 test: sss-core desk_limits a_scroll_is_rationed_and_leaves_a_held_button_alone
 
 file: crates/core/src/page.rs
-find: pub const SCRIPT: &str = concat!(include_str!("touch.js"), include_str!("page.js"));
-put: pub const SCRIPT: &str = include_str!("page.js");
+find: concat!(include_str!("view.js"), include_str!("touch.js"), include_str!("page.js"));
+put: concat!(include_str!("view.js"), include_str!("page.js"));
 test: sss-core touch_js the_served_script_holds_the_fingers_and_then_the_page
 
 file: crates/core/src/page.js
 find: const fingers = newTouch();
 put: const fingers = newTouch();<NL>const TOUCH = 1;
-test: sss-core touch_js the_two_files_make_one_script
+test: sss-core touch_js the_files_make_one_script
 
 file: crates/core/tests/touch.test.js
 find: const cases = {
@@ -1394,27 +1394,27 @@ test: sss-core touch_js every_case_is_run
 
 # --- After the owner's try of zoom and scroll (O5).
 
-file: crates/core/src/touch.js
+file: crates/core/src/view.js
 find: zoom.x = clamp(zoom.x, left, right) + 0;
 put: zoom.x = zoom.x + 0;
 test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
 
-file: crates/core/src/touch.js
+file: crates/core/src/view.js
 find: if (zoom.scale === 1) return [0, 0];
 put: if (zoom.scale === 0) return [0, 0];
 test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
 
-file: crates/core/src/touch.js
+file: crates/core/src/view.js
 find: const free = room * view * Math.min(1, zoom.scale - 1);
 put: const free = room * view;
 test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
 
-file: crates/core/src/touch.js
+file: crates/core/src/view.js
 find: room: 0.4,
 put: room: 0.5,
 test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
 
-file: crates/core/src/touch.js
+file: crates/core/src/view.js
 find: if (sized <= view) return [middle - free, middle + free];
 put: if (sized <= view) return [middle, middle];
 test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
@@ -1423,3 +1423,125 @@ file: crates/core/src/touch.js
 find: const [left, right, up, down] = reach(t.zoom, e.box, 0);
 put: const [left, right, up, down] = reach(t.zoom, e.box, TOUCH.room);
 test: sss-core touch_js a_drag_near_the_edge_slides_the_view
+
+# --- Design 04: a sharp picture when zoomed.
+
+file: crates/core/src/frame.rs
+find: far <= Share::WHOLE && far.checked_sub(near).is_some_and(|size| size >= PART_SMALLEST)
+put: far <= Share::WHOLE && far.checked_sub(near).is_some()
+test: sss-core parts a_part_lies_inside_the_screen_and_has_a_size
+
+file: crates/core/src/frame.rs
+find: far <= Share::WHOLE && far.checked_sub(near).is_some_and(|size| size >= PART_SMALLEST)
+put: far.checked_sub(near).is_some_and(|size| size >= PART_SMALLEST)
+test: sss-core parts a_part_lies_inside_the_screen_and_has_a_size
+
+file: crates/core/src/frame.rs
+find: let to = (u64::from(far) * u64::from(length)).div_ceil(whole) as u32;
+put: let to = (u64::from(far) * u64::from(length) / whole) as u32;
+test: sss-core parts a_parts_edges_land_on_whole_pixels_rounded_outwards
+
+file: crates/core/src/frame.rs
+find: (from, to.clamp(from + 1, length.max(from + 1)) - from)
+put: (from, to.max(from) - from)
+test: sss-core parts a_parts_edges_land_on_whole_pixels_rounded_outwards
+
+file: crates/core/src/frame.rs
+find: let (left, top, wide, high) = part.of(size.0, size.1);
+put: let (left, top, wide, high) = Part::WHOLE.of(size.0, size.1);
+test: sss-core parts a_part_is_cut_from_the_frames_own_pixels
+
+file: crates/core/src/frame.rs
+find: let from_y = top as usize + nearest(y, high, height);
+put: let from_y = nearest(y, high, height);
+test: sss-core parts a_part_is_cut_from_the_frames_own_pixels
+
+file: crates/core/src/frame.rs
+find: Ok(Frame { width, height, layout, part, pixels })
+put: Ok(Frame { width, height, layout, part: Part::WHOLE, pixels })
+test: sss-core parts a_part_is_cut_from_the_frames_own_pixels
+
+file: crates/core/src/frame.rs
+find: Cow::Owned(Frame { width, height, layout: self.layout, part: self.part, pixels })
+put: Cow::Owned(Frame { width, height, layout: self.layout, part: Part::WHOLE, pixels })
+test: sss-core parts a_part_is_cut_from_the_frames_own_pixels
+
+file: crates/core/src/input.rs
+find: let part = Part::new(edge([l0, l1]), edge([t0, t1]), edge([r0, r1]), edge([b0, b1]));
+put: let part = Part::new(edge([t0, t1]), edge([l0, l1]), edge([b0, b1]), edge([r0, r1]));
+test: sss-core parts show_this_part_is_read_with_its_four_edges
+
+file: crates/core/src/input.rs
+find: if let &[5, l0, l1, t0, t1, r0, r1, b0, b1] = bytes {
+put: if let &[_, l0, l1, t0, t1, r0, r1, b0, b1] = bytes {
+test: sss-core parts show_this_part_is_read_with_its_four_edges
+
+file: crates/core/src/frame.rs
+find: Jpeg::of(Part::WHOLE, bytes)
+put: Jpeg::of(Part::new(0, 0, 5000, 10_000)?, bytes)
+test: sss-core parts a_picture_knows_its_part
+
+file: crates/core/src/desktop.rs
+find: let due = came > 0 && self.0 != Some((came, part));
+put: let due = came > 0 && self.0.map(|(given, _)| given) != Some(came);
+test: sss-core parts another_part_of_the_same_frame_is_due
+
+file: crates/core/src/desktop.rs
+find: let due = came > 0 && self.0 != Some((came, part));
+put: let due = self.0 != Some((came, part));
+test: sss-core parts another_part_of_the_same_frame_is_due
+
+file: crates/core/src/outgoing.rs
+find: for edge in jpeg.part().edges() {
+put: for edge in Part::WHOLE.edges() {
+test: sss-core desk_limits a_picture_goes_only_to_the_live_session
+
+file: crates/core/src/desk.rs
+find: let rationed = !matches!(event, InputEvent::Press(_) | InputEvent::Release(_));
+put: let rationed = matches!(event, InputEvent::MoveTo(_) | InputEvent::Scroll(_));
+test: sss-core desk_limits show_this_part_is_passed_rationed_and_leaves_the_button_alone
+
+file: crates/practice/src/lib.rs
+find: Some(part) => card.cut(part, FRAME_LONGEST_SIDE),
+put: Some(_) => card,
+test: sss-practice card the_practice_screen_gives_the_part_asked_for
+
+file: crates/shell-jpeg/src/lib.rs
+find: Jpeg::of(frame.part(), bytes)
+put: Jpeg::new(bytes)
+test: shitty-screen-share whole a_whole_session_from_request_to_stop
+
+file: crates/core/src/view.js
+find: const more = TOUCH.partMore * view;
+put: const more = 0;
+test: sss-core touch_js the_part_in_view_is_what_shows_and_a_little_more
+
+file: crates/core/src/view.js
+find: const far = Math.ceil(clamp((view + more - start) / size, 0, 1) * WHOLE);
+put: const far = Math.floor(clamp((view + more - start) / size, 0, 1) * WHOLE);
+test: sss-core touch_js the_part_in_view_is_what_shows_and_a_little_more
+
+file: crates/core/src/view.js
+find: return [from, Math.max(far, from + TOUCH.partLeast)];
+put: return [near, far];
+test: sss-core touch_js the_part_in_view_is_what_shows_and_a_little_more
+
+file: crates/core/src/view.js
+find: if (zoom.scale === 1 || !(s.width > 0 && s.height > 0)) return [0, 0, WHOLE, WHOLE];
+put: if (zoom.scale === 1) return [0, 0, WHOLE, WHOLE];
+test: sss-core touch_js the_part_in_view_is_what_shows_and_a_little_more
+
+file: crates/core/src/touch.js
+find: if (String(part) === String(t.asked) || e.now - t.askedAt < TOUCH.askEvery) return;
+put: if (String(part) === String(t.asked)) return;
+test: sss-core touch_js the_part_in_view_is_asked_for_when_it_changes
+
+file: crates/core/src/touch.js
+find: if (String(part) === String(t.asked) || e.now - t.askedAt < TOUCH.askEvery) return;
+put: if (e.now - t.askedAt < TOUCH.askEvery) return;
+test: sss-core touch_js the_part_in_view_is_asked_for_when_it_changes
+
+file: crates/core/src/touch.js
+find: if (e.kind === "time") ask(t, e, out);
+put: ask(t, e, out);
+test: sss-core touch_js the_part_in_view_is_asked_for_when_it_changes

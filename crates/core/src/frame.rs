@@ -4,6 +4,9 @@
 use std::borrow::Cow;
 use std::fmt;
 
+use crate::input::Share;
+use crate::tuning::PART_SMALLEST;
+
 /// The order of the four bytes of each pixel. The fourth is always ignored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Layout {
@@ -17,7 +20,54 @@ pub struct Frame {
     width: u32,
     height: u32,
     layout: Layout,
+    part: Part,
     pixels: Vec<u8>,
+}
+
+/// A part of the screen: its four edges, as shares of the whole in
+/// ten-thousandths. One that lies outside the screen, or is thinner than
+/// the smallest part allowed, cannot be made (design 04, row V1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Part {
+    left: u16,
+    top: u16,
+    right: u16,
+    bottom: u16,
+}
+
+impl Part {
+    /// The screen from edge to edge.
+    pub const WHOLE: Part = Part { left: 0, top: 0, right: Share::WHOLE, bottom: Share::WHOLE };
+
+    /// Pure.
+    pub fn new(left: u16, top: u16, right: u16, bottom: u16) -> Option<Part> {
+        let fits = |near: u16, far: u16| {
+            far <= Share::WHOLE && far.checked_sub(near).is_some_and(|size| size >= PART_SMALLEST)
+        };
+        (fits(left, right) && fits(top, bottom)).then_some(Part { left, top, right, bottom })
+    }
+
+    /// Left, top, right, bottom.
+    pub fn edges(self) -> [u16; 4] {
+        [self.left, self.top, self.right, self.bottom]
+    }
+
+    /// The pixels this part covers of a picture `width` by `height`: where
+    /// it starts, across and down, and how wide and high it is. Pure. The
+    /// near edges are rounded down and the far ones up, so nothing asked
+    /// for is left out; a part is at least one pixel each way (row V4).
+    pub fn of(self, width: u32, height: u32) -> (u32, u32, u32, u32) {
+        let whole = u64::from(Share::WHOLE);
+        let along = |near: u16, far: u16, length: u32| {
+            let last = length.saturating_sub(1);
+            let from = ((u64::from(near) * u64::from(length) / whole) as u32).min(last);
+            let to = (u64::from(far) * u64::from(length)).div_ceil(whole) as u32;
+            (from, to.clamp(from + 1, length.max(from + 1)) - from)
+        };
+        let (left, wide) = along(self.left, self.right, width);
+        let (top, high) = along(self.top, self.bottom, height);
+        (left, top, wide, high)
+    }
 }
 
 /// Why some bytes are not a frame.
@@ -52,7 +102,7 @@ impl Frame {
         if pixels.len() as u64 != u64::from(width) * u64::from(height) * 4 {
             return Err(BadFrame::WrongLength);
         }
-        Ok(Frame { width, height, layout, pixels })
+        Ok(Frame { width, height, layout, part: Part::WHOLE, pixels })
     }
 
     /// A frame from rows that may each carry unused bytes at the end, as
@@ -66,44 +116,47 @@ impl Frame {
         row_length: usize,
         rows: &[u8],
     ) -> Result<Frame, BadFrame> {
-        Frame::shrunk_from_rows(size, layout, row_length, rows, SIDE_MAX)
+        Frame::cut_from_rows(size, layout, row_length, rows, Part::WHOLE, SIDE_MAX)
     }
 
-    /// As `from_rows`, but the frame made has its longest side no longer
-    /// than `longest`, taking the nearest pixels as `shrunk_to` does. The
-    /// big frame is never copied whole: a screen hands over tens of
-    /// megabytes sixty times a second, and a fraction of that is sent on.
-    pub fn shrunk_from_rows(
-        (width, height): (u32, u32),
+    /// As `from_rows`, but the frame made is only `part` of the picture
+    /// (design 04, row V4), with its longest side no longer than
+    /// `longest`, taking the nearest pixels as `shrunk_to` does.
+    pub fn cut_from_rows(
+        size: (u32, u32),
         layout: Layout,
         row_length: usize,
         rows: &[u8],
+        part: Part,
         longest: u32,
     ) -> Result<Frame, BadFrame> {
-        if width == 0 || height == 0 {
-            return Err(BadFrame::Empty);
-        }
-        if width > SIDE_MAX || height > SIDE_MAX {
-            return Err(BadFrame::TooLarge);
-        }
-        let (in_row, count) = (width as usize * 4, height as usize);
-        let needed = row_length.checked_mul(count - 1).and_then(|n| n.checked_add(in_row));
-        if row_length < in_row || needed.is_none_or(|needed| rows.len() < needed) {
-            return Err(BadFrame::RowsTooShort);
-        }
-        if row_length.checked_mul(count).is_none_or(|most| rows.len() > most) {
-            return Err(BadFrame::TooManyRows);
-        }
-        let (to_width, to_height) = fit_within(width, height, longest);
-        let mut pixels = Vec::with_capacity(to_width as usize * to_height as usize * 4);
-        for y in 0..to_height {
-            let from_y = nearest(y, height, to_height);
-            for x in 0..to_width {
-                let at = from_y * row_length + nearest(x, width, to_width) * 4;
+        rows_fit(size, row_length, rows.len())?;
+        let (left, top, wide, high) = part.of(size.0, size.1);
+        let (width, height) = fit_within(wide, high, longest);
+        let mut pixels = Vec::with_capacity(width as usize * height as usize * 4);
+        for y in 0..height {
+            let from_y = top as usize + nearest(y, high, height);
+            for x in 0..width {
+                let at = from_y * row_length + (left as usize + nearest(x, wide, width)) * 4;
                 pixels.extend_from_slice(&rows[at..at + 4]);
             }
         }
-        Ok(Frame { width: to_width, height: to_height, layout, pixels })
+        Ok(Frame { width, height, layout, part, pixels })
+    }
+
+    /// Only `part` of this picture, its longest side no longer than
+    /// `longest`. Pure. Meant for a whole picture: the part is counted in
+    /// shares of this one.
+    pub fn cut(&self, part: Part, longest: u32) -> Frame {
+        let size = (self.width, self.height);
+        let row = self.width as usize * 4;
+        Frame::cut_from_rows(size, self.layout, row, &self.pixels, part, longest)
+            .expect("a frame's own pixels fit its own size")
+    }
+
+    /// Which part of the screen this picture is.
+    pub fn part(&self) -> Part {
+        self.part
     }
 
     pub fn width(&self) -> u32 {
@@ -139,7 +192,7 @@ impl Frame {
                 pixels.extend_from_slice(&self.pixels[at..at + 4]);
             }
         }
-        Cow::Owned(Frame { width, height, layout: self.layout, pixels })
+        Cow::Owned(Frame { width, height, layout: self.layout, part: self.part, pixels })
     }
 }
 
@@ -148,6 +201,27 @@ impl fmt::Debug for Frame {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "Frame({}x{})", self.width, self.height)
     }
+}
+
+/// Whether `given` bytes can be the rows of a picture of `size`, each row
+/// `row_length` bytes long. Pure. See `Frame::from_rows`.
+pub fn rows_fit(size: (u32, u32), row_length: usize, given: usize) -> Result<(), BadFrame> {
+    let (width, height) = size;
+    if width == 0 || height == 0 {
+        return Err(BadFrame::Empty);
+    }
+    if width > SIDE_MAX || height > SIDE_MAX {
+        return Err(BadFrame::TooLarge);
+    }
+    let (in_row, count) = (width as usize * 4, height as usize);
+    let needed = row_length.checked_mul(count - 1).and_then(|n| n.checked_add(in_row));
+    if row_length < in_row || needed.is_none_or(|needed| given < needed) {
+        return Err(BadFrame::RowsTooShort);
+    }
+    if row_length.checked_mul(count).is_none_or(|most| given > most) {
+        return Err(BadFrame::TooManyRows);
+    }
+    Ok(())
 }
 
 /// Which of `from` pixels along a side stands for pixel `at` of `to`. Pure.
@@ -166,24 +240,38 @@ pub fn fit_within(width: u32, height: u32, longest: u32) -> (u32, u32) {
     (scale(width), scale(height))
 }
 
-/// A frame as a JPEG picture, ready to send. In memory only.
+/// A frame as a JPEG picture, ready to send, with the part of the screen
+/// it shows. In memory only.
 #[derive(Clone, PartialEq, Eq)]
-pub struct Jpeg(Vec<u8>);
+pub struct Jpeg {
+    bytes: Vec<u8>,
+    part: Part,
+}
 
 impl Jpeg {
-    /// Pure. Refuses bytes that do not start as a JPEG does.
+    /// A picture of the whole screen. Pure. Refuses bytes that do not
+    /// start as a JPEG does.
     pub fn new(bytes: Vec<u8>) -> Option<Jpeg> {
-        bytes.starts_with(&[0xFF, 0xD8]).then_some(Jpeg(bytes))
+        Jpeg::of(Part::WHOLE, bytes)
+    }
+
+    /// A picture of `part` of the screen. Pure. Refuses as `new` does.
+    pub fn of(part: Part, bytes: Vec<u8>) -> Option<Jpeg> {
+        bytes.starts_with(&[0xFF, 0xD8]).then_some(Jpeg { bytes, part })
     }
 
     pub fn bytes(&self) -> &[u8] {
-        &self.0
+        &self.bytes
+    }
+
+    pub fn part(&self) -> Part {
+        self.part
     }
 }
 
 impl fmt::Debug for Jpeg {
     /// Never prints the picture itself.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Jpeg({} bytes)", self.0.len())
+        write!(f, "Jpeg({} bytes)", self.bytes.len())
     }
 }

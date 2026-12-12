@@ -2,13 +2,14 @@
 
 use sss_core::desktop::{Desktop, ScreenOver, Withdrawal};
 use sss_core::input::{InputEvent, Point, ScrollOwed, Share};
-use sss_practice::{Dot, HEIGHT, PracticeDesktop, WIDTH, colour_at, draw, moved};
+use sss_practice::{Dot, HEIGHT, PracticeDesktop, WIDTH, colour_at, draw, moved, shown};
 
 fn point(x: u16, y: u16) -> Point {
     Point { x: Share::new(x).unwrap(), y: Share::new(y).unwrap() }
 }
 
-const NO_DOT: Dot = Dot { x: 0, y: 0, down: false, scrolled: (0, 0), owed: ScrollOwed::new() };
+const NO_DOT: Dot =
+    Dot { x: 0, y: 0, down: false, scrolled: (0, 0), owed: ScrollOwed::new(), showing: None };
 const START: Dot = Dot { x: 480, y: 270, down: false, ..NO_DOT };
 
 // 2500 across 960 pixels: (2500 * 959 + 5000) / 10000 = 240.
@@ -37,6 +38,23 @@ fn a_scroll_moves_the_card_under_the_dot() {
     assert_ne!(colour_at(7, 0, scrolled), colour_at(7, 54, scrolled));
     let twice = moved(scrolled, InputEvent::Scroll(Shift::new(-500, 1000).unwrap()));
     assert_eq!(twice.scrolled, (48, -108));
+}
+
+// Design 04: asked for a part, the practice screen gives that part of the
+// card, cut at the card's own pixels: the left half is 480 by 540 and
+// starts as the card starts. Until asked, it gives the whole card.
+// BREAK: the practice screen ignores which part is asked for.
+#[test]
+fn the_practice_screen_gives_the_part_asked_for() {
+    use sss_core::frame::Part;
+    assert_eq!(shown(START), draw(START));
+    let half = Part::new(0, 0, 5000, 10_000).unwrap();
+    let asked = moved(START, InputEvent::Show(half));
+    assert_eq!(asked, Dot { showing: Some(half), ..START });
+    let given = shown(asked);
+    assert_eq!((given.width(), given.height(), given.part()), (480, 540, half));
+    assert_eq!(given.pixels()[..8], draw(START).pixels()[..8]);
+    assert_eq!(given, draw(START).cut(half, 1600));
 }
 
 // BREAK: the dot is drawn the same whether held down or not.

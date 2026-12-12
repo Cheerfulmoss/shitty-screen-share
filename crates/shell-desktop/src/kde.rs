@@ -4,12 +4,13 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
 
 use sss_core::desk::PassedInput;
-use sss_core::desktop::{Declined, Desktop, Hands, Opened, Screen, ScreenOver, Withdrawal};
+use sss_core::desktop::{Declined, Desktop, Hands, Opened, Screen, ScreenOver, Wanted, Withdrawal};
 use sss_core::frame::Frame;
 use sss_core::input::{InputEvent, Point, ScrollOwed, Shift};
-use sss_core::tuning::{FRAME_LONGEST_SIDE, STILL_SCREEN_WAIT};
+use sss_core::tuning::{FRAME_LONGEST_SIDE, PART_LOOK_EVERY};
 
 use crate::frames::{Ended, Frames};
 use crate::portal::{Failure, Portal, Sharing};
@@ -37,12 +38,12 @@ impl Desktop for KdeDesktop {
         // the session again.
         let handle =
             sharing.take_frames_handle().ok_or_else(|| Declined("no frames were given".into()))?;
-        let frames = Frames::watch(handle, sharing.screen().stream, FRAME_LONGEST_SIDE);
-        let over = Over::default();
-        Ok(Opened {
-            screen: Box::new(KdeScreen { frames, over: over.clone(), any_taken: false }),
-            hands: Box::new(KdeHands { sharing, over, scroll_owed: ScrollOwed::new() }),
-        })
+        let frames = Frames::watch(handle, sharing.screen().stream);
+        let (over, wanted) = (Over::default(), Wanted::new());
+        let began = Instant::now();
+        let screen = KdeScreen { frames, over: over.clone(), wanted: wanted.clone(), began };
+        let hands = KdeHands { sharing, over, wanted, scroll_owed: ScrollOwed::new() };
+        Ok(Opened { screen: Box::new(screen), hands: Box::new(hands) })
     }
 }
 
@@ -64,7 +65,9 @@ impl Over {
 struct KdeScreen {
     frames: Frames,
     over: Over,
-    any_taken: bool,
+    wanted: Wanted,
+    /// When the frames were first waited for, or the last one came.
+    began: Instant,
 }
 
 impl KdeScreen {
@@ -75,21 +78,23 @@ impl KdeScreen {
 }
 
 impl Screen for KdeScreen {
-    /// The next frame. A still screen sends none, so this waits as long as
-    /// it takes, looking now and then whether the session is over (rows
-    /// K6, K8). Frames that all had to be refused end it, with the reason:
-    /// a phone shown nothing must not count as a live session.
+    /// The next picture: the part of the screen the phone wants, when a
+    /// new frame has come or another part is wanted. A still screen sends
+    /// no frames, so this waits as long as it takes, looking now and then
+    /// whether the session is over (rows K6, K8) or another part is wanted
+    /// (row V5). Frames that all had to be refused end it, with the
+    /// reason: a phone shown nothing must not count as a live session.
     fn next_frame(&mut self) -> Result<Frame, ScreenOver> {
         loop {
             if self.over.is_set() {
                 return Err(ScreenOver(None));
             }
-            match self.frames.next(STILL_SCREEN_WAIT) {
+            match self.frames.next(PART_LOOK_EVERY, self.wanted.get(), FRAME_LONGEST_SIDE) {
                 Ok(Some(frame)) => {
-                    self.any_taken = true;
+                    self.began = Instant::now();
                     return Ok(frame);
                 }
-                Ok(None) if !self.any_taken && self.frames.refused() > 0 => {
+                Ok(None) if self.frames.none_usable(self.began.elapsed()) => {
                     let standing = self.frames.standing();
                     return Err(self.end(Some(format!("no frame could be used ({standing})"))));
                 }
@@ -103,6 +108,7 @@ impl Screen for KdeScreen {
 struct KdeHands {
     sharing: Sharing,
     over: Over,
+    wanted: Wanted,
     scroll_owed: ScrollOwed,
 }
 
@@ -118,7 +124,8 @@ impl KdeHands {
 
 impl Hands for KdeHands {
     /// Only a position inside the screen, or how far to scroll, and one
-    /// of four kinds ever reaches KDE (row K9). Once the session is over there is nothing to
+    /// of four kinds ever reaches KDE (row K9); the fifth, which part of
+    /// the screen to show, stays in this program. Once the session is over there is nothing to
     /// apply an input to, and none is sent. A failure ends the session
     /// here too, so that inputs already on their way do not each wait for
     /// a desktop that has stopped answering.
@@ -131,6 +138,10 @@ impl Hands for KdeHands {
             InputEvent::Press(point) => (point, Some(true)),
             InputEvent::Release(point) => (point, Some(false)),
             InputEvent::Scroll(shift) => return self.scroll(shift),
+            InputEvent::Show(part) => {
+                self.wanted.set(part);
+                return Ok(());
+            }
         };
         let (x, y) = self.place(point);
         let moved = self.sharing.move_to(x, y);
