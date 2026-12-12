@@ -56,9 +56,12 @@ fn a_function_is_measured_whatever_its_signature() {
     assert_eq!(lines_of(60, "fn bound<T>(x: T) -> u8\nwhere\n    T: Into<[u8; 4]>,"), [(1, 64)]);
 }
 
+// A function with no body ends at its `;` and is not measured; the one
+// after it is measured on its own, from its own first line.
 // BREAK: a function with no body, or `fn` used as a type, is counted.
 #[test]
 fn what_is_not_a_function_body_is_not_measured() {
-    let source = "trait T {\n    fn no_body(&self) -> u8;\n}\ntype F = fn(u8) -> u8;\n";
-    assert_eq!(functions(&code_only(source)), []);
+    let source = "trait T {\n    fn no_body(&self) -> u8;\n    fn with_body(&self) -> u8 {\n        \
+                  1\n    }\n}\ntype F = fn(u8) -> u8;\n";
+    assert_eq!(functions(&code_only(source)), [(3, 3)]);
 }

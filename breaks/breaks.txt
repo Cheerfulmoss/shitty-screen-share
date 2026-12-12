@@ -474,7 +474,7 @@ test: sss-shell-net door a_request_without_https_gets_no_page
 
 file: crates/shell-net/src/conn.rs
 find: let hanging_up = phone.hang_up.load(Ordering::SeqCst);<NL>        send_waiting(tls, &phone.mailbox)?;
-put: send_waiting(tls, &phone.mailbox)?;<NL>        std::thread::sleep(Duration::from_millis(40));<NL>        let hanging_up = phone.hang_up.load(Ordering::SeqCst);
+put: send_waiting(tls, &phone.mailbox)?;<NL>        std::thread::sleep(std::time::Duration::from_millis(40));<NL>        let hanging_up = phone.hang_up.load(Ordering::SeqCst);
 test: sss-shell-net door the_channel_carries_messages_both_ways_and_ends_cleanly
 
 file: crates/shell-net/src/conn.rs
@@ -554,7 +554,7 @@ test: sss-walls walls w8_test_peers_is_never_on_by_default
 
 file: crates/core/src/record.rs
 find: /// How a session ended.
-put: pub fn forged() -> crate::outgoing::Outgoing {<NL>    crate::outgoing::Outgoing::status(3)<NL>}<NL><NL>/// How a session ended.
+put: pub fn forged() -> crate::outgoing::Outgoing {<NL>    crate::outgoing::Outgoing::status(crate::outgoing::Status::Live)<NL>}<NL><NL>/// How a session ended.
 test: sss-walls walls w9_only_the_desk_mints_messages_and_inputs
 
 file: crates/practice/Cargo.toml
