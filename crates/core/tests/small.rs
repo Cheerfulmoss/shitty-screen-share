@@ -261,50 +261,30 @@ fn only_a_yes_with_the_pointer_and_one_sized_screen_is_usable() {
 }
 
 // "Numbers", row K5: a frame is shrunk as it is cut out of the screen's
-// rows. A 4 x 2 frame in rows of 20 bytes (16 of pixels, 4 unused), shrunk
-// to a longest side of 2, is 2 x 1: the pixels at columns 0 and 2 of row 0.
+// rows. A 2 x 4 frame in rows of 12 bytes (8 of pixels, 4 unused), shrunk
+// to a longest side of 2, is 1 x 2: the first pixel of rows 0 and 2.
 // BREAK: the shrunk frame is sampled as if the rows had no unused ends.
 #[test]
 fn a_frame_is_shrunk_as_it_is_cut_out_of_rows() {
-    let row = |n: u8| {
-        [
-            n,
-            n,
-            n,
-            255,
-            n + 1,
-            n + 1,
-            n + 1,
-            255,
-            n + 2,
-            n + 2,
-            n + 2,
-            255,
-            n + 3,
-            0,
-            0,
-            255,
-            9,
-            9,
-            9,
-            9,
-        ]
-    };
-    let rows = [row(10), row(20)].concat();
-    let small = Frame::shrunk_from_rows((4, 2), Layout::Bgrx, 20, &rows, 2).unwrap();
-    assert_eq!((small.width(), small.height()), (2, 1));
-    assert_eq!(small.pixels(), [10, 10, 10, 255, 12, 12, 12, 255]);
+    let row = |n: u8| [n, n, n, 255, n + 1, n + 1, n + 1, 255, 9, 9, 9, 9];
+    let rows = [row(10), row(20), row(30), row(40)].concat();
+    let small = Frame::shrunk_from_rows((2, 4), Layout::Bgrx, 12, &rows, 2).unwrap();
+    assert_eq!((small.width(), small.height()), (1, 2));
+    assert_eq!(small.pixels(), [10, 10, 10, 255, 30, 30, 30, 255]);
 }
 
 // Shrinking while cutting gives exactly what cutting and then shrinking
-// gives, for every small size and every limit; and the same refusals.
+// gives, for every small size and every limit. The frame to compare with
+// is cut out here by hand, row by row, not by the function under test.
 // BREAK: the two ways of shrinking pick different pixels.
 #[test]
 fn shrinking_while_cutting_equals_cutting_then_shrinking() {
-    for (width, height) in [(1, 1), (3, 2), (5, 7), (8, 8), (9, 4)] {
-        let row_length = width as usize * 4 + 3;
+    for (width, height) in [(1u32, 1u32), (3, 2), (5, 7), (8, 8), (9, 4)] {
+        let (in_row, row_length) = (width as usize * 4, width as usize * 4 + 3);
         let rows: Vec<u8> = (0..row_length * height as usize).map(|n| (n % 251) as u8).collect();
-        let whole = Frame::from_rows((width, height), Layout::Rgbx, row_length, &rows).unwrap();
+        let by_hand: Vec<u8> =
+            rows.chunks(row_length).flat_map(|row| &row[..in_row]).copied().collect();
+        let whole = Frame::new(width, height, Layout::Rgbx, by_hand).unwrap();
         for longest in 1..=10 {
             let at_once =
                 Frame::shrunk_from_rows((width, height), Layout::Rgbx, row_length, &rows, longest);
