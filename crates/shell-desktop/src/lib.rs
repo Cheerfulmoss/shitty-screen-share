@@ -8,4 +8,4 @@ pub mod frames;
 pub mod kde;
 pub mod portal;
 #[cfg(feature = "capture")]
-mod wanted;
+mod stream_format;

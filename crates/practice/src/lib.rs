@@ -10,9 +10,14 @@ use sss_core::frame::{Frame, Layout, Part};
 use sss_core::input::{InputEvent, ScrollOwed};
 use sss_core::tuning::FRAME_LONGEST_SIDE;
 
-/// The test card's size in pixels.
+/// The test card's size, in the units the dot and the grid are counted in.
 pub const WIDTH: u32 = 960;
 pub const HEIGHT: u32 = 540;
+
+/// How many pixels the card is drawn with for each unit, each way. More
+/// than one so that the card has more pixels than are sent of the whole,
+/// as a real screen has: a part, when zoomed, then really is sharper.
+pub const FINE: u32 = 2;
 
 /// Where the dot is and whether it is held down. `None` once closed.
 type Shared = Arc<Mutex<Option<Dot>>>;
@@ -89,15 +94,10 @@ pub fn moved(dot: Dot, event: InputEvent) -> Dot {
     Dot { x: point.x.of(WIDTH), y: point.y.of(HEIGHT), down, ..dot }
 }
 
-/// What the practice screen gives: the card, or the part of it asked for.
-/// Pure. The card has no more pixels than it has, so a part is no sharper
-/// than the whole; it is cut all the same, as a real screen's would be.
+/// What the practice screen gives: the card, or the part of it asked for,
+/// cut and shrunk as a real screen's is. Pure.
 pub fn shown(dot: Dot) -> Frame {
-    let card = draw(dot);
-    match dot.showing {
-        Some(part) => card.cut(part, FRAME_LONGEST_SIDE),
-        None => card,
-    }
+    draw(dot).cut(dot.showing.unwrap_or(Part::WHOLE), FRAME_LONGEST_SIDE)
 }
 
 /// The test card with the dot on it. Pure. A grid every 60 pixels, a white
@@ -105,13 +105,18 @@ pub fn shown(dot: Dot) -> Frame {
 /// and green when held down. Scrolling moves the grid as a page would
 /// move: scrolled down, its lines are further up.
 pub fn draw(dot: Dot) -> Frame {
-    let mut pixels = Vec::with_capacity((WIDTH * HEIGHT * 4) as usize);
-    for y in 0..HEIGHT {
-        for x in 0..WIDTH {
-            pixels.extend_from_slice(&colour_at(x, y, dot));
+    let (wide, high) = (WIDTH * FINE, HEIGHT * FINE);
+    let mut pixels = Vec::with_capacity((wide * high * 4) as usize);
+    for y in 0..high {
+        for x in 0..wide {
+            // A hairline one pixel wide every 30 units, which only shows
+            // as a line where the card is seen at its own pixels.
+            let hair = FINE > 1 && (x % (30 * FINE) == 1 || y % (30 * FINE) == 1);
+            let colour = if hair { [70, 62, 88, 255] } else { colour_at(x / FINE, y / FINE, dot) };
+            pixels.extend_from_slice(&colour);
         }
     }
-    Frame::new(WIDTH, HEIGHT, Layout::Rgbx, pixels).expect("the card's size is fixed and right")
+    Frame::new(wide, high, Layout::Rgbx, pixels).expect("the card's size is fixed and right")
 }
 
 /// The colour of one pixel of the card. Pure.

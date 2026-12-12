@@ -104,8 +104,9 @@ pub const PING_EVERY: Duration = Duration::from_secs(2);
 /// questions go unanswered in this time.
 pub const PHONE_SILENCE_MAX: Duration = Duration::from_secs(6);
 
-/// How long the screen may stay still before the wait for its next frame
-/// starts over. Only a wait: a still screen sends no frames.
+/// How long the screen's frames are waited for before it is asked whether
+/// every one that came had to be refused (row K5). A still screen sends
+/// none, which is not a fault.
 pub const STILL_SCREEN_WAIT: Duration = Duration::from_secs(1);
 
 /// How long the program may take to close after Ctrl+C before it is cut

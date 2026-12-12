@@ -34,6 +34,9 @@ pub fn start(
                     break;
                 }
             };
+            // The screens cut their frames to size themselves; shrinking
+            // here, which then does nothing, is the one place that makes
+            // sure whatever the screen.
             let Some(jpeg) = encode(&frame.shrunk_to(FRAME_LONGEST_SIDE), JPEG_QUALITY) else {
                 break;
             };

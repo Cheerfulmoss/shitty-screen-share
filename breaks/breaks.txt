@@ -1170,7 +1170,7 @@ put: *owed = 0;
 test: sss-core input the_computer_scrolls_against_the_fingers
 
 file: crates/core/src/desk.rs
-find: let rationed = !matches!(event, InputEvent::Press(_) | InputEvent::Release(_));
+find: let rationed = matches!(event, InputEvent::MoveTo(_) | InputEvent::Scroll(_));
 put: let rationed = matches!(event, InputEvent::MoveTo(_));
 test: sss-core desk_limits a_scroll_is_rationed_and_leaves_a_held_button_alone
 
@@ -1481,12 +1481,12 @@ find: Jpeg::of(Part::WHOLE, bytes)
 put: Jpeg::of(Part::new(0, 0, 5000, 10_000)?, bytes)
 test: sss-core parts a_picture_knows_its_part
 
-file: crates/core/src/desktop.rs
+file: crates/core/src/kept.rs
 find: let due = came > 0 && self.0 != Some((came, part));
 put: let due = came > 0 && self.0.map(|(given, _)| given) != Some(came);
 test: sss-core parts another_part_of_the_same_frame_is_due
 
-file: crates/core/src/desktop.rs
+file: crates/core/src/kept.rs
 find: let due = came > 0 && self.0 != Some((came, part));
 put: let due = self.0 != Some((came, part));
 test: sss-core parts another_part_of_the_same_frame_is_due
@@ -1497,9 +1497,9 @@ put: for edge in Part::WHOLE.edges() {
 test: sss-core desk_limits a_picture_goes_only_to_the_live_session
 
 file: crates/core/src/desk.rs
-find: let rationed = !matches!(event, InputEvent::Press(_) | InputEvent::Release(_));
-put: let rationed = matches!(event, InputEvent::MoveTo(_) | InputEvent::Scroll(_));
-test: sss-core desk_limits show_this_part_is_passed_rationed_and_leaves_the_button_alone
+find: let rationed = matches!(event, InputEvent::MoveTo(_) | InputEvent::Scroll(_));
+put: let rationed = !matches!(event, InputEvent::Press(_) | InputEvent::Release(_));
+test: sss-core desk_limits show_this_part_is_passed_never_dropped_and_leaves_the_button_alone
 
 file: crates/practice/src/lib.rs
 find: Some(part) => card.cut(part, FRAME_LONGEST_SIDE),
@@ -1545,3 +1545,23 @@ file: crates/core/src/touch.js
 find: if (e.kind === "time") ask(t, e, out);
 put: ask(t, e, out);
 test: sss-core touch_js the_part_in_view_is_asked_for_when_it_changes
+
+file: crates/core/src/kept.rs
+find: let Some(layout) = layout.filter(|_| rows_fit(size, row_length, rows.len()).is_ok()) else {
+put: let Some(layout) = layout else {
+test: sss-core parts the_newest_frame_is_kept_and_parts_are_given_once
+
+file: crates/core/src/kept.rs
+find: self.rows.clear();
+put: self.rows.truncate(self.rows.len());
+test: sss-core parts the_newest_frame_is_kept_and_parts_are_given_once
+
+file: crates/core/src/kept.rs
+find: if !self.given.due(self.came, part) {<NL>            return None;<NL>        }
+put: let _ = self.given.due(self.came, part);
+test: sss-core parts the_newest_frame_is_kept_and_parts_are_given_once
+
+file: crates/core/src/kept.rs
+find: self.refused = self.refused.saturating_add(1);
+put: self.refused = self.refused.saturating_add(0);
+test: sss-core parts the_newest_frame_is_kept_and_parts_are_given_once

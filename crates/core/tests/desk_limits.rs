@@ -289,11 +289,11 @@ fn a_scroll_is_rationed_and_leaves_a_held_button_alone() {
 }
 
 // Design 04, row V2: "show this part" is passed to the desktop for a live
-// session, is rationed with moves and scrolls, and leaves a held button
-// alone.
-// BREAK: asking for a part escapes the limit, or lets a held button go.
+// session, is never dropped by the limit on moves, and leaves a held
+// button alone.
+// BREAK: an asking for a part is dropped, or lets a held button go.
 #[test]
-fn show_this_part_is_passed_rationed_and_leaves_the_button_alone() {
+fn show_this_part_is_passed_never_dropped_and_leaves_the_button_alone() {
     use sss_core::input::{InputEvent, read};
     let from_phone = |bytes: &[u8]| Event::FromPhone { conn: PHONE, bytes: bytes.to_vec() };
     let show = [5, 0x09, 0xC4, 0, 0, 0x1D, 0x4C, 0x27, 0x10];
@@ -303,10 +303,11 @@ fn show_this_part_is_passed_rationed_and_leaves_the_button_alone() {
     let [Action::Apply(input)] = passed.as_slice() else { panic!("not passed: {passed:?}") };
     let part = Part::new(2500, 0, 7500, 10_000).unwrap();
     assert_eq!((input.event(), input.session()), (InputEvent::Show(part), session));
-    for _ in 1..INPUTS_PER_SECOND {
+    for _ in 0..INPUTS_PER_SECOND {
         assert_eq!(desk.handle(from_phone(&[1, 0, 7, 0, 7]), at(1)).len(), 1);
     }
-    assert_eq!(desk.handle(from_phone(&show), at(1)), []);
+    assert_eq!(desk.handle(from_phone(&[1, 0, 7, 0, 7]), at(1)), []);
+    assert_eq!(desk.handle(from_phone(&show), at(1)).len(), 1);
     let ended = desk.handle(Event::Typed(Word::Stop), at(2));
     let Some(Action::Apply(let_up)) = ended.first() else { panic!("no button let up") };
     assert_eq!(let_up.event(), read(&[3, 0, 7, 0, 7]).unwrap());

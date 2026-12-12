@@ -50,6 +50,9 @@ fn a_whole_session_from_request_to_stop() {
         part = next_picture(&mut phone);
     }
     assert_eq!(part[8..10], [0xFF, 0xD8]);
+    // Sharper: the whole card is sent 1600 wide, of which its middle half
+    // is 800; that half by itself is sent at the card's own 960.
+    assert_eq!((jpeg_width(&untouched[8..]), jpeg_width(&part[8..])), (1600, 960));
     send_message(&mut phone, &[5, 0, 0, 0, 0, 0x27, 0x10, 0x27, 0x10]);
     while part != untouched {
         assert!(Instant::now() < give_up, "the whole screen never came back");
@@ -119,4 +122,14 @@ fn deny_busy_and_asking_again() {
     assert!(record.contains("BUSY 127.0.0.1"), "{record}");
     assert!(!record.contains("LIVE"), "{record}");
     program.quit();
+}
+
+/// How wide a JPEG says it is: the width in its first frame header, which
+/// starts FF C0 (or C1, C2), then a length, a precision, the height and
+/// the width, each two bytes but the precision.
+fn jpeg_width(jpeg: &[u8]) -> u16 {
+    let header =
+        jpeg.windows(2).position(|pair| pair[0] == 0xFF && (0xC0..=0xC2).contains(&pair[1]));
+    let at = header.expect("a JPEG without a frame header") + 7;
+    u16::from_be_bytes([jpeg[at], jpeg[at + 1]])
 }

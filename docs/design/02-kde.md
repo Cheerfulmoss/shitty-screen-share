@@ -105,7 +105,8 @@ desktop".
 - Without `--practice` the program shares the real screen. `--practice` still shares
   the test card. A program built without the KDE part says so and does nothing else.
 - A frame is shrunk as it is taken from KDE's buffer (the probe showed 36 MB frames,
-  60 a second); the whole frame is never copied.
+  60 a second); the whole frame is never copied. (Changed by design 04: the newest
+  frame is now kept whole, so that a part of it can be cut out when asked for.)
 - K4 and K7 are decided in the core, with tests and breaks: a held button is let up
   before a session ends, and an unanswered KDE question is taken back when its session
   ends, so the next session is not stuck behind it.
@@ -135,7 +136,8 @@ Rows K10, K11 and K12 were added, and these changed:
 
 Known and left:
 
-- Every frame is shrunk as it arrives, 60 a second, though 15 are sent. Measured
+- (No longer so since design 04, which has its own cost.) Every frame is shrunk as it
+  arrives, 60 a second, though 15 are sent. Measured
   here at about 3.5 ms a frame, a fifth to a quarter of one core. Dropping frames
   earlier risks losing the last one before the screen goes still.
 - Presses are not rationed (E5 rations moves only), so an approved phone can click as

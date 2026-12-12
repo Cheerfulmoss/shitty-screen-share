@@ -216,8 +216,10 @@ impl Desk {
             return self.end(Ending::BadMessage, now);
         };
         // Moves and scrolls are rationed. A press or a release always
-        // passes: a dropped release would leave the button held down.
-        let rationed = !matches!(event, InputEvent::Press(_) | InputEvent::Release(_));
+        // passes: a dropped release would leave the button held down. So
+        // does "show this part": the phone says it once, and one dropped
+        // would leave the wrong picture up; the phone sends few.
+        let rationed = matches!(event, InputEvent::MoveTo(_) | InputEvent::Scroll(_));
         if rationed && !sitting.move_fits(now) {
             sitting.dropped_inputs = sitting.dropped_inputs.saturating_add(1);
             return Vec::new();

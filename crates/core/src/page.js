@@ -41,14 +41,15 @@ function status(code) {
 // Each picture is a blob with an address of its own, which must be given
 // back or the phone keeps every picture it was ever sent. Two are held at
 // most for each of the two pictures: the one on show and the one loading.
-// Gives the way to paint a picture; `shown` is told what was painted.
-function painter(image, shown) {
+// Gives the way to paint a picture; `painted` is told what was painted.
+function painter(image, painted) {
   let shownUrl = null;
   let loading = null;
   image.onload = () => {
+    if (!loading) return;
     if (shownUrl) URL.revokeObjectURL(shownUrl);
     shownUrl = loading.url;
-    shown(loading);
+    painted(loading);
     loading = null;
   };
   image.onerror = () => {
@@ -64,11 +65,14 @@ function painter(image, shown) {
 }
 
 // Design 04, row V7. A picture of the whole screen is the picture; a part
-// is laid over it, where its edges say. A whole picture takes the part
-// away, unless the part came after it and was only quicker to load.
+// is laid over it, where its edges say. Pictures are counted as they come,
+// because they finish loading in any order: whichever of the newest whole
+// and the newest part came later decides whether a part is on show.
 let pictures = 0;
+let wholeCount = 0;
 let partCount = 0;
 const paintWhole = painter(whole, ({ count }) => {
+  wholeCount = count;
   if (count > partCount) part.hidden = true;
   if (live) {
     pass.hidden = true;
@@ -81,8 +85,8 @@ const paintPart = painter(part, ({ edges, count }) => {
   part.style.top = top / 100 + "%";
   part.style.width = (right - left) / 100 + "%";
   part.style.height = (bottom - top) / 100 + "%";
-  part.hidden = false;
   partCount = count;
+  part.hidden = count < wholeCount;
 });
 
 // A picture comes as its four edges, in ten-thousandths of the screen, and

@@ -462,3 +462,24 @@ Reading (lead): this changes law L1, which today has the program answer nothing 
 outside the home network. A law changes only by the owner's ruling on a written
 design, so this gets a design of its own (05) with questions for the owner before
 anything is built. It waits behind design 04.
+
+## R13. Open mode: what it is
+When: 2026-12-12, 21:58 and after.
+
+To the four questions of the proposed design 05, the owner, in their words:
+
+> 1) same network still, just when I’m not at it
+> 2) not for open mode, that’s the job of the passphrase. Set on startup.
+> 3) re above
+> 4) probably not cause it’s the same network
+
+Then, to two questions with choices: where the passphrase comes from: "Program makes
+it": six random English words, new at every start, shown once in the terminal; how
+the phone gives it: "In the address": without the right words the computer says
+nothing at all.
+
+Reading (lead): law L1 does not change: open mode answers the home network only.
+What changes, in open mode only, is law L2: nobody approves a session at the
+computer; the passphrase does. Open mode is chosen when the program starts and at no
+other time. Law L3 stands: a session shows on the computer and can be stopped there.
+Design 05 is to be rewritten on this; it waits behind design 04.

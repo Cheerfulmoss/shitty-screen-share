@@ -1,8 +1,8 @@
 //! Design 04: parts of the screen.
 
-use sss_core::desktop::Given;
 use sss_core::frame::{Frame, Jpeg, Layout, Part};
 use sss_core::input::{BadInput, InputEvent, read};
+use sss_core::kept::{Given, Kept};
 use sss_core::tuning::PART_SMALLEST;
 
 fn part(left: u16, top: u16, right: u16, bottom: u16) -> Part {
@@ -112,4 +112,31 @@ fn another_part_of_the_same_frame_is_due() {
     assert!(given.due(2, half));
     assert!(given.due(2, Part::WHOLE));
     assert!(!given.due(2, Part::WHOLE));
+}
+
+// Rows V4, V5 and K5: the newest frame is kept whole; a part is given when
+// a frame has come or another part is wanted, once each; rows that do not
+// fit their size, or have no layout, are refused and counted, and what was
+// kept stays; a smaller frame after a larger one is kept as it is.
+// BREAK: a still screen gives a part twice or never; a bad frame is kept.
+#[test]
+fn the_newest_frame_is_kept_and_parts_are_given_once() {
+    let quarter = part(5000, 5000, 10_000, 10_000);
+    let mut kept = Kept::default();
+    assert_eq!(kept.take(Part::WHOLE, 100), None);
+    kept.keep((4, 4), Some(Layout::Bgrx), 19, &rows());
+    let whole = kept.take(Part::WHOLE, 100).unwrap();
+    assert_eq!(whole, Frame::from_rows((4, 4), Layout::Bgrx, 19, &rows()).unwrap());
+    assert_eq!(kept.take(Part::WHOLE, 100), None);
+    assert_eq!(kept.take(quarter, 100), Some(whole.cut(quarter, 100)));
+    assert_eq!(kept.take(quarter, 100), None);
+    kept.keep((4, 4), Some(Layout::Bgrx), 19, &[0; 40]);
+    kept.keep((4, 4), None, 19, &rows());
+    kept.refuse();
+    assert_eq!((kept.came(), kept.refused()), (1, 3));
+    assert_eq!(kept.take(quarter, 100), None);
+    assert_eq!(kept.take(Part::WHOLE, 100), Some(whole));
+    kept.keep((1, 1), Some(Layout::Rgbx), 4, &[7, 8, 9, 255]);
+    let small = kept.take(Part::WHOLE, 100).unwrap();
+    assert_eq!((small.width(), small.height(), small.pixels()), (1, 1, &[7, 8, 9, 255][..]));
 }

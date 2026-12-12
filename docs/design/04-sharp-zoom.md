@@ -37,12 +37,12 @@ most 15 times a second, when a new frame has come or the phone looks elsewhere.
 | Row | Promise |
 | --- | --- |
 | V1 | "Show this part" is a fifth kind of input: 9 bytes: kind 5, then left, top, right, bottom in ten-thousandths of the screen. Each edge is inside the screen, right is past left and bottom past top by at least 1 percent of the screen. Anything else of that kind ends the session like any bad message. (E6, K9: one of five kinds now.) |
-| V2 | It is rationed together with moves and scrolls (E5), is never passed before a session is live (L2), and neither presses nor lets up the button (K4). |
+| V2 | It is never passed before a session is live (L2), and neither presses nor lets up the button (K4). It is not rationed as moves are (E5): the phone says it once, and one dropped would leave the wrong picture up. The phone sends at most eight a second; a phone that floods them is made to wait like any other (K11), and cutting is done 15 times a second at most whatever is asked. |
 | V3 | Every picture sent says which part of the screen it is: kind 1, the four edges, then the JPEG. The picture is that part and nothing else of the screen. |
 | V4 | A part is cut from the frame at the screen's own pixels and shrunk only if its longest side is over 1,600; it is never enlarged. The part's edges land on whole pixels, the far ones rounded outwards, and a part is at least one pixel each way. |
 | V5 | When the phone asks for another part and the screen sends no new frame, the part is still sent, cut from the newest frame at hand. |
 | V6 | The phone asks for what is in view and a tenth more on each side, kept inside the screen; not zoomed, for the whole screen. It asks only when that has changed, and at most once in 120 ms. |
-| V7 | The phone shows each picture where its edges say: a whole picture as the picture, a part laid over it in its place. A whole picture arriving takes the part away. |
+| V7 | The phone shows each picture where its edges say: a whole picture as the picture, a part laid over it in its place. Whichever of the newest whole and the newest part was sent later decides whether a part is on show, in whatever order they finish loading. |
 
 ## Law L5
 

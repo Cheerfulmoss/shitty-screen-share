@@ -67,25 +67,6 @@ impl Default for Wanted {
     }
 }
 
-/// What a screen last gave: of which frame, counted as they came, and
-/// which part of it. A picture is due when a frame has come that was not
-/// given, or another part is wanted than was given, even of the same
-/// frame: a screen that is not changing sends no new one (row V5).
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub struct Given(Option<(u64, Part)>);
-
-impl Given {
-    /// Whether `part` of the newest of `came` frames is still to give.
-    /// Mutates: if so, it now counts as given.
-    pub fn due(&mut self, came: u64, part: Part) -> bool {
-        let due = came > 0 && self.0 != Some((came, part));
-        if due {
-            self.0 = Some((came, part));
-        }
-        due
-    }
-}
-
 pub trait Desktop: Send {
     /// Asks the desktop to share its screen and take input. Blocks until
     /// the person at the computer has answered, or the question is

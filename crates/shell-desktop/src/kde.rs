@@ -66,7 +66,7 @@ struct KdeScreen {
     frames: Frames,
     over: Over,
     wanted: Wanted,
-    /// When the frames were first waited for, or the last one came.
+    /// When the frames were first waited for.
     began: Instant,
 }
 
@@ -90,10 +90,7 @@ impl Screen for KdeScreen {
                 return Err(ScreenOver(None));
             }
             match self.frames.next(PART_LOOK_EVERY, self.wanted.get(), FRAME_LONGEST_SIDE) {
-                Ok(Some(frame)) => {
-                    self.began = Instant::now();
-                    return Ok(frame);
-                }
+                Ok(Some(frame)) => return Ok(frame),
                 Ok(None) if self.frames.none_usable(self.began.elapsed()) => {
                     let standing = self.frames.standing();
                     return Err(self.end(Some(format!("no frame could be used ({standing})"))));

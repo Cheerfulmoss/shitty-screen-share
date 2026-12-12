@@ -10,11 +10,11 @@ use pipewire as pw;
 use pw::spa::buffer::ChunkFlags;
 use pw::spa::param::video::VideoInfoRaw;
 use pw::spa::pod::Pod;
-use sss_core::desktop::Given;
-use sss_core::frame::{Frame, Layout, Part, rows_fit};
+use sss_core::frame::{Frame, Part};
+use sss_core::kept::Kept;
 use sss_core::tuning::STILL_SCREEN_WAIT;
 
-use crate::wanted::{layout_of, wanted_formats, what_we_are};
+use crate::stream_format::{layout_of, wanted_formats, what_we_are};
 
 /// The screen's frames. Only the newest is kept, whole and as it came,
 /// replaced by the next (rows F1, F2; design 04 on why whole); pictures
@@ -35,32 +35,12 @@ struct Shared {
 
 #[derive(Default)]
 struct Place {
-    /// The newest frame's rows as they came, and what they are rows of.
-    rows: Vec<u8>,
-    row_length: usize,
-    size: (u32, u32),
-    layout: Option<Layout>,
-    /// How many frames have come, and what was last given of them.
-    came: u64,
-    given: Given,
-    /// Frames refused because their bytes did not fit what the stream
-    /// said of itself (row K5).
-    refused: u32,
+    kept: Kept,
     /// The stream's last state and the format it settled on, in words.
     state: String,
     format: String,
     /// Set once there will be no more frames: how the receiving ended.
     ended: Option<Result<(), String>>,
-}
-
-impl Place {
-    /// The part asked for, cut from the frame kept. `None` only if the
-    /// rows kept do not fit their size, which they were checked to do
-    /// when they were kept.
-    fn cut_out(&self, part: Part, longest: u32) -> Option<Frame> {
-        let layout = self.layout?;
-        Frame::cut_from_rows(self.size, layout, self.row_length, &self.rows, part, longest).ok()
-    }
 }
 
 impl Shared {
@@ -99,9 +79,8 @@ impl Frames {
         let give_up = Instant::now() + wait;
         let mut place = self.shared.place();
         loop {
-            let came = place.came;
-            if place.given.due(came, part) {
-                return Ok(place.cut_out(part, longest));
+            if let Some(frame) = place.kept.take(part, longest) {
+                return Ok(Some(frame));
             }
             if place.ended.is_some() {
                 return Err(Ended);
@@ -119,7 +98,7 @@ impl Frames {
     /// that came had to be refused and none could be kept (row K5).
     pub fn none_usable(&self, waited: Duration) -> bool {
         let place = self.shared.place();
-        waited >= STILL_SCREEN_WAIT && place.came == 0 && place.refused > 0
+        waited >= STILL_SCREEN_WAIT && place.kept.came() == 0 && place.kept.refused() > 0
     }
 
     /// Why the receiving ended, if it ended because something went wrong.
@@ -137,7 +116,7 @@ impl Frames {
             Some(Err(why)) => format!("ended with: {why}"),
         };
         let (state, format) = (&place.state, &place.format);
-        format!("state {state:?}; format {format:?}; {} refused; {ended}", place.refused)
+        format!("state {state:?}; format {format:?}; {} refused; {ended}", place.kept.refused())
     }
 }
 
@@ -222,9 +201,8 @@ fn note_format(seen: &mut Seen, id: u32, param: Option<&Pod>) {
     seen.shared.place().format = format!("{format:?} {}x{}", size.width, size.height);
 }
 
-/// Takes one frame from the stream and keeps it, whole, in place of the
-/// one kept before; or refuses it. The copy is made into the room the
-/// last frame used, so nothing is asked of the memory but the copying.
+/// Takes one frame from the stream and has it kept, whole, in place of the
+/// one kept before; or refused.
 fn take_frame(stream: &pw::stream::Stream, seen: &mut Seen) {
     let Some(mut buffer) = stream.dequeue_buffer() else { return };
     let Some(data) = buffer.datas_mut().first_mut() else { return };
@@ -237,20 +215,11 @@ fn take_frame(stream: &pw::stream::Stream, seen: &mut Seen) {
     }
     let row_length = usize::try_from(chunk.stride()).unwrap_or(0);
     let size_said = (seen.format.size().width, seen.format.size().height);
-    let usable = layout_of(seen.format.format()).and_then(|layout| {
-        let rows = data.data()?.get(offset..offset.checked_add(size)?)?;
-        rows_fit(size_said, row_length, rows.len()).ok()?;
-        Some((layout, rows))
-    });
+    let rows = data.data().and_then(|all| all.get(offset..offset.checked_add(size)?));
     let mut place = seen.shared.place();
-    match usable {
-        Some((layout, rows)) => {
-            place.rows.clear();
-            place.rows.extend_from_slice(rows);
-            (place.row_length, place.size, place.layout) = (row_length, size_said, Some(layout));
-            place.came += 1;
-        }
-        None => place.refused = place.refused.saturating_add(1),
+    match rows {
+        Some(rows) => place.kept.keep(size_said, layout_of(seen.format.format()), row_length, rows),
+        None => place.kept.refuse(),
     }
     drop(place);
     seen.shared.changed.notify_all();
