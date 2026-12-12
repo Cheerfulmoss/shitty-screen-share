@@ -1321,8 +1321,8 @@ put: if (t.zoom.x === before.x + 1) t.moveTo = at;
 test: sss-core touch_js a_drag_near_the_edge_slides_the_view
 
 file: crates/core/src/touch.js
-find: if (t.mode !== "pressed" || !t.dragging) return;
-put: if (t.mode !== "pressed") return;
+find: if (t.mode !== "pressed" || !t.dragging || !isZoomed(t)) return;
+put: if (t.mode !== "pressed" || !isZoomed(t)) return;
 test: sss-core touch_js a_tap_near_the_edge_slides_nothing
 
 file: crates/core/src/view.js
@@ -1927,8 +1927,8 @@ put:     if !qr {
 test: shitty-screen-share open the_address_is_also_drawn_as_a_code_when_asked
 
 file: crates/app/src/start.rs
-find:         lines.extend(code_of(&address).unwrap_or_default());
-put:         lines.extend(code_of(host).unwrap_or_default());
+find:         lines.extend(code_of(&address).unwrap_or_else(no_code));
+put:         lines.extend(code_of(host).unwrap_or_else(no_code));
 test: shitty-screen-share open the_address_is_also_drawn_as_a_code_when_asked
 
 file: crates/app/src/start.rs
