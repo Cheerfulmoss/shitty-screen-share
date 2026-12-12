@@ -215,9 +215,10 @@ impl Desk {
         let Ok(event) = input::read(bytes) else {
             return self.end(Ending::BadMessage, now);
         };
-        // Only moves are rationed. A press or a release always passes: a
-        // dropped release would leave the button held down.
-        if matches!(event, InputEvent::MoveTo(_)) && !sitting.move_fits(now) {
+        // Moves and scrolls are rationed. A press or a release always
+        // passes: a dropped release would leave the button held down.
+        let rationed = matches!(event, InputEvent::MoveTo(_) | InputEvent::Scroll(_));
+        if rationed && !sitting.move_fits(now) {
             sitting.dropped_inputs = sitting.dropped_inputs.saturating_add(1);
             return Vec::new();
         }
@@ -225,6 +226,7 @@ impl Desk {
             InputEvent::Press(point) => Some(point),
             InputEvent::MoveTo(point) => sitting.held_at.map(|_| point),
             InputEvent::Release(_) => None,
+            InputEvent::Scroll(_) => sitting.held_at,
         };
         vec![Action::Apply(PassedInput { event, session: sitting.session })]
     }

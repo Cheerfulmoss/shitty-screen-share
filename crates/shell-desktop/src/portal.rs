@@ -229,6 +229,15 @@ impl Sharing {
         within("using the left button", DESKTOP_INPUT_WAIT, using)
     }
 
+    /// Scrolls whatever is under the pointer, across and down, in the
+    /// screen's own points. The desktop's portal has no use for being told
+    /// that a scroll has ended, so it is not told.
+    pub fn scroll(&self, across: f64, down: f64) -> Result<(), Failure> {
+        let scrolling =
+            self.portal.remote.notify_pointer_axis(&self.session, across, down, Default::default());
+        within("scrolling", DESKTOP_INPUT_WAIT, scrolling)
+    }
+
     /// Ends the session: the desktop stops the frames and takes no more
     /// input. Waits only so long for the desktop to confirm (row K6).
     pub fn close(mut self) -> Result<(), Failure> {

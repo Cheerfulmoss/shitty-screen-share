@@ -173,6 +173,18 @@ fn w6_the_size_limits_hold() {
             }
         }
     }
+    // The page's script and its tests: the same limits on a file and a line.
+    for file in files_under(&root().join("crates"), ".js") {
+        let (name, text) = (name_of(&file), read(&file));
+        if text.lines().count() > 300 {
+            over.push(format!("{name} has {} lines", text.lines().count()));
+        }
+        for (number, line) in text.lines().enumerate() {
+            if line.chars().count() > 100 {
+                over.push(format!("{name}:{} is {} characters", number + 1, line.chars().count()));
+            }
+        }
+    }
     assert_eq!(over, Vec::<String>::new());
 }
 

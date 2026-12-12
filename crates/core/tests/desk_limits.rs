@@ -222,6 +222,7 @@ fn a_held_button_is_let_up_where_the_pointer_really_is() {
     };
     let point_of = |bytes: &[u8]| match read(bytes).unwrap() {
         InputEvent::MoveTo(point) | InputEvent::Press(point) | InputEvent::Release(point) => point,
+        InputEvent::Scroll(_) => panic!("a scroll has no place"),
     };
     // The second fills with moves to one place; the move after is dropped.
     let (mut desk, _) = live();
@@ -252,4 +253,27 @@ fn a_button_that_is_not_held_is_left_alone() {
         let actions = desk.handle(Event::Typed(Word::Stop), at(2));
         assert!(matches!(actions[0], Action::CloseDesktop { .. }), "{actions:?}");
     }
+}
+
+// Design 03, row S3: scrolls are rationed together with moves; a scroll
+// neither lets a held button up nor moves the place it is let up at.
+// BREAK: scrolls pass without limit, or disturb a held button.
+#[test]
+fn a_scroll_is_rationed_and_leaves_a_held_button_alone() {
+    use sss_core::input::{InputEvent, Shift, read};
+    let from_phone = |bytes: &[u8]| Event::FromPhone { conn: PHONE, bytes: bytes.to_vec() };
+    let scroll = [4, 0xFF, 0x9C, 0x00, 0x64];
+    let (mut desk, session) = live();
+    desk.handle(from_phone(&[2, 0, 7, 0, 7]), at(1));
+    let passed = desk.handle(from_phone(&scroll), at(1));
+    let [Action::Apply(input)] = passed.as_slice() else { panic!("not passed: {passed:?}") };
+    assert_eq!(input.event(), InputEvent::Scroll(Shift::new(-100, 100).unwrap()));
+    assert_eq!(input.session(), session);
+    for _ in 1..INPUTS_PER_SECOND {
+        assert_eq!(desk.handle(from_phone(&[1, 0, 7, 0, 7]), at(1)).len(), 1);
+    }
+    assert_eq!(desk.handle(from_phone(&scroll), at(1)), []);
+    let ended = desk.handle(Event::Typed(Word::Stop), at(2));
+    let Some(Action::Apply(let_up)) = ended.first() else { panic!("no button let up") };
+    assert_eq!(let_up.event(), read(&[3, 0, 7, 0, 7]).unwrap());
 }

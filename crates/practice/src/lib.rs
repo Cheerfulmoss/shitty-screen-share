@@ -21,6 +21,8 @@ pub struct Dot {
     pub x: u32,
     pub y: u32,
     pub down: bool,
+    /// How far the card's grid has been scrolled, across and down.
+    pub scrolled: (i32, i32),
 }
 
 #[derive(Debug, Default)]
@@ -29,7 +31,7 @@ pub struct PracticeDesktop;
 impl Desktop for PracticeDesktop {
     /// Always says yes at once: there is nobody to ask.
     fn open(&mut self, _withdrawal: &Withdrawal) -> Result<Opened, Declined> {
-        let dot = Dot { x: WIDTH / 2, y: HEIGHT / 2, down: false };
+        let dot = Dot { x: WIDTH / 2, y: HEIGHT / 2, down: false, scrolled: (0, 0) };
         let shared: Shared = Arc::new(Mutex::new(Some(dot)));
         Ok(Opened {
             screen: Box::new(PracticeScreen(shared.clone())),
@@ -71,13 +73,18 @@ pub fn moved(dot: Dot, event: InputEvent) -> Dot {
         InputEvent::MoveTo(point) => (point, dot.down),
         InputEvent::Press(point) => (point, true),
         InputEvent::Release(point) => (point, false),
+        InputEvent::Scroll(shift) => {
+            let (across, down) = shift.scroll_of(WIDTH, HEIGHT);
+            return Dot { scrolled: (dot.scrolled.0 + across, dot.scrolled.1 + down), ..dot };
+        }
     };
-    Dot { x: point.x.of(WIDTH), y: point.y.of(HEIGHT), down }
+    Dot { x: point.x.of(WIDTH), y: point.y.of(HEIGHT), down, ..dot }
 }
 
 /// The test card with the dot on it. Pure. A grid every 60 pixels, a white
 /// cross through the dot, and a square at the dot that is orange when up
-/// and green when held down.
+/// and green when held down. Scrolling moves the grid as a page would
+/// move: scrolled down, its lines are further up.
 pub fn draw(dot: Dot) -> Frame {
     let mut pixels = Vec::with_capacity((WIDTH * HEIGHT * 4) as usize);
     for y in 0..HEIGHT {
@@ -97,7 +104,9 @@ pub fn colour_at(x: u32, y: u32, dot: Dot) -> [u8; 4] {
     if x == dot.x || y == dot.y {
         return [255, 255, 255, 255];
     }
-    if x.is_multiple_of(60) || y.is_multiple_of(60) {
+    let on_grid =
+        |at: u32, scrolled: i32| (i64::from(at) + i64::from(scrolled)).rem_euclid(60) == 0;
+    if on_grid(x, dot.scrolled.0) || on_grid(y, dot.scrolled.1) {
         return [90, 80, 110, 255];
     }
     [30, 26, 46, 255]

@@ -16,12 +16,12 @@ const SAYS = {
 const pass = document.getElementById("pass");
 const says = document.getElementById("says");
 const picture = document.getElementById("screen");
+const fitMark = document.getElementById("fit");
 document.getElementById("micro").textContent = (location.host + " ").repeat(90);
 let live = false;
 let over = false;
 let shownUrl = null;
 let loadingUrl = null;
-let waitingMove = null;
 let triesLeft = 3;
 let channel = null;
 
@@ -29,6 +29,7 @@ function say(text) {
   says.textContent = text;
   pass.hidden = false;
   picture.hidden = true;
+  fitMark.hidden = true;
 }
 
 function status(code) {
@@ -85,51 +86,53 @@ function open() {
 }
 open();
 
-function share(part, whole) {
-  return Math.round(Math.min(1, Math.max(0, part / whole)) * 10000);
+// What the fingers mean is worked out in touch.js; this only hands it what
+// happened and sends what it says. Fingers are followed over the whole
+// page, so that the second finger of a pinch may land beside the picture.
+const fingers = newTouch();
+
+function box() {
+  return {
+    viewWidth: window.innerWidth,
+    viewHeight: window.innerHeight,
+    left: picture.offsetLeft,
+    top: picture.offsetTop,
+    width: picture.offsetWidth,
+    height: picture.offsetHeight,
+    border: picture.clientLeft,
+  };
 }
 
-// Positions are shares of the picture itself, inside its foil border.
-function send(kind, event) {
-  if (!live || channel.readyState !== 1) return;
-  const box = picture.getBoundingClientRect();
-  const message = new DataView(new ArrayBuffer(5));
-  message.setUint8(0, kind);
-  message.setUint16(1, share(event.clientX - box.left - picture.clientLeft, picture.clientWidth));
-  message.setUint16(3, share(event.clientY - box.top - picture.clientTop, picture.clientHeight));
-  channel.send(message.buffer);
-}
-
-// Moves are sent once per drawn frame at most. A press or a release throws
-// away the move still waiting, so an older position never lands after it.
-picture.addEventListener("pointerdown", (event) => {
-  if (!event.isPrimary) return;
-  event.preventDefault();
-  picture.setPointerCapture(event.pointerId);
-  waitingMove = null;
-  send(1, event);
-  send(2, event);
-});
-picture.addEventListener("pointermove", (event) => {
-  if (!event.isPrimary) return;
-  event.preventDefault();
-  if (waitingMove === null) {
-    requestAnimationFrame(() => {
-      if (waitingMove !== null) send(1, waitingMove);
-      waitingMove = null;
-    });
+function happened(kind, event) {
+  const usable = live && !picture.hidden && channel.readyState === 1;
+  if (!usable && (kind === "down" || kind === "time")) return;
+  const now = performance.now();
+  const what = { kind, id: event.pointerId, x: event.clientX, y: event.clientY, now, box: box() };
+  for (const [sort, a, b] of touch(fingers, what)) {
+    const message = new DataView(new ArrayBuffer(5));
+    message.setUint8(0, sort);
+    message.setInt16(1, a);
+    message.setInt16(3, b);
+    if (usable) channel.send(message.buffer);
   }
-  waitingMove = event;
-});
-picture.addEventListener("pointerup", (event) => {
-  if (!event.isPrimary) return;
-  waitingMove = null;
-  send(1, event);
-  send(3, event);
-});
-picture.addEventListener("pointercancel", (event) => {
-  if (!event.isPrimary) return;
-  waitingMove = null;
-  send(3, event);
-});
-picture.addEventListener("contextmenu", (event) => event.preventDefault());
+  const { x, y, scale } = fingers.zoom;
+  picture.style.transform = "translate(" + x + "px," + y + "px) scale(" + scale + ")";
+  fitMark.hidden = scale <= 1.01 || picture.hidden;
+}
+
+for (const kind of ["down", "move", "up", "cancel"]) {
+  document.addEventListener("pointer" + kind, (event) => {
+    if (event.target === fitMark) return;
+    event.preventDefault();
+    happened(kind, event);
+  });
+}
+function everyFrame() {
+  happened("time", {});
+  requestAnimationFrame(everyFrame);
+}
+requestAnimationFrame(everyFrame);
+fitMark.addEventListener("click", () => resetZoom(fingers));
+// Safari would otherwise zoom the page itself, whatever the page asks.
+document.addEventListener("gesturestart", (event) => event.preventDefault());
+document.addEventListener("contextmenu", (event) => event.preventDefault());

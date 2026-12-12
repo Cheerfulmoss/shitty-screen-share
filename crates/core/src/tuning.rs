@@ -42,9 +42,13 @@ pub const RECORD_NOISE_PER_MINUTE: u32 = 60;
 /// broken the channel, for the last message to that phone to leave.
 pub const LAST_WORDS_WAIT: Duration = Duration::from_millis(500);
 
-/// Pointer moves accepted in any one second; the rest are dropped (row E5).
-/// Presses and releases are never dropped.
+/// Pointer moves and scrolls accepted in any one second; the rest are
+/// dropped (rows E5, S3). Presses and releases are never dropped.
 pub const INPUTS_PER_SECOND: u32 = 120;
+
+/// How far the computer scrolls for the fingers' movement: at 100, by the
+/// same share of the screen as the fingers moved of the picture (row S2).
+pub const SCROLL_STRENGTH_PERCENT: u32 = 100;
 
 /// Most frames sent per second. Keeps a slow phone from falling behind.
 pub const FRAMES_PER_SECOND: u32 = 15;

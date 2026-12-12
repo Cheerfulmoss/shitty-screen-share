@@ -56,7 +56,7 @@ everything else, so the whole flow from phone to pointer is tested without a des
 | W3 | Only `shell-console` touches the file system, and only in its one file module. (L4) |
 | W4 | Network sockets are named only in the door (`shell-net`), which hands none out under another name. No shipped part "connects" anything, except the KDE part's frames file, which connects a stream of frames to the desktop. No shipped part names the message bus library directly, since it can dial out. No shipped part depends on the test phone. (L1) |
 | W5 | Every dependency in a shipped `Cargo.toml` has a row under "In use" in `DEPENDENCIES.md`, and every such row is used. Only a dependency that is one of this project's own parts needs no row; a name that merely looks like one of theirs does. |
-| W6 | The size limits hold for every source file. |
+| W6 | The size limits hold for every source file, the page's script included (its file and line limits; functions are not measured there). |
 | W7 | No `[DEBUG]` or `[WIP]` tag, and no commented-out code, is in the tree. |
 | W8 | The `test-peers` switch, which lets this computer itself count as a home network so the program can be tested on one machine, is off by default everywhere, is named by no build script, workflow or instruction, and is not on in what cargo itself resolves for either shipped program. No feature but `kde` is turned on by the build, and the build hands the compiler no switches by any other way: no `RUSTFLAGS`, no `--cfg`, no `--config`, no `.cargo` folder. (L1) |
 | W9 | Only the desk makes a message for the phone's channel or an input for the pointer. (L2) |

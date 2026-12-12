@@ -1,4 +1,6 @@
-//! What the phone may ask the pointer to do (rows E3, E4).
+//! What the phone may ask the pointer to do (rows E3, E4; design 03, S1).
+
+use crate::tuning::SCROLL_STRENGTH_PERCENT;
 
 /// A share of the screen's width or height, from 0 to 1, held in
 /// ten-thousandths. A value outside the range cannot be made.
@@ -30,12 +32,42 @@ pub struct Point {
     pub y: Share,
 }
 
+/// How far two fingers moved over the picture: signed shares of its
+/// width and height, in ten-thousandths. A value outside -1 to 1 cannot
+/// be made.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Shift {
+    x: i16,
+    y: i16,
+}
+
+impl Shift {
+    /// Pure.
+    pub fn new(x: i16, y: i16) -> Option<Shift> {
+        let fits = |v: i16| v.unsigned_abs() <= Share::WHOLE;
+        (fits(x) && fits(y)).then_some(Shift { x, y })
+    }
+
+    /// How far to scroll a screen `width` by `height` points, across and
+    /// down. Pure. Against the fingers, so that the content follows them
+    /// (row S2), and rounded to the nearest point.
+    pub fn scroll_of(self, width: u32, height: u32) -> (i32, i32) {
+        let along = |share: i16, length: u32| {
+            let whole = i64::from(Share::WHOLE) * 100;
+            let far = -i64::from(share) * i64::from(length) * i64::from(SCROLL_STRENGTH_PERCENT);
+            ((far + far.signum() * whole / 2) / whole) as i32
+        };
+        (along(self.x, width), along(self.y, height))
+    }
+}
+
 /// One thing the pointer is asked to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputEvent {
     MoveTo(Point),
     Press(Point),
     Release(Point),
+    Scroll(Shift),
 }
 
 /// Why a message from the phone is not an input.
@@ -46,12 +78,18 @@ pub enum BadInput {
     OutsideScreen,
 }
 
-/// Reads one input message. Pure. The shape is fixed: one byte of kind
-/// (1 move, 2 press, 3 release), then x and y as big-endian ten-thousandths.
+/// Reads one input message. Pure. The shape is fixed: one byte of kind,
+/// then two big-endian numbers. For a move (1), a press (2) and a release
+/// (3) they are x and y in ten-thousandths of the screen; for a scroll (4)
+/// they are the fingers' movement, signed, in the same measure.
 pub fn read(bytes: &[u8]) -> Result<InputEvent, BadInput> {
     let &[kind, x0, x1, y0, y1] = bytes else {
         return Err(BadInput::Length);
     };
+    if kind == 4 {
+        let shift = Shift::new(i16::from_be_bytes([x0, x1]), i16::from_be_bytes([y0, y1]));
+        return shift.map(InputEvent::Scroll).ok_or(BadInput::OutsideScreen);
+    }
     let x = Share::new(u16::from_be_bytes([x0, x1])).ok_or(BadInput::OutsideScreen)?;
     let y = Share::new(u16::from_be_bytes([y0, y1])).ok_or(BadInput::OutsideScreen)?;
     let point = Point { x, y };

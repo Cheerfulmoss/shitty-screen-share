@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use sss_core::desk::PassedInput;
 use sss_core::desktop::{Declined, Desktop, Hands, Opened, Screen, ScreenOver, Withdrawal};
 use sss_core::frame::Frame;
-use sss_core::input::{InputEvent, Point};
+use sss_core::input::{InputEvent, Point, Shift};
 use sss_core::tuning::{FRAME_LONGEST_SIDE, STILL_SCREEN_WAIT};
 
 use crate::frames::{Ended, Frames};
@@ -116,8 +116,8 @@ impl KdeHands {
 }
 
 impl Hands for KdeHands {
-    /// Only a position inside the screen and one of three kinds ever
-    /// reaches KDE (row K9). Once the session is over there is nothing to
+    /// Only a position inside the screen, or how far to scroll, and one
+    /// of four kinds ever reaches KDE (row K9). Once the session is over there is nothing to
     /// apply an input to, and none is sent. A failure ends the session
     /// here too, so that inputs already on their way do not each wait for
     /// a desktop that has stopped answering.
@@ -129,21 +129,34 @@ impl Hands for KdeHands {
             InputEvent::MoveTo(point) => (point, None),
             InputEvent::Press(point) => (point, Some(true)),
             InputEvent::Release(point) => (point, Some(false)),
+            InputEvent::Scroll(shift) => return self.scroll(shift),
         };
         let (x, y) = self.place(point);
         let moved = self.sharing.move_to(x, y);
         // The button is used even if the move failed: letting go matters
         // more than where.
         let used = button.map_or(Ok(()), |down| self.sharing.left_button(down));
-        let done = moved.and(used);
-        if done.is_err() {
-            self.over.set();
-        }
-        done
+        self.ended_if_failed(moved.and(used))
     }
 
     fn close(self: Box<Self>) -> Result<(), String> {
         self.over.set();
         self.sharing.close()
+    }
+}
+
+impl KdeHands {
+    fn scroll(&mut self, shift: Shift) -> Result<(), String> {
+        let screen = self.sharing.screen();
+        let (across, down) = shift.scroll_of(screen.width, screen.height);
+        let done = self.sharing.scroll(f64::from(across), f64::from(down));
+        self.ended_if_failed(done)
+    }
+
+    fn ended_if_failed(&mut self, done: Result<(), String>) -> Result<(), String> {
+        if done.is_err() {
+            self.over.set();
+        }
+        done
     }
 }

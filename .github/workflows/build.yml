@@ -18,17 +18,19 @@ jobs:
       - name: Install build tools
         run: >
           dnf install -y git rust cargo clippy rustfmt clang cmake openssl util-linux
-          pkgconf-pkg-config pipewire-devel
+          pkgconf-pkg-config pipewire-devel nodejs
 
       - uses: actions/checkout@v4
 
       # SSS_NEED_KDE: here the frames half of the KDE part must be built
       # and checked; if it cannot be, the run fails instead of passing
-      # without it.
+      # without it. SSS_NEED_NODE: likewise the tests of the phone's
+      # fingers must really be run.
       - name: Check
         run: ./x check
         env:
           SSS_NEED_KDE: 1
+          SSS_NEED_NODE: 1
 
       - name: Build
         run: ./x build

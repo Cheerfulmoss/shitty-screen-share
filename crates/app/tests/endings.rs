@@ -306,3 +306,24 @@ fn stop_goes_ahead_of_a_phone_that_floods() {
     assert_eq!(watch.applied.load(Ordering::SeqCst), done);
     program.quit();
 }
+
+// Design 03, rows S1 and S3, through the running program: a scroll from a
+// live phone reaches the desktop's hands, and one outside what fingers can
+// move ends the session as any message not understood does.
+// BREAK: a scroll never reaches the desktop, or a wild one is let through.
+#[test]
+fn a_scroll_reaches_the_desktop_and_a_wild_one_ends_the_session() {
+    let watch = Arc::new(Watch::default());
+    let program = start_with("scroll", Box::new(Watched(watch.clone())), 1);
+    let mut phone = go_live(&program);
+    send_message(&mut phone, &[4, 0, 0, 0x07, 0xD0]);
+    let give_up = Instant::now() + Duration::from_secs(8);
+    while watch.applied.load(Ordering::SeqCst) == 0 && Instant::now() < give_up {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(watch.applied.load(Ordering::SeqCst), 1);
+    send_message(&mut phone, &[4, 0x27, 0x11, 0, 0]);
+    assert_eq!(next_status(&mut phone), 16);
+    assert_eq!(watch.applied.load(Ordering::SeqCst), 1);
+    program.quit();
+}

@@ -47,10 +47,19 @@
   #says { margin: 0; font-weight: 700; font-size: 1.6rem; line-height: 1.14;
     letter-spacing: -.01em; text-wrap: balance; color: transparent;
     background: var(--foil); -webkit-background-clip: text; background-clip: text; }
+  html, body { touch-action: none; user-select: none; -webkit-user-select: none; }
   #screen { box-sizing: border-box; max-width: 100vw; max-height: 100vh; max-height: 100dvh;
     border: 2px solid transparent; background: var(--foil) border-box;
-    touch-action: none; user-select: none; -webkit-user-select: none;
+    transform-origin: 0 0; touch-action: none;
     -webkit-touch-callout: none; -webkit-user-drag: none; }
+  /* Shown only while zoomed: a foil tab, cut like the pass, that brings the
+     whole screen back. */
+  #fit { position: fixed; right: .7rem; bottom: calc(.7rem + env(safe-area-inset-bottom));
+    border: 0; padding: .55rem 1.1rem .55rem .9rem; font: inherit; font-weight: 700;
+    color: var(--ink); background: var(--foil);
+    clip-path: polygon(0 .6rem, .6rem 0, 100% 0, 100% calc(100% - .6rem),
+      calc(100% - .6rem) 100%, 0 100%); }
+  #fit:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   [hidden] { display: none !important; }
   @media (prefers-reduced-motion: reduce) { body { animation: none; } }
 </style>
@@ -61,3 +70,4 @@
   <p id="says" role="status">Connecting to the computer</p>
 </main>
 <img id="screen" alt="The computer's screen" draggable="false" hidden>
+<button id="fit" type="button" hidden>Show whole screen</button>
