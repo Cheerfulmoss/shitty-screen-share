@@ -40,6 +40,7 @@ function browser(pathname = "/") {
     window: { innerWidth: 400, innerHeight: 800 },
     WebSocket: function (address) {
       Object.assign(this, { address, readyState: 1, send: (bytes) => b.sent.push(bytes) });
+      this.close = () => (this.readyState = 2);
       b.channel = this;
       b.channels.push(this);
     },
@@ -127,13 +128,12 @@ const cases = {
     assert.equal(b.parts.again.hidden, true);
     b.told(2, 14);
     assert.deepEqual([b.parts.again.hidden, b.parts.screen.hidden], [false, true]);
-    // Not while the old channel is still open; once it has closed, yes.
-    b.parts.again.heard.click();
-    assert.equal(b.channels.length, 1);
-    b.channel.readyState = 3;
-    b.channel.onclose();
+    // At once, even if the old channel has not closed yet: it is closed
+    // from here, and whatever it still says or does counts for nothing.
     b.parts.again.heard.click();
     assert.equal(b.channels.length, 2);
+    const old = b.channels[0];
+    assert.deepEqual([old.readyState, old.onmessage, old.onclose], [2, null, null]);
     assert.equal(b.channel.address, b.channels[0].address);
     const says = b.parts.says.textContent;
     assert.deepEqual([b.parts.again.hidden, says], [true, "Connecting to the computer"]);
@@ -249,18 +249,27 @@ const cases = {
     assert.equal(b.parts.part.style.left, "10%");
   },
 
-  // Each picture's address is given back once a newer one has loaded or
-  // has taken its place while loading; a load that was overtaken is
-  // nothing. Six pictures came; the two on show are all that is still held.
-  the_addresses_of_old_pictures_are_given_back() {
+  // A picture that comes while another is loading waits, and only the
+  // newest waits: of four in a row the first loads, then the fourth, and
+  // the two between are never made into pictures at all. Each address is
+  // given back once a newer picture has loaded, or its own has failed to;
+  // in the end the two on show are all that is still held.
+  the_newest_picture_waits_and_old_addresses_are_given_back() {
     const b = live();
     for (let n = 0; n < 4; n += 1) b.picture(0, 0, 10000, 10000);
+    assert.equal(b.given.length, 2);
+    b.parts.whole.onload();
+    assert.deepEqual([b.given.length, b.parts.whole.src], [3, "blob:2"]);
     b.parts.whole.onload();
     b.parts.whole.onload();
+    assert.equal(b.given.length, 3);
+    // One that cannot be loaded is given back, and the next takes its turn.
     b.picture(0, 0, 5000, 5000);
+    b.picture(0, 0, 6000, 6000);
+    b.parts.part.onerror();
     b.parts.part.onload();
-    assert.equal(b.given.length, 6);
-    assert.deepEqual(b.given.filter((address) => !b.back.includes(address)), ["blob:4", "blob:5"]);
+    assert.equal(b.parts.part.style.width, "60%");
+    assert.deepEqual(b.given.filter((address) => !b.back.includes(address)), ["blob:2", "blob:4"]);
   },
 };
 

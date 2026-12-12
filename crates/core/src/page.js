@@ -53,25 +53,33 @@ function status(code) {
 // back or the phone keeps every picture it was ever sent. Two are held at
 // most for each of the two pictures: the one on show and the one loading.
 // Gives the way to paint a picture; `painted` is told what was painted.
+// A picture that comes while another is still loading waits its turn, and
+// only the newest waits: one given up half loaded would never be shown,
+// and a quick run of them would show nothing at all.
 function painter(image, painted) {
   let shownUrl = null;
   let loading = null;
-  image.onload = () => {
-    if (!loading) return;
-    if (shownUrl) URL.revokeObjectURL(shownUrl);
-    shownUrl = loading.url;
-    painted(loading);
-    loading = null;
-  };
-  image.onerror = () => {
-    if (loading) URL.revokeObjectURL(loading.url);
-    loading = null;
-  };
-  return (jpeg, edges, count) => {
-    if (loading) URL.revokeObjectURL(loading.url);
-    const url = URL.createObjectURL(new Blob([jpeg], { type: "image/jpeg" }));
-    loading = { url, edges, count };
+  let waiting = null;
+  const start = (next) => {
+    const url = URL.createObjectURL(new Blob([next.jpeg], { type: "image/jpeg" }));
+    loading = { url, edges: next.edges, count: next.count };
     image.src = url;
+  };
+  const loaded = (well) => {
+    if (!loading) return;
+    if (well && shownUrl) URL.revokeObjectURL(shownUrl);
+    if (well) shownUrl = loading.url;
+    else URL.revokeObjectURL(loading.url);
+    if (well) painted(loading);
+    loading = null;
+    if (waiting) start(waiting);
+    waiting = null;
+  };
+  image.onload = () => loaded(true);
+  image.onerror = () => loaded(false);
+  return (jpeg, edges, count) => {
+    if (loading) waiting = { jpeg, edges, count };
+    else start({ jpeg, edges, count });
   };
 }
 
@@ -103,6 +111,7 @@ const paintPart = painter(part, ({ edges, count }) => {
 // A picture comes as its four edges, in ten-thousandths of the screen, and
 // then the JPEG.
 function show(bytes) {
+  if (bytes.length < 9) return;
   const numbers = new DataView(bytes.buffer, bytes.byteOffset, 8);
   const edges = [0, 2, 4, 6].map((at) => numbers.getUint16(at));
   pictures += 1;
@@ -140,8 +149,12 @@ open();
 // this matters: the passphrase is in this page's memory and nowhere else
 // on the phone, so loading the page anew would need it typed again.
 againMark.addEventListener("click", () => {
-  if (channel.readyState < 2) return;
+  // An old channel not yet closed is dropped: what it says no longer counts.
+  channel.onmessage = null;
+  channel.onclose = null;
+  channel.close();
   over = false;
+  live = false;
   triesLeft = 3;
   resetZoom(fingers);
   say("Connecting to the computer");
@@ -226,7 +239,10 @@ function everyFrame() {
   requestAnimationFrame(everyFrame);
 }
 requestAnimationFrame(everyFrame);
-fitMark.addEventListener("click", () => resetZoom(fingers));
+fitMark.addEventListener("click", () => {
+  resetZoom(fingers);
+  deliver([]);
+});
 // A page put away is told of no finger lifting, so all are let go.
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) happened("lost", {});

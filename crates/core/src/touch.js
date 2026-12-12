@@ -12,7 +12,8 @@
 function newTouch() {
   return {
     fingers: new Map(),
-    mode: "idle", // idle, waiting, pressed, two, zoom, scroll, moving, spent
+    // idle, beside, waiting, pressed, two, zoom, scroll, moving, spent
+    mode: "idle",
     first: null, // the finger that moves the pointer
     start: null, // where it landed
     dragging: false, // whether it has gone far enough to be a drag
@@ -25,6 +26,7 @@ function newTouch() {
     seenAt: null,
     zoom: { scale: 1, x: 0, y: 0 },
     viewing: false, // the mode for zooming and moving, not the pointer
+    home: false, // whether this pinch has put the picture back in its place
     asked: [0, 0, WHOLE, WHOLE], // the part of the screen last asked for
     askedAt: -Infinity,
   };
@@ -69,12 +71,15 @@ function down(t, e, out) {
     t.dragging = false;
     t.moveTo = at; // the finger's own place, so the newest is what is sent
   } else if (t.mode === "idle") {
-    t.mode = "spent";
-  } else if ((t.mode === "waiting" || t.mode === "pressed") && t.fingers.size === 2) {
-    // Row Z3: two fingers never click. The pointer is still put under the
-    // first finger, for that is where a scroll will land.
+    // Beside the picture a finger moves and clicks nothing, but a second
+    // one can still join it to zoom or to scroll.
+    t.mode = "beside";
+    t.first = e.id;
+  } else if (["waiting", "pressed", "beside"].includes(t.mode) && t.fingers.size === 2) {
+    // Row Z3: two fingers never click. The pointer is still put under a
+    // first finger on the picture, for that is where a scroll will land.
     if (t.mode === "pressed") release(t, t.fingers.get(t.first), e, out);
-    else out.push(place(1, t.fingers.get(t.first), t.zoom, e.box));
+    if (t.mode === "waiting") out.push(place(1, t.fingers.get(t.first), t.zoom, e.box));
     t.moveTo = null;
     t.mode = "two";
     t.pair = [t.first, e.id];
@@ -121,7 +126,7 @@ function move(t, e, out) {
   if (t.viewing) return;
   // Two fingers are measured once a frame, in time(), when both have
   // moved; one at a time, any scroll would look like a pinch.
-  if (e.id !== t.first || TWO.includes(t.mode)) return;
+  if (e.id !== t.first || !["waiting", "pressed"].includes(t.mode)) return;
   const far = Math.hypot(e.x - t.start.x, e.y - t.start.y) >= TOUCH.drag;
   // Row Z2: the button goes down where the finger landed, then follows.
   if (t.mode === "waiting" && far) press(t, e, out);
@@ -139,11 +144,18 @@ function two(t, e) {
     if (Math.abs(now.apart - t.began.apart) >= TOUCH.decide) t.mode = "zoom";
     else if (moved >= TOUCH.decide) t.mode = "scroll";
   } else if (t.mode === "zoom") {
+    // Row M5: pinched all the way out, the picture goes back to its place
+    // and stays there for the rest of that pinch.
+    t.home = (t.home || t.zoom.scale > 1) && now.apart <= t.last.apart;
     zoomBy(t.zoom, t.last, now, e.box);
+    t.home = t.home && t.zoom.scale === 1;
+    if (t.home) Object.assign(t.zoom, { x: 0, y: 0 });
   } else {
+    // A picture of no size, as when it is hidden, has no shares to count.
     const s = shown(t.zoom, e.box);
-    t.owed.x += ((now.middle.x - t.last.middle.x) / s.width) * WHOLE;
-    t.owed.y += ((now.middle.y - t.last.middle.y) / s.height) * WHOLE;
+    const sized = s.width > 0 && s.height > 0;
+    if (sized) t.owed.x += ((now.middle.x - t.last.middle.x) / s.width) * WHOLE;
+    if (sized) t.owed.y += ((now.middle.y - t.last.middle.y) / s.height) * WHOLE;
   }
   if (t.mode !== "two") t.last = now;
 }
@@ -154,6 +166,7 @@ function up(t, e, out) {
   // A lifting finger says where it lifted; one taken away does not, and
   // is let go where it was last seen.
   if (e.kind === "up") Object.assign(at, { x: e.x, y: e.y });
+  t.home = false;
   const paired = TWO.includes(t.mode) && t.pair.includes(e.id);
   if (paired) two(t, e);
   t.fingers.delete(e.id);

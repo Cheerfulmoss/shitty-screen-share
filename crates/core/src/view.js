@@ -92,9 +92,6 @@ function zoomBy(zoom, from, to, box) {
   const by = scale / zoom.scale;
   zoom.x = to.middle.x - box.left - (from.middle.x - box.left - zoom.x) * by;
   zoom.y = to.middle.y - box.top - (from.middle.y - box.top - zoom.y) * by;
-  // Pinched all the way out, the picture goes back to where it belongs,
-  // and stays there while the fingers go on closing.
-  if (scale === 1 && change < 1) Object.assign(zoom, { x: 0, y: 0 });
   zoom.scale = scale;
 }
 

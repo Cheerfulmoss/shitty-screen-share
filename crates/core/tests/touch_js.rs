@@ -43,7 +43,7 @@ fn page(name: &str) {
 fn every_case_is_run() {
     let here = include_str!("touch_js.rs");
     let scripts =
-        [("touch.test.js", "case", 16), ("view.test.js", "view", 5), ("page.test.js", "page", 8)];
+        [("touch.test.js", "case", 18), ("view.test.js", "view", 5), ("page.test.js", "page", 8)];
     for (script, call, count) in scripts {
         let Some(names) = node(script, "--names") else { return };
         assert_eq!(names.lines().count(), count, "{script}");
@@ -182,8 +182,8 @@ fn the_picture_sent_later_decides_whatever_loads_first() {
 }
 
 #[test]
-fn the_addresses_of_old_pictures_are_given_back() {
-    page("the_addresses_of_old_pictures_are_given_back");
+fn the_newest_picture_waits_and_old_addresses_are_given_back() {
+    page("the_newest_picture_waits_and_old_addresses_are_given_back");
 }
 
 #[test]
@@ -209,4 +209,14 @@ fn switching_the_mode_lets_every_finger_go() {
 #[test]
 fn the_mode_mark_switches_what_the_fingers_do() {
     page("the_mode_mark_switches_what_the_fingers_do");
+}
+
+#[test]
+fn two_fingers_work_though_the_first_is_beside_the_picture() {
+    case("two_fingers_work_though_the_first_is_beside_the_picture");
+}
+
+#[test]
+fn a_scroll_over_a_picture_of_no_size_counts_nothing() {
+    case("a_scroll_over_a_picture_of_no_size_counts_nothing");
 }

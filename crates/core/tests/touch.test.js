@@ -305,6 +305,37 @@ const cases = {
     assert.deepEqual(beside.flat(), []);
   },
 
+  // Upright, most of the glass is beside the picture. A first finger
+  // there clicks nothing, but a second can join it: together they zoom,
+  // or scroll, as two fingers on the picture do, and send no click.
+  two_fingers_work_though_the_first_is_beside_the_picture() {
+    const p = phone();
+    const spread = [[[1, 200, 80], [2, 200, 420]], [[1, 200, 40], [2, 200, 460]]];
+    assert.deepEqual(twoFingers(p, spread, [200, 100], [200, 400]), []);
+    assert.ok(p.t.zoom.scale > 1.3);
+    p.up(1, 200, 40, 100);
+    p.up(2, 200, 460, 110);
+    const q = phone();
+    const drag = [[[1, 200, 115], [2, 200, 415]], [[1, 200, 145], [2, 200, 445]]];
+    assert.deepEqual(twoFingers(q, drag, [200, 100], [200, 400]), [[4, 0, 1333]]);
+  },
+
+  // A picture of no size for a moment, as when it is hidden mid-scroll,
+  // has no shares to count: nothing is owed for that frame, and what is
+  // sent afterwards is still a number.
+  a_scroll_over_a_picture_of_no_size_counts_nothing() {
+    const p = phone();
+    twoFingers(p, [[[1, 150, 415], [2, 250, 415]]]);
+    p.t.fingers.get(1).y = 445;
+    p.t.fingers.get(2).y = 445;
+    const none = { kind: "time", now: 40, box: { ...PLAIN, width: 0, height: 0 } };
+    assert.deepEqual(touch(p.t, none).filter(([kind]) => kind === 4), []);
+    assert.deepEqual(p.t.owed, { x: 0, y: 0 });
+    assert.deepEqual([...p.move(1, 150, 475, 50), ...p.move(2, 250, 475, 51), ...p.time(60)], [
+      [4, 0, 1333],
+    ]);
+  },
+
   // The page's whole script is the fingers' file and then the page's, as
   // one. They must make one script a browser will take: a name used in
   // both, or the fingers left out, is caught here and nowhere else.

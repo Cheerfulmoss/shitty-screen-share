@@ -19,10 +19,12 @@
       calc(100% - 1.4rem) 100%, 0 100%);
   }
   @keyframes turn { to { --turn: 360deg; } }
+  /* The foil turns from here: its colours are worked out where --foil is
+     set, on the root, so that is where --turn has to change. */
+  html { animation: turn 16s linear infinite; }
   html, body { margin: 0; height: 100%; background: var(--ink); color: #f4f1ff;
     font: 1.05rem/1.45 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
   body { display: grid; place-items: center; overflow: hidden;
-    animation: turn 16s linear infinite;
     background:
       radial-gradient(60vmax 40vmax at 85% -10%, rgba(155, 140, 255, .22), transparent 70%),
       radial-gradient(50vmax 40vmax at -10% 110%, rgba(125, 249, 255, .14), transparent 70%),
@@ -77,11 +79,11 @@
     clip-path: polygon(0 .4rem, .4rem 0, 100% 0, 100% calc(100% - .4rem),
       calc(100% - .4rem) 100%, 0 100%); }
   #fit:focus-visible, #mode:focus-visible, #again:focus-visible {
-    outline: 2px solid #fff; outline-offset: 2px; }
+    outline: 3px solid var(--ink); outline-offset: -6px; }
   /* On the pass once a session has ended, in the flow. */
   #again { align-self: flex-start; margin-top: 1.1rem; }
   [hidden] { display: none !important; }
-  @media (prefers-reduced-motion: reduce) { body { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { html { animation: none; } }
 </style>
 </head>
 <body>

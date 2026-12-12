@@ -132,6 +132,14 @@ const cases = {
     p.down(2, 100, 400, 100);
     p.move(2, 150, 400, 110);
     assert.equal(p.t.zoom.x, 50);
+    // Moved but not zoomed, two fingers that close a little as they go do
+    // not send the picture home: only a pinch out from a zoom does.
+    p.down(7, 250, 400, 111);
+    p.move(2, 151, 400, 112);
+    p.time(113);
+    assert.equal(p.t.zoom.x, 50.5);
+    p.up(7, 250, 400, 114);
+    p.move(2, 150.5, 400, 115);
     assert.deepEqual(setViewing(p.t, false, { now: 120, box: PLAIN }), []);
     assert.deepEqual([...p.move(2, 300, 400, 130), ...p.up(2, 300, 400, 140)], []);
     assert.equal(p.t.zoom.x, 50);
