@@ -865,3 +865,25 @@ file: crates/core/src/arguments.rs
 find: .filter(|value| !value.starts_with("--"))
 put: .filter(|value| !value.is_empty())
 test: sss-core arguments a_word_without_its_value_is_refused
+
+# --- The KDE part, step 2a: cutting a frame out of padded rows (K5).
+
+file: crates/core/src/frame.rs
+find: pixels.extend_from_slice(&row[..in_row]);
+put: pixels.extend_from_slice(&row[row.len() - in_row..]);
+test: sss-core small a_frame_is_cut_out_of_rows_with_unused_ends
+
+file: crates/core/src/frame.rs
+find: if row_length < in_row || needed.is_none_or(|needed| rows.len() < needed) {
+put: if row_length < in_row || needed.is_none() {
+test: sss-core small rows_too_short_for_the_frame_are_refused
+
+file: crates/core/src/frame.rs
+find: if row_length < in_row || needed.is_none_or(|needed| rows.len() < needed) {
+put: if needed.is_none_or(|needed| rows.len() < needed) {
+test: sss-core small rows_too_short_for_the_frame_are_refused
+
+file: crates/shell-desktop/src/portal.rs
+find: use async_io::block_on;
+put: use async_io::block_on;<NL>pub use std::net::TcpStream;
+test: sss-walls walls w4_nothing_shipped_opens_an_outgoing_connection

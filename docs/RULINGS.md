@@ -278,3 +278,17 @@ been through the tests and the proof, but not a third reviewer.
 One thing is noted and not explained: in one proof run, made while another build was
 using the machine, the break for the vanished-console test survived once. In four
 runs since it was red every time.
+
+## R11. The KDE design
+When: 2026-12-12 15:19.
+
+> 1) Sure, 2) Yes, 3) Yes, 4) Yes
+
+The four questions these answer, as the lead asked them: "Is the probe-first order all
+right?" "Should KDE's own 'share your screen?' dialog appear for every session, on top
+of typing `allow`?" "Should the pointer be drawn into the picture, so the phone sees
+where it is?" "Can the keyboard wait for its own step after this one?"
+
+Reading (lead): design 02 is ruled with its leans. D2.1: the probe is built and run
+first. D2.4 and D2.5: KDE's dialog every session, and `allow` in the terminal as well.
+D2.2: the pointer is drawn into the picture. D2.3: the keyboard is a later step.

@@ -10,6 +10,12 @@ if ! flock -n 9; then
     flock 9
 fi
 
+# The KDE part's frames half needs PipeWire's development files. Where
+# they are missing it is left out, and said to be.
+kde_can_build() {
+    pkg-config --exists libpipewire-0.3 2>/dev/null
+}
+
 case "${1:-}" in
 check)
     cargo fmt --all --check
@@ -18,6 +24,11 @@ check)
     # with the test switch off, as it is in every shipped build.
     cargo test -p sss-core --locked
     cargo test --workspace --locked
+    if kde_can_build; then
+        cargo clippy -p sss-probe --features kde --all-targets --locked -- -D warnings
+    else
+        echo "x: the frames half of the KDE part was not checked: no PipeWire files here" >&2
+    fi
     ;;
 test)
     cargo test --workspace --locked
@@ -25,6 +36,12 @@ test)
 build)
     cargo build --release --locked -p shitty-screen-share
     echo "built: target/release/shitty-screen-share"
+    if kde_can_build; then
+        cargo build --release --locked -p sss-probe --features kde
+        echo "built: target/release/sss-probe"
+    else
+        echo "x: sss-probe was not built: no PipeWire files here" >&2
+    fi
     ;;
 prove)
     shift

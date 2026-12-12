@@ -1,0 +1,17 @@
+[package]
+name = "sss-probe"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sss-core = { path = "../core" }
+sss-shell-desktop = { path = "../shell-desktop" }
+sss-shell-jpeg = { path = "../shell-jpeg" }
+
+[features]
+# The whole probe, frames included. Needs PipeWire's development files.
+kde = ["sss-shell-desktop/capture"]

@@ -26,6 +26,8 @@ pub enum BadFrame {
     Empty,
     TooLarge,
     WrongLength,
+    /// The rows handed over are shorter than the frame's size needs.
+    RowsTooShort,
 }
 
 /// The longest side a frame may have. JPEG cannot hold more.
@@ -47,6 +49,34 @@ impl Frame {
         }
         if pixels.len() as u64 != u64::from(width) * u64::from(height) * 4 {
             return Err(BadFrame::WrongLength);
+        }
+        Ok(Frame { width, height, layout, pixels })
+    }
+
+    /// A frame from rows that may each carry unused bytes at the end, as
+    /// screens hand them over: `row_length` bytes a row, of which the first
+    /// `width * 4` are pixels. Pure. Refuses rows that are too short to
+    /// hold the frame; never guesses (row K5).
+    pub fn from_rows(
+        (width, height): (u32, u32),
+        layout: Layout,
+        row_length: usize,
+        rows: &[u8],
+    ) -> Result<Frame, BadFrame> {
+        if width == 0 || height == 0 {
+            return Err(BadFrame::Empty);
+        }
+        if width > SIDE_MAX || height > SIDE_MAX {
+            return Err(BadFrame::TooLarge);
+        }
+        let (in_row, count) = (width as usize * 4, height as usize);
+        let needed = row_length.checked_mul(count - 1).and_then(|n| n.checked_add(in_row));
+        if row_length < in_row || needed.is_none_or(|needed| rows.len() < needed) {
+            return Err(BadFrame::RowsTooShort);
+        }
+        let mut pixels = Vec::with_capacity(in_row * count);
+        for row in rows.chunks(row_length).take(count) {
+            pixels.extend_from_slice(&row[..in_row]);
         }
         Ok(Frame { width, height, layout, pixels })
     }

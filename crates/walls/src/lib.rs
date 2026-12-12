@@ -5,8 +5,20 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The parts that ship, by folder name under `crates/`.
-pub const SHIPPED: [&str; 6] =
-    ["core", "shell-net", "shell-console", "shell-jpeg", "practice", "app"];
+pub const SHIPPED: [&str; 8] = [
+    "core",
+    "shell-net",
+    "shell-console",
+    "shell-jpeg",
+    "shell-desktop",
+    "practice",
+    "app",
+    "probe",
+];
+
+/// The parts that are programs: they join other parts and may depend on
+/// several of them.
+pub const PROGRAMS: [&str; 2] = ["app", "probe"];
 
 /// The top of the repository.
 pub fn root() -> PathBuf {

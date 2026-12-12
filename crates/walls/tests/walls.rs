@@ -6,7 +6,8 @@
 use std::path::Path;
 
 use sss_walls::{
-    SHIPPED, code_only, files_under, functions, manifest_section, name_of, read, root, source_of,
+    PROGRAMS, SHIPPED, code_only, files_under, functions, manifest_section, name_of, read, root,
+    source_of,
 };
 
 fn manifest(part: &str) -> String {
@@ -65,7 +66,7 @@ fn w1_the_core_depends_on_nothing_and_touches_nothing() {
 // BREAK: one shell starts to depend on another.
 #[test]
 fn w2_no_shell_depends_on_another() {
-    for part in SHIPPED.iter().filter(|p| **p != "core" && **p != "app") {
+    for part in SHIPPED.iter().filter(|p| **p != "core" && !PROGRAMS.contains(p)) {
         let mut needs = manifest_section(&manifest(part), "dependencies");
         needs.retain(|name| name.starts_with("sss-"));
         assert_eq!(needs, ["sss-core"], "{part} must depend on the core and no other part");
@@ -84,12 +85,19 @@ fn w3_only_the_file_module_touches_files() {
     assert!(!naming("shell-console", &FILE_SYSTEM, |_| false).is_empty());
 }
 
-// Row W4 (law L1, row A5).
+// Row W4 (law L1, row A5). Network sockets are named in the door and
+// nowhere else; and nowhere, the door included, is one opened outwards.
+// (The KDE part "connects" a stream of frames to the desktop; that is not
+// a network connection, and it names no socket.)
 // BREAK: some shipped code opens an outgoing connection.
 #[test]
 fn w4_nothing_shipped_opens_an_outgoing_connection() {
+    let door = root().join("crates/shell-net/src");
     for part in SHIPPED {
-        assert_eq!(naming(part, &OUTGOING, |_| false), Vec::<String>::new());
+        let outside_door = naming(part, &SOCKETS, |file| file.starts_with(&door));
+        assert_eq!(outside_door, Vec::<String>::new());
+        assert_eq!(naming(part, &OUTGOING, |file| !file.starts_with(&door)), Vec::<String>::new());
+        assert_eq!(naming(part, &["UdpSocket", "ToSocketAddrs"], |_| false), Vec::<String>::new());
         let depends = manifest_section(&manifest(part), "dependencies");
         assert!(!depends.contains(&"sss-test-phone".to_owned()), "{part} ships the test phone");
     }

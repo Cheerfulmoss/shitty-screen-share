@@ -185,3 +185,34 @@ fn noisy_lines_are_rationed_and_the_rest_counted() {
     assert_eq!(ration.roll(at(120)), None, "nothing was left out of the second minute");
     assert_eq!(Line::HeldBack { count: 7 }.to_string().split(' ').next(), Some("HELD-BACK"));
 }
+
+// Row K5: a screen hands its picture over in rows that may be longer than
+// the picture is wide. A 2 x 2 frame in rows of 12 bytes: 8 bytes of
+// pixels, then 4 unused. The last row may stop after its pixels.
+// BREAK: the unused bytes at the end of each row are taken for pixels.
+#[test]
+fn a_frame_is_cut_out_of_rows_with_unused_ends() {
+    let rows = [1, 1, 1, 1, 2, 2, 2, 2, 9, 9, 9, 9, 3, 3, 3, 3, 4, 4, 4, 4];
+    let frame = Frame::from_rows((2, 2), Layout::Bgrx, 12, &rows).unwrap();
+    assert_eq!((frame.width(), frame.height(), frame.layout()), (2, 2, Layout::Bgrx));
+    assert_eq!(frame.pixels(), [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4]);
+    let exact = Frame::from_rows((2, 1), Layout::Rgbx, 8, &[5; 8]).unwrap();
+    assert_eq!(exact.pixels(), [5; 8]);
+}
+
+// Row K5: rows that cannot hold the frame are refused, never padded out or
+// guessed at. Needed for 2 x 2 in rows of 12: 12 + 8 = 20 bytes.
+// BREAK: a frame is made from too few bytes, or from rows narrower than it.
+#[test]
+fn rows_too_short_for_the_frame_are_refused() {
+    assert_eq!(Frame::from_rows((2, 2), Layout::Bgrx, 12, &[0; 19]), Err(BadFrame::RowsTooShort));
+    assert!(Frame::from_rows((2, 2), Layout::Bgrx, 12, &[0; 20]).is_ok());
+    assert_eq!(Frame::from_rows((2, 2), Layout::Bgrx, 7, &[0; 64]), Err(BadFrame::RowsTooShort));
+    assert_eq!(Frame::from_rows((2, 2), Layout::Bgrx, 0, &[0; 64]), Err(BadFrame::RowsTooShort));
+    assert_eq!(Frame::from_rows((0, 2), Layout::Bgrx, 8, &[0; 64]), Err(BadFrame::Empty));
+    assert_eq!(Frame::from_rows((70_000, 1), Layout::Bgrx, 8, &[]), Err(BadFrame::TooLarge));
+    assert_eq!(
+        Frame::from_rows((2, 2), Layout::Bgrx, usize::MAX, &[0; 64]),
+        Err(BadFrame::RowsTooShort)
+    );
+}

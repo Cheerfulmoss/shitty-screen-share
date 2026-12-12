@@ -68,6 +68,9 @@ Notes:
 | `aws-lc-rs` | `shell-net` | The arithmetic under `rustls`; also the two fingerprints the door needs (SHA-256 of the page's script, SHA-1 for the channel's handshake) | 1.20 |
 | `jpeg-encoder` | `shell-jpeg` | Turning a frame into a JPEG picture | 0.7.1 |
 | `signal-hook` | `shell-console` | Hearing Ctrl+C, so a session can be ended the clean way (R10) | 0.4.6 |
+| `ashpd` | `shell-desktop` | The conversation with the desktop's portal: asking for a screen and the pointer | 0.14.3 |
+| `async-io` | `shell-desktop` | Waiting for `ashpd`'s answers. Already brought in by `ashpd`; named because it is called directly | 2 |
+| `pipewire` | `shell-desktop` | Receiving the screen's frames. Only in builds with the frames half | 0.10.1 |
 
 Changed from the proposal, 2026-12-12: `rustls` now marks its `ring` back end as
 deprecated ("no support for post-quantum algorithms"), so the back end is `aws-lc-rs`,
@@ -81,6 +84,14 @@ C compiler and `cmake`.
 no advisories on record. The other candidate, `ctrlc`, brings 6 crates and was not
 taken. It cannot be written here: catching a signal needs `unsafe`, which W10 forbids.
 
-`ashpd` and `pipewire` are still only proposed: the KDE part is not built yet.
+`ashpd` and `pipewire`, checked again 2026-12-12 before use: `ashpd` is taken with its
+`async-io` back end, not `tokio`. No advisories on record for either. The count of
+crates they add is in the line below, measured, not recalled.
+
+Measured 2026-12-12 with `cargo tree` (normal and build edges, unique, the program
+itself not counted): `shitty-screen-share` is built from 27 crates; `sss-probe` from 47
+without the frames half and 85 with it. The frames half is the heavy one: `pipewire`
+brings a C-header reader (`bindgen`) that is used while building and is not part of the
+program that runs.
 
 Used by tests only, never shipped: `rustls` again, as the stand-in phone's client.

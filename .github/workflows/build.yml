@@ -32,5 +32,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: shitty-screen-share-linux-x86_64
-          path: target/release/shitty-screen-share
+          path: |
+            target/release/shitty-screen-share
+            target/release/sss-probe
           if-no-files-found: error

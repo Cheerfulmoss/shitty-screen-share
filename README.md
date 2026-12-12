@@ -3,10 +3,11 @@
 See and control this computer from a phone's browser, on the home network only.
 For KDE Plasma on Bazzite.
 
-**State: practice mode only.** Everything except the part that talks to KDE is built
-and tested: HTTPS, the phone's page, approval on the computer, touch to pointer, stop.
-In place of the real screen it shares a drawn test card with a dot for the pointer.
-The KDE part is next.
+**State: practice mode, and a probe for KDE.** Everything except the part that talks
+to KDE is built and tested: HTTPS, the phone's page, approval on the computer, touch to
+pointer, stop. In place of the real screen it shares a drawn test card with a dot for
+the pointer. The KDE part is being built in two steps; the first is a probe to run
+once (below).
 
 ## Try it
 
@@ -39,12 +40,27 @@ The program keeps three files of its own in `~/.config/shitty-screen-share/`: it
 certificate, the key for it, and `record.log`, one line for everything that was asked,
 refused, approved, started and ended. It touches no other file.
 
+## The KDE probe
+
+`sss-probe` is a second small program. It finds out whether KDE on your computer does
+what the real thing will need: it asks KDE to share a screen, counts 60 frames, moves
+the pointer in a small square, closes, and asks once more only to take the question
+back. It talks to nothing on the network, keeps nothing and clicks nothing.
+
+```sh
+./sss-probe
+```
+
+It asks you three things along the way (pick a screen in KDE's dialog; did the pointer
+trace a square; did the second dialog go away by itself) and prints eight lines, P1 to
+P8, each PASS or FAIL. Paste all of its output back.
+
 ## Getting the program
 
 **From GitHub.** Every push is built and tested by GitHub
 (`.github/workflows/build.yml`), in a Fedora container. Open the newest run under the
 repository's **Actions** tab and take `shitty-screen-share-linux-x86_64` from its
-Artifacts. Unzip it, then `chmod +x shitty-screen-share`.
+Artifacts. Unzip it, then `chmod +x shitty-screen-share sss-probe`.
 
 **Building it yourself on Bazzite.** Bazzite's system is read-only, so the build tools
 go in a container. The program that comes out runs on the computer itself.

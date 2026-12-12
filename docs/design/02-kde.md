@@ -1,7 +1,7 @@
 # Design 02: the KDE part
 
-State: **proposed, not ruled.** The owner has said to start on the KDE part (R10); this
-is its design, written first. Nothing in it is built yet.
+State: **Ruled** (R11, 2026-12-12), with the leans under Open questions taken. Step 2a
+(the probe) is built; step 2b is not.
 
 This is the part that turns practice mode into the real thing: the phone sees the real
 screen and moves the real pointer. It is also the one part the lead cannot run: the
