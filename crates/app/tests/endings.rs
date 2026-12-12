@@ -67,7 +67,7 @@ impl Hands for Watched {
     fn apply(&mut self, _input: PassedInput) -> Result<(), String> {
         self.0.applied.fetch_add(1, Ordering::SeqCst);
         if self.0.slow_hands.load(Ordering::SeqCst) {
-            std::thread::sleep(Duration::from_millis(20));
+            std::thread::sleep(Duration::from_millis(50));
         }
         if self.0.hands_fail.load(Ordering::SeqCst) {
             return Err("the pointer went wrong".into());
@@ -281,8 +281,9 @@ fn a_close_the_desktop_does_not_confirm_is_told() {
 
 // Law L3: `stop` is not kept waiting by a phone that sends faster than
 // the desktop takes input. Here 2,000 presses arrive at once and each
-// takes the desktop 20 ms, 40 seconds in all; `stop` still ends the
-// session within 2, and the presses not yet done never reach the desktop.
+// takes the desktop 50 ms, 100 seconds in all, and over 3 seconds even for
+// the 64 that may wait in line; `stop` still ends the session within 1,
+// and the presses not yet done never reach the desktop.
 // BREAK: a word typed at the computer waits its turn behind the phone.
 #[test]
 fn stop_goes_ahead_of_a_phone_that_floods() {
@@ -297,10 +298,10 @@ fn stop_goes_ahead_of_a_phone_that_floods() {
     let typed = Instant::now();
     program.type_line("stop");
     assert_eq!(next_status(&mut phone), 12);
-    assert!(typed.elapsed() < Duration::from_secs(2), "stop took {:?}", typed.elapsed());
+    assert!(typed.elapsed() < Duration::from_secs(1), "stop took {:?}", typed.elapsed());
     // One let-up of the held button, and nothing after the close.
     let done = watch.applied.load(Ordering::SeqCst);
-    assert!(done < 200, "{done} inputs reached the desktop");
+    assert!(done < 50, "{done} inputs reached the desktop");
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(watch.applied.load(Ordering::SeqCst), done);
     program.quit();

@@ -4,7 +4,7 @@
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::{CryptoProvider, verify_tls13_signature};
@@ -93,13 +93,17 @@ pub fn send_message(phone: &mut Phone, payload: &[u8]) {
 /// Reads one frame from the door: its kind and its payload. Answers the
 /// door's pings on the way, as a browser does, without showing them.
 pub fn read_frame(phone: &mut Phone) -> (u8, Vec<u8>) {
-    loop {
+    // The pings keep coming, so the wait for something else needs its
+    // own end.
+    let give_up = Instant::now() + PATIENCE;
+    while Instant::now() < give_up {
         let (kind, payload) = read_any_frame(phone);
         if kind != 0x9 {
             return (kind, payload);
         }
         phone.write_all(&[0x8A, 0x80, 1, 2, 3, 4]).unwrap();
     }
+    panic!("no frame came but pings");
 }
 
 /// Reads one frame from the door, pings too, and answers nothing.

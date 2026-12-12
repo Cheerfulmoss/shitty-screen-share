@@ -1134,7 +1134,7 @@ test: sss-walls walls w8_test_peers_is_never_on_by_default
 
 file: crates/practice/Cargo.toml
 find: sss-core = { path = "../core" }
-put: sss-core = { path = "../../core" }
+put: sss-core = { path = "../core/../core" }
 test: sss-walls walls w12_a_parts_code_is_all_in_its_own_source
 
 file: Cargo.toml
