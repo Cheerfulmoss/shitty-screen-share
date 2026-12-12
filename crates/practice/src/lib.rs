@@ -5,7 +5,7 @@
 use std::sync::{Arc, Mutex};
 
 use sss_core::desk::PassedInput;
-use sss_core::desktop::{Declined, Desktop, Hands, Opened, Screen, Withdrawal};
+use sss_core::desktop::{Declined, Desktop, Hands, Opened, Screen, ScreenOver, Withdrawal};
 use sss_core::frame::{Frame, Layout};
 use sss_core::input::InputEvent;
 
@@ -41,27 +41,27 @@ impl Desktop for PracticeDesktop {
 struct PracticeScreen(Shared);
 
 impl Screen for PracticeScreen {
-    fn next_frame(&mut self) -> Option<Frame> {
-        let dot = (*self.0.lock().ok()?)?;
-        Some(draw(dot))
+    fn next_frame(&mut self) -> Result<Frame, ScreenOver> {
+        let dot = self.0.lock().ok().and_then(|shared| *shared);
+        dot.map(draw).ok_or(ScreenOver(None))
     }
 }
 
 struct PracticeHands(Shared);
 
 impl Hands for PracticeHands {
-    fn apply(&mut self, input: PassedInput) {
-        let Ok(mut shared) = self.0.lock() else {
-            return;
-        };
-        let Some(dot) = shared.as_mut() else { return };
-        *dot = moved(*dot, input.event());
+    fn apply(&mut self, input: PassedInput) -> Result<(), String> {
+        let mut shared = self.0.lock().map_err(|_| "the test card broke".to_owned())?;
+        if let Some(dot) = shared.as_mut() {
+            *dot = moved(*dot, input.event());
+        }
+        Ok(())
     }
 
-    fn close(self: Box<Self>) {
-        if let Ok(mut shared) = self.0.lock() {
-            *shared = None;
-        }
+    fn close(self: Box<Self>) -> Result<(), String> {
+        let mut shared = self.0.lock().map_err(|_| "the test card broke".to_owned())?;
+        *shared = None;
+        Ok(())
     }
 }
 

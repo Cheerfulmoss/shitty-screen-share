@@ -66,8 +66,9 @@ fn desktop(practice: bool) -> io::Result<Box<dyn Desktop>> {
     }
     #[cfg(feature = "kde")]
     {
+        let kde = sss_shell_desktop::kde::KdeDesktop::reach().map_err(io::Error::other)?;
         println!("Sharing the REAL screen and pointer, once allowed here and in KDE's dialog.");
-        Ok(Box::new(sss_shell_desktop::kde::KdeDesktop))
+        Ok(Box::new(kde))
     }
     #[cfg(not(feature = "kde"))]
     Err(io::Error::other("this build has no KDE part: only --practice works"))

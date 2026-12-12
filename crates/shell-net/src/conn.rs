@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use rustls::{ServerConnection, StreamOwned};
-use sss_core::channel::{self, FromPhone};
+use sss_core::channel::{self, FromPhone, Pulse};
 use sss_core::peer::LanPeer;
 use sss_core::request::{self, Bad, ChannelKey, Request};
 use sss_core::signal::{ConnId, Event};
@@ -168,6 +168,7 @@ fn talk(
     shared: &Shared,
 ) -> io::Result<()> {
     let mut chunk = [0u8; 2048];
+    let (mut heard, mut asked) = (Instant::now(), Instant::now());
     loop {
         if shared.shut.load(Ordering::SeqCst) {
             return Ok(());
@@ -184,13 +185,35 @@ fn talk(
             Heard::Closed => return tls.write_all(&channel::close()),
             Heard::Broken => return last_words(tls, phone),
         }
+        if !still_there(tls, heard, &mut asked)? {
+            return Ok(());
+        }
         match tls.read(&mut chunk) {
             Ok(0) => return Ok(()),
-            Ok(n) => got.extend_from_slice(&chunk[..n]),
+            Ok(n) => {
+                heard = Instant::now();
+                got.extend_from_slice(&chunk[..n]);
+            }
             Err(e) if waiting(&e) => {}
             Err(e) => return Err(e),
         }
     }
+}
+
+/// Whether the phone still counts as there, asking it when it is time
+/// to. A phone that left without a word (Wi-Fi gone) is only ever noticed
+/// by its silence.
+fn still_there(tls: &mut Tls, heard: Instant, asked: &mut Instant) -> io::Result<bool> {
+    match channel::pulse(heard.elapsed(), asked.elapsed()) {
+        Pulse::Gone => return Ok(false),
+        Pulse::Ask => {
+            tls.write_all(&channel::ping())?;
+            tls.flush()?;
+            *asked = Instant::now();
+        }
+        Pulse::Wait => {}
+    }
+    Ok(true)
 }
 
 enum Heard {

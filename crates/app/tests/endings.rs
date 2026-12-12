@@ -10,10 +10,10 @@ use std::time::{Duration, Instant};
 
 use common::{next_picture, start, start_with};
 use sss_core::desk::PassedInput;
-use sss_core::desktop::{Declined, Desktop, Hands, Opened, Screen, Withdrawal};
+use sss_core::desktop::{Declined, Desktop, Hands, Opened, Screen, ScreenOver, Withdrawal};
 use sss_core::frame::{Frame, Layout};
 use sss_core::tuning::FRAMES_PER_SECOND;
-use sss_test_phone::{Phone, read_frame};
+use sss_test_phone::{Phone, read_frame, send_message};
 
 /// What the test can see of the watched desktop, and tell it to do.
 #[derive(Default)]
@@ -24,6 +24,12 @@ struct Watch {
     nobody_answers: AtomicBool,
     /// How many questions were taken back.
     withdrawn: AtomicU32,
+    /// What the desktop's parts are to get wrong.
+    screen_fails: AtomicBool,
+    hands_fail: AtomicBool,
+    close_fails: AtomicBool,
+    /// How many inputs reached the hands.
+    applied: AtomicU32,
 }
 
 struct Watched(Arc<Watch>);
@@ -45,18 +51,32 @@ impl Desktop for Watched {
 }
 
 impl Screen for Watched {
-    fn next_frame(&mut self) -> Option<Frame> {
-        let over =
-            self.0.closed.load(Ordering::SeqCst) || self.0.screen_gone.load(Ordering::SeqCst);
-        (!over).then(|| Frame::new(8, 8, Layout::Rgbx, vec![90; 256]).unwrap())
+    fn next_frame(&mut self) -> Result<Frame, ScreenOver> {
+        if self.0.screen_fails.load(Ordering::SeqCst) {
+            return Err(ScreenOver(Some("the frames went wrong".into())));
+        }
+        if self.0.closed.load(Ordering::SeqCst) || self.0.screen_gone.load(Ordering::SeqCst) {
+            return Err(ScreenOver(None));
+        }
+        Ok(Frame::new(8, 8, Layout::Rgbx, vec![90; 256]).unwrap())
     }
 }
 
 impl Hands for Watched {
-    fn apply(&mut self, _input: PassedInput) {}
+    fn apply(&mut self, _input: PassedInput) -> Result<(), String> {
+        self.0.applied.fetch_add(1, Ordering::SeqCst);
+        if self.0.hands_fail.load(Ordering::SeqCst) {
+            return Err("the pointer went wrong".into());
+        }
+        Ok(())
+    }
 
-    fn close(self: Box<Self>) {
+    fn close(self: Box<Self>) -> Result<(), String> {
         self.0.closed.store(true, Ordering::SeqCst);
+        if self.0.close_fails.load(Ordering::SeqCst) {
+            return Err("no word from the desktop".into());
+        }
+        Ok(())
     }
 }
 
@@ -189,12 +209,67 @@ fn a_question_nobody_answers_is_taken_back() {
     program.type_line("allow");
     assert_eq!(next_status(&mut phone), 2);
     assert_eq!(next_status(&mut phone), 11);
-    program.shown.wait_for("The screen was not shared: the question was withdrawn");
+    while watch.withdrawn.load(Ordering::SeqCst) == 0 && !program.running.is_finished() {
+        std::thread::sleep(Duration::from_millis(5));
+    }
     assert_eq!(watch.withdrawn.load(Ordering::SeqCst), 1);
     // The desktop is not stuck behind the old question.
     watch.nobody_answers.store(false, Ordering::SeqCst);
     let mut again = go_live(&program);
     program.type_line("stop");
     assert_eq!(next_status(&mut again), 12);
+    // The program took the question back itself, and has said how the
+    // session ended; it does not also say the desktop declined.
+    assert!(!program.shown.text().contains("was not shared"), "{}", program.shown.text());
+    program.quit();
+}
+
+// Design 02, row K9: hands that fail can do no more. The session ends, the
+// desktop is closed, the reason is shown, and no later input reaches them.
+// BREAK: an input the desktop did not take is passed over in silence.
+#[test]
+fn hands_that_fail_end_the_session() {
+    let watch = Arc::new(Watch::default());
+    let program = start_with("hands", Box::new(Watched(watch.clone())), 1);
+    let mut phone = go_live(&program);
+    watch.hands_fail.store(true, Ordering::SeqCst);
+    send_message(&mut phone, &[1, 0, 0, 0, 0]);
+    assert_eq!(next_status(&mut phone), 14);
+    program.shown.wait_for("The desktop did not take an input: the pointer went wrong");
+    assert!(watch.closed.load(Ordering::SeqCst), "the desktop was left open");
+    assert_eq!(watch.applied.load(Ordering::SeqCst), 1);
+    program.quit();
+}
+
+// Design 02, row K5: when the screen ends because something went wrong,
+// the person at the computer is told what, before being told it ended.
+// BREAK: the reason a screen ended is thrown away.
+#[test]
+fn a_screen_that_fails_says_why() {
+    let watch = Arc::new(Watch::default());
+    let program = start_with("screen", Box::new(Watched(watch.clone())), 1);
+    let mut phone = go_live(&program);
+    watch.screen_fails.store(true, Ordering::SeqCst);
+    assert_eq!(next_status(&mut phone), 14);
+    let shown = program.shown.wait_for("ended. Screen sharing was stopped.");
+    let why = shown.find("The screen share: the frames went wrong").expect("no reason shown");
+    assert!(why < shown.find("ended. Screen sharing was stopped.").unwrap());
+    program.quit();
+}
+
+// Design 02, row K6: a desktop that does not confirm closing is not taken
+// on trust: the person at the computer is told to quit the program.
+// BREAK: a close the desktop did not confirm is passed over in silence.
+#[test]
+fn a_close_the_desktop_does_not_confirm_is_told() {
+    let watch = Arc::new(Watch::default());
+    watch.close_fails.store(true, Ordering::SeqCst);
+    let program = start_with("unconfirmed", Box::new(Watched(watch.clone())), 1);
+    let mut phone = go_live(&program);
+    program.type_line("stop");
+    assert_eq!(next_status(&mut phone), 12);
+    program.shown.wait_for(
+        "Closing the screen share: no word from the desktop. Quit this program to be sure",
+    );
     program.quit();
 }

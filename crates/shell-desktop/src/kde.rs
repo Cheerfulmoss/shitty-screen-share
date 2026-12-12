@@ -2,48 +2,99 @@
 //! real pointer behind the three interfaces the practice desktop also
 //! implements. Built only with the `capture` feature.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use sss_core::desk::PassedInput;
-use sss_core::desktop::{Declined, Desktop, Hands, Opened, Screen, Withdrawal};
+use sss_core::desktop::{Declined, Desktop, Hands, Opened, Screen, ScreenOver, Withdrawal};
 use sss_core::frame::Frame;
 use sss_core::input::{InputEvent, Point};
-use sss_core::tuning::STILL_SCREEN_WAIT;
+use sss_core::tuning::{FRAME_LONGEST_SIDE, STILL_SCREEN_WAIT};
 
 use crate::frames::{Ended, Frames};
 use crate::portal::{Failure, Portal, Sharing};
 
 /// The KDE desktop, reached through its portal.
-#[derive(Debug, Default)]
-pub struct KdeDesktop;
+pub struct KdeDesktop(Arc<Portal>);
+
+impl KdeDesktop {
+    /// Reaches the portal and asks what it offers, so that a computer
+    /// without one says so when the program starts, not at the first
+    /// phone.
+    pub fn reach() -> Result<KdeDesktop, Failure> {
+        let portal = Portal::reach()?;
+        portal.offered()?;
+        Ok(KdeDesktop(portal))
+    }
+}
 
 impl Desktop for KdeDesktop {
     /// Shows KDE's own dialog, every time (row K2), and waits for it.
     fn open(&mut self, withdrawal: &Withdrawal) -> Result<Opened, Declined> {
-        let portal = Portal::reach().map_err(Declined)?;
-        let question = portal.prepare().map_err(Declined)?;
+        let question = self.0.prepare().map_err(Declined)?;
         let mut sharing = question.wait_for_answer(withdrawal).map_err(Declined)?;
         // If there is no handle, `sharing` is dropped here, which closes
         // the session again.
         let handle =
             sharing.take_frames_handle().ok_or_else(|| Declined("no frames were given".into()))?;
-        let frames = Frames::watch(handle, sharing.screen().stream);
+        let frames = Frames::watch(handle, sharing.screen().stream, FRAME_LONGEST_SIDE);
+        let over = Over::default();
         Ok(Opened {
-            screen: Box::new(KdeScreen(frames)),
-            hands: Box::new(KdeHands { sharing, told: false }),
+            screen: Box::new(KdeScreen { frames, over: over.clone(), any_taken: false }),
+            hands: Box::new(KdeHands { sharing, over }),
         })
     }
 }
 
-struct KdeScreen(Frames);
+/// Set once the session is over, by whichever of the screen and the hands
+/// learns it first, so that the other stops too without waiting for KDE.
+#[derive(Clone, Default)]
+struct Over(Arc<AtomicBool>);
+
+impl Over {
+    fn set(&self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+
+    fn is_set(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+struct KdeScreen {
+    frames: Frames,
+    over: Over,
+    any_taken: bool,
+}
+
+impl KdeScreen {
+    fn end(&self, why: Option<String>) -> ScreenOver {
+        self.over.set();
+        ScreenOver(why)
+    }
+}
 
 impl Screen for KdeScreen {
     /// The next frame. A still screen sends none, so this waits as long as
-    /// it takes; it ends when the session does (row K8).
-    fn next_frame(&mut self) -> Option<Frame> {
+    /// it takes, looking now and then whether the session is over (rows
+    /// K6, K8). Frames that all had to be refused end it, with the reason:
+    /// a phone shown nothing must not count as a live session.
+    fn next_frame(&mut self) -> Result<Frame, ScreenOver> {
         loop {
-            match self.0.next(STILL_SCREEN_WAIT) {
-                Ok(Some(frame)) => return Some(frame),
+            if self.over.is_set() {
+                return Err(ScreenOver(None));
+            }
+            match self.frames.next(STILL_SCREEN_WAIT) {
+                Ok(Some(frame)) => {
+                    self.any_taken = true;
+                    return Ok(frame);
+                }
+                Ok(None) if !self.any_taken && self.frames.refused() > 0 => {
+                    let standing = self.frames.standing();
+                    return Err(self.end(Some(format!("no frame could be used ({standing})"))));
+                }
                 Ok(None) => {}
-                Err(Ended) => return None,
+                Err(Ended) => return Err(self.end(self.frames.failure())),
             }
         }
     }
@@ -51,10 +102,7 @@ impl Screen for KdeScreen {
 
 struct KdeHands {
     sharing: Sharing,
-    /// Whether a failure has been told already. KDE says nothing when a
-    /// move does not take, so a failure here is a refusal worth telling,
-    /// once, not on every move.
-    told: bool,
+    over: Over,
 }
 
 impl KdeHands {
@@ -65,20 +113,18 @@ impl KdeHands {
         let screen = self.sharing.screen();
         (f64::from(point.x.of(screen.width)), f64::from(point.y.of(screen.height)))
     }
-
-    fn done(&mut self, result: Result<(), Failure>) {
-        if let Err(why) = result
-            && !std::mem::replace(&mut self.told, true)
-        {
-            eprintln!("KDE refused an input: {why}");
-        }
-    }
 }
 
 impl Hands for KdeHands {
     /// Only a position inside the screen and one of three kinds ever
-    /// reaches KDE (row K9).
-    fn apply(&mut self, input: PassedInput) {
+    /// reaches KDE (row K9). Once the session is over there is nothing to
+    /// apply an input to, and none is sent. A failure ends the session
+    /// here too, so that inputs already on their way do not each wait for
+    /// a desktop that has stopped answering.
+    fn apply(&mut self, input: PassedInput) -> Result<(), String> {
+        if self.over.is_set() {
+            return Ok(());
+        }
         let (point, button) = match input.event() {
             InputEvent::MoveTo(point) => (point, None),
             InputEvent::Press(point) => (point, Some(true)),
@@ -86,18 +132,18 @@ impl Hands for KdeHands {
         };
         let (x, y) = self.place(point);
         let moved = self.sharing.move_to(x, y);
-        self.done(moved);
-        if let Some(down) = button {
-            let pressed = self.sharing.left_button(down);
-            self.done(pressed);
+        // The button is used even if the move failed: letting go matters
+        // more than where.
+        let used = button.map_or(Ok(()), |down| self.sharing.left_button(down));
+        let done = moved.and(used);
+        if done.is_err() {
+            self.over.set();
         }
+        done
     }
 
-    fn close(self: Box<Self>) {
-        if let Err(why) = self.sharing.close() {
-            eprintln!(
-                "Closing the screen share: {why}. Quit this program to be sure it has ended."
-            );
-        }
+    fn close(self: Box<Self>) -> Result<(), String> {
+        self.over.set();
+        self.sharing.close()
     }
 }

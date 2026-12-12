@@ -35,7 +35,7 @@ pub fn watch(report: &mut Report, sharing: &mut Sharing, size: &str) -> Option<W
         report.skip("P5", "there is no frame to turn into a JPEG");
         return None;
     };
-    let frames = Frames::watch(handle, sharing.screen().stream);
+    let frames = Frames::watch(handle, sharing.screen().stream, u32::MAX);
     let first = match frames.next(FRAME_WAIT) {
         Ok(Some(frame)) => frame,
         Ok(None) | Err(Ended) => {

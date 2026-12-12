@@ -90,8 +90,20 @@ pub fn send_message(phone: &mut Phone, payload: &[u8]) {
     phone.write_all(&frame).unwrap();
 }
 
-/// Reads one frame from the door: its kind and its payload.
+/// Reads one frame from the door: its kind and its payload. Answers the
+/// door's pings on the way, as a browser does, without showing them.
 pub fn read_frame(phone: &mut Phone) -> (u8, Vec<u8>) {
+    loop {
+        let (kind, payload) = read_any_frame(phone);
+        if kind != 0x9 {
+            return (kind, payload);
+        }
+        phone.write_all(&[0x8A, 0x80, 1, 2, 3, 4]).unwrap();
+    }
+}
+
+/// Reads one frame from the door, pings too, and answers nothing.
+pub fn read_any_frame(phone: &mut Phone) -> (u8, Vec<u8>) {
     let mut start = [0u8; 2];
     phone.read_exact(&mut start).expect("no frame came");
     assert_eq!(start[1] & 0x80, 0, "the door must not mask its frames");

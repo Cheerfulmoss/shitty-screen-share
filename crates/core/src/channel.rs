@@ -1,7 +1,10 @@
 //! The message channel's framing (WebSocket, RFC 6455), cut down to the one
 //! shape each way that this program uses (row E3). Everything here is pure.
 
+use std::time::Duration;
+
 use crate::request::ChannelKey;
+use crate::tuning::{PHONE_SILENCE_MAX, PING_EVERY};
 
 /// The text whose SHA-1 sum proves to the browser that its key was read.
 pub fn accept_source(key: &ChannelKey) -> String {
@@ -90,11 +93,38 @@ pub fn take(buf: &[u8]) -> Result<Option<(FromPhone, usize)>, Violation> {
 
 const BINARY: u8 = 0x2;
 const CLOSE: u8 = 0x8;
+const PING: u8 = 0x9;
 const PONG: u8 = 0xA;
 
 /// A whole frame to the phone carrying `payload` as one binary message.
 pub fn message(payload: &[u8]) -> Vec<u8> {
     frame(BINARY, payload)
+}
+
+/// The question whether the phone is still there. A browser answers it
+/// by itself.
+pub fn ping() -> Vec<u8> {
+    frame(PING, &[])
+}
+
+/// What to do about a phone that may have gone without a word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pulse {
+    Wait,
+    Ask,
+    Gone,
+}
+
+/// Decides that from how long ago the phone was last heard and last
+/// asked. Pure.
+pub fn pulse(since_heard: Duration, since_asked: Duration) -> Pulse {
+    if since_heard >= PHONE_SILENCE_MAX {
+        Pulse::Gone
+    } else if since_asked >= PING_EVERY {
+        Pulse::Ask
+    } else {
+        Pulse::Wait
+    }
 }
 
 /// The answer to a ping.

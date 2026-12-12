@@ -46,20 +46,28 @@ pub trait Desktop: Send {
     fn open(&mut self, withdrawal: &Withdrawal) -> Result<Opened, Declined>;
 }
 
+/// The screen will give no more frames. It carries words, for the console,
+/// when that is because something went wrong.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScreenOver(pub Option<String>);
+
 pub trait Screen: Send {
-    /// The next picture of the screen. Blocks until there is one. `None`
-    /// means the session is over and there will be no more.
-    fn next_frame(&mut self) -> Option<Frame>;
+    /// The next picture of the screen. Blocks until there is one, or
+    /// until the session is over and there will be no more.
+    fn next_frame(&mut self) -> Result<Frame, ScreenOver>;
 }
 
 pub trait Hands: Send {
     /// Does one input. Takes only an input the desk has passed, so nothing
     /// can reach the pointer outside a live session (law L2). Mutates.
-    fn apply(&mut self, input: PassedInput);
+    /// A failure, in words for the console, means these hands can do no
+    /// more: whoever holds them ends the session.
+    fn apply(&mut self, input: PassedInput) -> Result<(), String>;
 
     /// Ends the session. After this the screen gives no more frames and the
-    /// desktop takes no more input.
-    fn close(self: Box<Self>);
+    /// desktop takes no more input. A failure, in words for the console,
+    /// means the desktop did not confirm that.
+    fn close(self: Box<Self>) -> Result<(), String>;
 }
 
 /// The screen the desktop agreed to share.

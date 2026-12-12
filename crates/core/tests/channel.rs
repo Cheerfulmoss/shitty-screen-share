@@ -1,8 +1,11 @@
 //! Design 01, row E3: the channel's framing. Test vectors are from
 //! RFC 4648 (base64) and RFC 6455 (the handshake and the masked "Hello").
 
+use std::time::Duration;
+
 use sss_core::channel::{
-    FromPhone, Violation, accept_source, accept_value, base64, close, message, pong, take,
+    FromPhone, Pulse, Violation, accept_source, accept_value, base64, close, message, ping, pong,
+    pulse, take,
 };
 use sss_core::request::ChannelKey;
 
@@ -100,4 +103,21 @@ fn frames_to_the_phone_carry_their_length_in_the_right_form() {
     assert_eq!(long.len(), 65_546);
     assert_eq!(close(), [0x88, 2, 0x03, 0xE8]);
     assert_eq!(pong(b"p"), [0x8A, 1, b'p']);
+    assert_eq!(ping(), [0x89, 0]);
+}
+
+// "Numbers": the phone is asked every 2 seconds whether it is still
+// there, and counts as gone after 6 seconds of silence. Silence wins over
+// asking: a phone that is gone is not asked again.
+// BREAK: a silent phone is never counted gone, or is asked without pause.
+#[test]
+fn a_silent_phone_is_asked_and_then_counted_gone() {
+    let s = Duration::from_millis;
+    assert_eq!(pulse(s(0), s(0)), Pulse::Wait);
+    assert_eq!(pulse(s(1999), s(1999)), Pulse::Wait);
+    assert_eq!(pulse(s(1999), s(2000)), Pulse::Ask);
+    assert_eq!(pulse(s(5999), s(100)), Pulse::Wait);
+    assert_eq!(pulse(s(5999), s(2000)), Pulse::Ask);
+    assert_eq!(pulse(s(6000), s(100)), Pulse::Gone);
+    assert_eq!(pulse(s(6000), s(2000)), Pulse::Gone);
 }

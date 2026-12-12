@@ -1042,3 +1042,45 @@ file: crates/app/src/main.rs
 find: Err(io::Error::other("this build has no KDE part: only --practice works"))
 put: Ok(Box::new(PracticeDesktop))
 test: shitty-screen-share real_program a_build_without_the_kde_part_says_so
+
+# --- After the reviews of step 2b.
+
+file: crates/core/src/channel.rs
+find: if since_heard >= PHONE_SILENCE_MAX {
+put: if since_heard >= PHONE_SILENCE_MAX && since_asked.is_zero() {
+test: sss-core channel a_silent_phone_is_asked_and_then_counted_gone
+
+file: crates/core/src/channel.rs
+find: } else if since_asked >= PING_EVERY {
+put: } else if since_asked >= PING_EVERY / 2 {
+test: sss-core channel a_silent_phone_is_asked_and_then_counted_gone
+
+file: crates/shell-net/src/conn.rs
+find: Pulse::Gone => return Ok(false),
+put: Pulse::Gone => {}
+test: sss-shell-net door a_phone_gone_without_a_word_is_counted_gone_and_one_that_answers_stays
+
+file: crates/shell-net/src/conn.rs
+find: heard = Instant::now();
+put: let _ = heard;
+test: sss-shell-net door a_phone_gone_without_a_word_is_counted_gone_and_one_that_answers_stays
+
+file: crates/app/src/lib.rs
+find: if !taken_back {
+put: if true {
+test: shitty-screen-share endings a_question_nobody_answers_is_taken_back
+
+file: crates/app/src/lib.rs
+find: let _ = self.inbox.send(Message::Core(Event::DesktopEnded { session }));
+put: let _ = session;
+test: shitty-screen-share endings hands_that_fail_end_the_session
+
+file: crates/app/src/pump.rs
+find: why.map(|why| inbox.send(Message::Trouble(why)));
+put: drop(why);
+test: shitty-screen-share endings a_screen_that_fails_says_why
+
+file: crates/app/src/lib.rs
+find: if let Err(why) = hands.close() {
+put: if let (Err(why), false) = (hands.close(), true) {
+test: shitty-screen-share endings a_close_the_desktop_does_not_confirm_is_told

@@ -5,7 +5,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use sss_core::desk::SessionNo;
-use sss_core::desktop::Screen;
+use sss_core::desktop::{Screen, ScreenOver};
 use sss_core::signal::Event;
 use sss_core::tuning::{FRAME_LONGEST_SIDE, FRAMES_PER_SECOND, JPEG_QUALITY};
 use sss_shell_jpeg::encode;
@@ -25,7 +25,15 @@ pub fn start(
     thread::spawn(move || {
         loop {
             let began = Instant::now();
-            let Some(frame) = screen.next_frame() else { break };
+            let frame = match screen.next_frame() {
+                Ok(frame) => frame,
+                Err(ScreenOver(why)) => {
+                    // Said before the ending, so the console shows them
+                    // in that order.
+                    why.map(|why| inbox.send(Message::Trouble(why)));
+                    break;
+                }
+            };
             let Some(jpeg) = encode(&frame.shrunk_to(FRAME_LONGEST_SIDE), JPEG_QUALITY) else {
                 break;
             };

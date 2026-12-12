@@ -13,12 +13,11 @@ use pw::spa::param::video::{VideoFormat, VideoInfoRaw};
 use pw::spa::pod::Pod;
 use sss_core::frame::{Frame, Layout};
 use sss_core::newest::Newest;
-use sss_core::tuning::FRAME_LONGEST_SIDE;
 
-/// The screen's frames, as they arrive, each already shrunk to the size
-/// that is sent on. Only the newest is kept waiting: a
-/// frame not taken yet is replaced by the next (rows F1, F2). Receiving
-/// stops when this is dropped.
+/// The screen's frames, as they arrive, each already shrunk to the longest
+/// side asked for. Only the newest is kept waiting: a frame not taken yet
+/// is replaced by the next (rows F1, F2). Receiving stops when this is
+/// dropped.
 pub struct Frames {
     shared: Arc<Shared>,
     stop: pw::channel::Sender<()>,
@@ -56,13 +55,14 @@ impl Shared {
 pub struct Ended;
 
 impl Frames {
-    /// Starts receiving the frames of `stream` through `handle`.
-    pub fn watch(handle: OwnedFd, stream: u32) -> Frames {
+    /// Starts receiving the frames of `stream` through `handle`, each
+    /// shrunk to fit `longest` pixels on its longer side.
+    pub fn watch(handle: OwnedFd, stream: u32, longest: u32) -> Frames {
         let shared = Arc::new(Shared::default());
         let (stop, stopped) = pw::channel::channel();
         let for_thread = shared.clone();
         let spawned = thread::Builder::new().name("frames".into()).spawn(move || {
-            let ended = receive(handle, stream, &for_thread, stopped);
+            let ended = receive(handle, stream, longest, &for_thread, stopped);
             for_thread.place().ended = Some(ended);
             for_thread.changed.notify_all();
         });
@@ -91,6 +91,16 @@ impl Frames {
             let waited = self.shared.changed.wait_timeout(place, left);
             place = waited.map(|(place, _)| place).unwrap_or_else(|p| p.into_inner().0);
         }
+    }
+
+    /// How many frames were refused so far (row K5).
+    pub fn refused(&self) -> u32 {
+        self.shared.place().refused
+    }
+
+    /// Why the receiving ended, if it ended because something went wrong.
+    pub fn failure(&self) -> Option<String> {
+        self.shared.place().ended.clone()?.err()
     }
 
     /// Where the stream stands, for a report: its state, the format it
@@ -128,6 +138,7 @@ fn layout_of(format: VideoFormat) -> Option<Layout> {
 /// What the receiving thread keeps between frames.
 struct Seen {
     format: VideoInfoRaw,
+    longest: u32,
     shared: Arc<Shared>,
 }
 
@@ -136,6 +147,7 @@ struct Seen {
 fn receive(
     handle: OwnedFd,
     stream_id: u32,
+    longest: u32,
     shared: &Arc<Shared>,
     stopped: pw::channel::Receiver<()>,
 ) -> Result<(), String> {
@@ -149,7 +161,7 @@ fn receive(
     let stream =
         pw::stream::StreamBox::new(&core, "shitty-screen-share", what_we_are()).map_err(failed)?;
     let for_end = mainloop.clone();
-    let seen = Seen { format: VideoInfoRaw::default(), shared: shared.clone() };
+    let seen = Seen { format: VideoInfoRaw::default(), longest, shared: shared.clone() };
     let _listener = stream
         .add_local_listener_with_user_data(seen)
         .state_changed(move |_, seen, was, now| {
@@ -184,8 +196,10 @@ fn what_we_are() -> pw::properties::PropertiesBox {
 
 /// Whether a change of the stream's state means there will be no more
 /// frames: it failed, it was cut loose, or it stopped after having run.
-/// [ASSUMED] That the desktop pauses a stream only when the session ends;
-/// the probe's line P4 shows whether that holds.
+/// The owner's probe showed KDE pausing the stream when the session is
+/// closed (rulings log O3, line P7). [ASSUMED] That KDE pauses a running
+/// stream for no other reason; if it does, the session ends, which is the
+/// safe side.
 fn is_over(was: &pw::stream::StreamState, now: &pw::stream::StreamState) -> bool {
     use pw::stream::StreamState::{Error, Paused, Streaming, Unconnected};
     matches!(now, Unconnected | Error(_)) || (matches!(was, Streaming) && matches!(now, Paused))
@@ -221,7 +235,7 @@ fn take_frame(stream: &pw::stream::Stream, seen: &mut Seen) {
     let frame = layout_of(seen.format.format()).and_then(|layout| {
         let rows = data.data()?.get(offset..offset.checked_add(size)?)?;
         // Shrunk as it is taken: the whole frame is never copied.
-        Frame::shrunk_from_rows(size_said, layout, row_length, rows, FRAME_LONGEST_SIDE).ok()
+        Frame::shrunk_from_rows(size_said, layout, row_length, rows, seen.longest).ok()
     });
     let mut place = seen.shared.place();
     match frame {

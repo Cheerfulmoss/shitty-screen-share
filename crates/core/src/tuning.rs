@@ -64,6 +64,22 @@ pub const LOOK_AGAIN: Duration = Duration::from_millis(5);
 /// (design 02, row K6).
 pub const DESKTOP_CLOSE_WAIT: Duration = Duration::from_secs(2);
 
+/// How long the desktop is given to take one input. Past it the session
+/// is ended: a desktop that stalls must not stall the console with it.
+pub const DESKTOP_INPUT_WAIT: Duration = Duration::from_secs(1);
+
+/// How long the desktop is given to answer a question that needs no
+/// person: what it offers, opening a session, handing over the frames.
+pub const DESKTOP_ANSWER_WAIT: Duration = Duration::from_secs(10);
+
+/// How often the phone is asked whether it is still there. A phone that
+/// leaves the Wi-Fi says nothing; only its silence shows.
+pub const PING_EVERY: Duration = Duration::from_secs(2);
+
+/// How long the phone may stay silent before it counts as gone. Three
+/// questions go unanswered in this time.
+pub const PHONE_SILENCE_MAX: Duration = Duration::from_secs(6);
+
 /// How long the screen may stay still before the wait for its next frame
 /// starts over. Only a wait: a still screen sends no frames.
 pub const STILL_SCREEN_WAIT: Duration = Duration::from_secs(1);

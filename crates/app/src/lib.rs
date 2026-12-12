@@ -11,7 +11,7 @@ use std::thread;
 use std::time::Duration;
 
 use sss_core::console::Word;
-use sss_core::desk::{Desk, SessionNo};
+use sss_core::desk::{Desk, PassedInput, SessionNo};
 use sss_core::desktop::{Desktop, Hands, Opened, Withdrawal};
 use sss_core::frame::Jpeg;
 use sss_core::newest::Newest;
@@ -59,6 +59,9 @@ enum Message {
         session: SessionNo,
         why: String,
     },
+    /// Something went wrong with the desktop that the person at the
+    /// computer should read.
+    Trouble(String),
     /// A picture is in the waiting place. Only one of these is ever in
     /// the queue, so a stalled loop cannot pile pictures up.
     PictureWaiting,
@@ -173,9 +176,17 @@ impl Running {
                 Some(Event::DesktopOpened { session })
             }
             Message::Declined { session, why } => {
-                self.asking.remove(&session);
-                self.show(&format!("The screen was not shared: {why}"));
+                // A question this program took back needs no telling:
+                // the ending that took it back has been shown.
+                let taken_back = self.asking.remove(&session).is_some_and(|q| q.is_withdrawn());
+                if !taken_back {
+                    self.show(&format!("The screen was not shared: {why}"));
+                }
                 Some(Event::DesktopDeclined { session })
+            }
+            Message::Trouble(why) => {
+                self.show(&format!("The screen share: {why}"));
+                None
             }
             Message::PictureWaiting => {
                 let waiting = self.picture.lock().ok().and_then(|mut place| place.take());
@@ -191,23 +202,36 @@ impl Running {
             Action::Tell { conn, message } => self.door.tell(conn, message),
             Action::HangUp { conn } => self.door.hang_up(conn),
             Action::OpenDesktop { session } => self.open_desktop(session),
-            Action::CloseDesktop { session } => {
-                // Open already: close it. Still being asked: take the
-                // question back, so no dialog is left on the screen.
-                if let Some(hands) = self.hands.remove(&session) {
-                    hands.close();
-                } else if let Some(question) = self.asking.get(&session) {
-                    question.withdraw();
-                }
-            }
-            Action::Apply(input) => {
-                if let Some(hands) = self.hands.get_mut(&input.session()) {
-                    hands.apply(input);
-                }
-            }
+            Action::CloseDesktop { session } => self.close_desktop(session),
+            Action::Apply(input) => self.apply(input),
             Action::Quit => {}
         }
         Ok(())
+    }
+
+    /// Open already: closes it. Still being asked: takes the question
+    /// back, so no dialog is left on the screen.
+    fn close_desktop(&mut self, session: SessionNo) {
+        if let Some(hands) = self.hands.remove(&session) {
+            if let Err(why) = hands.close() {
+                self.show(&format!(
+                    "Closing the screen share: {why}. Quit this program to be sure it has ended."
+                ));
+            }
+        } else if let Some(question) = self.asking.get(&session) {
+            question.withdraw();
+        }
+    }
+
+    /// Hands that fail can do no more, so the desk is told that the
+    /// desktop has ended; it ends the session as it does any other.
+    fn apply(&mut self, input: PassedInput) {
+        let session = input.session();
+        let Some(hands) = self.hands.get_mut(&session) else { return };
+        if let Err(why) = hands.apply(input) {
+            self.show(&format!("The desktop did not take an input: {why}"));
+            let _ = self.inbox.send(Message::Core(Event::DesktopEnded { session }));
+        }
     }
 
     /// Asks the desktop on a thread of its own: the person at the computer

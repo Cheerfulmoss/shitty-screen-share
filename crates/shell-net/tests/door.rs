@@ -14,9 +14,9 @@ use sss_core::desk::Desk;
 use sss_core::peer::{Net, TurnedAway};
 use sss_core::request::Bad;
 use sss_core::signal::{Action, Event, Moment};
-use sss_core::tuning::{CONNECTIONS_PER_ADDRESS, HEAD_MAX, HEAD_WAIT};
+use sss_core::tuning::{CONNECTIONS_PER_ADDRESS, HEAD_MAX, HEAD_WAIT, PHONE_SILENCE_MAX};
 use sss_shell_net::Door;
-use sss_test_phone::{read_frame, read_to_close, send_message};
+use sss_test_phone::{read_any_frame, read_frame, read_to_close, send_message};
 
 const LOCAL: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
 
@@ -238,6 +238,31 @@ fn a_phone_that_leaves_is_reported_gone() {
     let Event::Ask { conn, .. } = fixture.next_event() else { panic!("no ask") };
     drop(phone);
     assert!(matches!(fixture.next_event(), Event::PhoneGone { conn: c } if c == conn));
+}
+
+// Row C2 and "Numbers": a phone that goes without a word (its Wi-Fi gone)
+// sends nothing, not even a goodbye. It is asked whether it is there, and
+// counted gone after 6 seconds of silence; a phone that answers stays.
+// BREAK: a phone that has silently gone is held for ever.
+#[test]
+fn a_phone_gone_without_a_word_is_counted_gone_and_one_that_answers_stays() {
+    let fixture = open(vec![loopback()]);
+    let mut answering = fixture.channel();
+    let Event::Ask { conn: stays, .. } = fixture.next_event() else { panic!("no ask") };
+    let mut silent = fixture.channel();
+    let Event::Ask { conn: goes, .. } = fixture.next_event() else { panic!("no ask") };
+    let began = Instant::now();
+    // The answering phone reads, and so answers each ping, until the
+    // door closes on it at the end of the test.
+    let reading = std::thread::spawn(move || while let (2, _) = read_frame(&mut answering) {});
+    assert_eq!(read_any_frame(&mut silent), (9, vec![]), "the door did not ask");
+    assert!(matches!(fixture.next_event(), Event::PhoneGone { conn } if conn == goes));
+    let took = began.elapsed();
+    assert!(took >= PHONE_SILENCE_MAX, "counted gone after only {took:?}");
+    assert!(took < PHONE_SILENCE_MAX + Duration::from_secs(2), "took {took:?}");
+    fixture.door.hang_up(stays);
+    assert!(matches!(fixture.next_event(), Event::PhoneGone { conn } if conn == stays));
+    reading.join().unwrap();
 }
 
 // "Numbers": one address may hold 3 connections. The fourth is turned
