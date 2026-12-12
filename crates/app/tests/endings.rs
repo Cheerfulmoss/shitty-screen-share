@@ -152,13 +152,13 @@ fn a_request_nobody_answers_runs_out_in_the_running_program() {
     program.quit();
 }
 
-// "Numbers": at most 15 pictures a second. The watched screen has a tiny
+// "Numbers" and design 06, row M6: at most 30 pictures a second. The watched screen has a tiny
 // frame ready at once, every time, so without the limit there would be
 // hundreds a second.
 // BREAK: the app sends pictures as fast as the screen gives them.
 #[test]
 fn pictures_come_no_faster_than_the_limit() {
-    assert_eq!(FRAMES_PER_SECOND, 15);
+    assert_eq!(FRAMES_PER_SECOND, 30);
     let program = start_with("rate", Box::new(Watched(Arc::default())), 1);
     let mut phone = go_live(&program);
     next_picture(&mut phone);
@@ -168,7 +168,7 @@ fn pictures_come_no_faster_than_the_limit() {
         next_picture(&mut phone);
         count += 1;
     }
-    assert!((8..=17).contains(&count), "{count} pictures in one second");
+    assert!((20..=33).contains(&count), "{count} pictures in one second");
     program.quit();
 }
 

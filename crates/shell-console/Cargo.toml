@@ -9,4 +9,5 @@ workspace = true
 
 [dependencies]
 sss-core = { path = "../core" }
+qrcodegen = "1.8.0"
 signal-hook = "0.4.6"

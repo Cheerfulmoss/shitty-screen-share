@@ -14,6 +14,7 @@ pub mod outgoing;
 pub mod page;
 pub mod peer;
 pub mod phrase;
+pub mod qr;
 pub mod ration;
 pub mod record;
 pub mod request;

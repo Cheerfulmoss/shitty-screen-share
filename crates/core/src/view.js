@@ -18,9 +18,11 @@ const TOUCH = {
   decide: 10,
   zoomMost: 8,
   zoomedFrom: 1.01,
+  movedFrom: 0.5,
   edge: 0.12,
   edgeSpeed: 0.9,
-  room: 0.4,
+  room: 0.5,
+  zoomGain: 1.5,
   stepMost: 50,
   partMore: 0.1,
   partLeast: 100,
@@ -56,17 +58,15 @@ function inside(at, zoom, box) {
   return at.x >= s.left && at.x <= s.left + s.width && at.y >= s.top && at.y <= s.top + s.height;
 }
 
-// Row Z5: how far the zoomed picture may be shifted, along each side: [x
-// least, x most, y least, y most]. Zoomed in, it may leave `room` of the
-// view empty past each of its edges, so that its corners can be brought
-// in from under a thumb; where it is smaller than the view it may stray as
-// far from the middle. The room grows with the zoom and is whole at twice
-// the size. Not zoomed, the picture sits exactly where the page laid it out.
+// Rows Z5 and M4: how far the picture may be shifted, along each side: [x
+// least, x most, y least, y most]. It may leave `room` of the view empty
+// past each of its edges, so that what is at an edge can be brought to
+// the middle of the phone; where it is smaller than the view it may stray
+// as far from the middle.
 function reach(zoom, box, room) {
   const along = (start, size, view) => {
-    if (zoom.scale === 1) return [0, 0];
     const sized = size * zoom.scale;
-    const free = room * view * Math.min(1, zoom.scale - 1);
+    const free = room * view;
     const middle = (view - sized) / 2 - start;
     if (sized <= view) return [middle - free, middle + free];
     return [view - sized - start - free, free - start];
@@ -84,11 +84,16 @@ function fit(zoom, box) {
 }
 
 // What was under the fingers' middle stays under it.
+// Row M5: the zoom changes by more than the fingers' distance does, so
+// that a short pinch goes a long way.
 function zoomBy(zoom, from, to, box) {
-  const scale = clamp((zoom.scale * to.apart) / from.apart, 1, TOUCH.zoomMost);
+  const change = Math.pow(to.apart / from.apart, TOUCH.zoomGain);
+  const scale = clamp(zoom.scale * change, 1, TOUCH.zoomMost);
   const by = scale / zoom.scale;
   zoom.x = to.middle.x - box.left - (from.middle.x - box.left - zoom.x) * by;
   zoom.y = to.middle.y - box.top - (from.middle.y - box.top - zoom.y) * by;
+  // Pinched all the way out, the picture goes back to where it belongs.
+  if (scale === 1 && zoom.scale > 1) Object.assign(zoom, { x: 0, y: 0 });
   zoom.scale = scale;
 }
 

@@ -342,3 +342,29 @@ fn the_computers_own_words_go_ahead_of_the_doors() {
     assert_eq!(line.put_in_turn("door 5"), Ok(()));
     assert_eq!(Turns::new(0).put_in_turn("no room at all"), Err("no room at all"));
 }
+
+// Design 06, row Q1: a QR code is drawn two rows of squares to a line of
+// text, with the light border of four squares it needs to be read, and
+// black on white whatever the terminal's colours.
+// BREAK: the code on the terminal cannot be read by a phone's camera.
+#[test]
+fn a_code_is_drawn_dark_on_light_with_its_border() {
+    use sss_core::qr::lines;
+    let drawn = |size, dark: fn(usize, usize) -> bool| -> Vec<String> {
+        let within = |line: String| {
+            let inner = line.strip_prefix("\x1b[30;47m").expect("black on white");
+            inner.strip_suffix("\x1b[0m").expect("colours given back").to_owned()
+        };
+        lines(size, dark).into_iter().map(within).collect()
+    };
+    let empty = " ".repeat(10);
+    let slanted = drawn(2, |x, y| x == y);
+    assert_eq!(slanted, [&empty, &empty, "    \u{2580}\u{2584}    ", &empty, &empty]);
+    assert_eq!(drawn(2, |_, _| true)[2], "    \u{2588}\u{2588}    ");
+    // An odd number of rows: the last line draws only upper halves.
+    let one = drawn(1, |_, _| true);
+    assert_eq!(one.len(), 5);
+    assert_eq!(one[2], "    \u{2580}    ");
+    assert_eq!(drawn(3, |_, y| y == 2)[3], "    \u{2580}\u{2580}\u{2580}    ");
+    assert_eq!(drawn(3, |_, y| y == 2)[5], " ".repeat(11));
+}

@@ -5,6 +5,7 @@ use std::io;
 use sss_core::desktop::{Declined, Desktop, Withdrawal};
 use sss_core::peer::Net;
 use sss_core::phrase::Phrase;
+use sss_shell_console::code::code_of;
 use sss_shell_console::files::OwnFolder;
 use sss_shell_net::{Door, Opening};
 
@@ -45,4 +46,26 @@ pub fn open_door(
     Door::open(opening, move |event| inbox.in_turn(Message::Core(event))).map_err(|why| {
         io::Error::other(format!("cannot listen on {}, port {port}: {why}", network.addr()))
     })
+}
+
+/// What the console says when the door is open: where the phone is to go,
+/// as words and, if asked, as a QR code of exactly those words; and what
+/// can be typed. The passphrase is shown here and nowhere else (row O2).
+pub fn greeting(host: &str, phrase: Option<&Phrase>, qr: bool) -> Vec<String> {
+    let address = match phrase {
+        Some(phrase) => format!("https://{host}/{}", phrase.words()),
+        None => format!("https://{host}"),
+    };
+    let mut lines = Vec::new();
+    if phrase.is_some() {
+        lines.push("OPEN MODE: nobody needs to be at this computer.".to_owned());
+        lines.push("Whoever opens this address on the home network gets in:".to_owned());
+    }
+    lines.push(format!("On the phone, open  {address}"));
+    if qr {
+        lines.extend(code_of(&address).unwrap_or_default());
+    }
+    let words = if phrase.is_some() { "stop, quit" } else { "allow, deny, stop, quit" };
+    lines.push(format!("Words: {words}."));
+    lines
 }

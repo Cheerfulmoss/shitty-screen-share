@@ -577,3 +577,13 @@ the computer's pointer. Why zooming out "does not want to" is not known; the lea
 guess is that a pinch inwards has to start with the fingers far apart, at the
 phone's edges, which the owner says are hard to use. So a pinch is made to count for
 more, and the new mode takes away every other meaning two fingers could have.
+
+## O8. Zooming out may not have been the program
+When: 2026-12-13, 00:23.
+
+The owner, in their words: "The zooming could have been a skill issue on my part"
+
+Reading (lead): the trouble zooming out (O7, R14) may not need a strong cure. Row
+M5 of design 06 is made milder before it is first tried: the zoom changes by the
+fingers' distance to the power of one and a half, not its square. It is one number
+(`zoomGain` in view.js); 1 is a plain pinch again.

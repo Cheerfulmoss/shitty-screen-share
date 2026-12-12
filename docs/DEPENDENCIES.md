@@ -67,6 +67,7 @@ Notes:
 | `rustls` | `shell-net` | HTTPS, TLS 1.3 only | 0.23.49 |
 | `aws-lc-rs` | `shell-net` | The arithmetic under `rustls`; also the two fingerprints the door needs (SHA-256 of the page's script, SHA-1 for the channel's handshake) | 1.20 |
 | `jpeg-encoder` | `shell-jpeg` | Turning a frame into a JPEG picture | 0.7.1 |
+| `qrcodegen` | `shell-console` | Working out the squares of the QR code of the address (design 06). Nothing under it; MIT; 1.8.0 of 2022, its author's reference library. Not written here: the error-correcting sums and masks are some hundreds of lines that a phone's camera does not forgive. Checked 2026-12-13: one crate, no advisory found by name; its source not read. | 1.8.0 |
 | `signal-hook` | `shell-console` | Hearing Ctrl+C, so a session can be ended the clean way (R10) | 0.4.6 |
 | `ashpd` | `shell-desktop` | The conversation with the desktop's portal: asking for a screen and the pointer | 0.14.3 |
 | `async-io` | `shell-desktop` | Waiting for `ashpd`'s answers, and the timer by which a waiting question notices it was withdrawn | 2 |

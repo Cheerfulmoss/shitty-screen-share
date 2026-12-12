@@ -2,58 +2,21 @@
 // Tests of the phone's fingers (design 03). Run by touch_js.rs, one case at
 // a time: node touch.test.js <case>.
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const vm = require("node:vm");
-const path = require("node:path");
-
-// The script is loaded as the browser gets it: its files one after another,
-// as one. The last line hands over what the tests use.
-const read = (name) => fs.readFileSync(path.join(__dirname, "../src", name), "utf8");
-const used = "({ TOUCH, newTouch, resetZoom, isZoomed, touch, inView })";
-const fingers = read("view.js") + read("touch.js");
-const loaded = vm.runInThisContext(fingers + used);
-const { TOUCH, newTouch, resetZoom, isZoomed, touch, inView } = loaded;
-
-// A phone held upright: a view of 400 by 800 with a 16:9 picture across
-// its middle, so x 100 is a quarter across and y 400 is half way down it.
-const BOX = { viewWidth: 400, viewHeight: 800, left: 0, top: 287.5, width: 400, height: 225 };
-const PLAIN = { ...BOX, border: 0 };
-
-// What the phone sends, without its askings for a part of the screen
-// (kind 5), which are kept apart in `asked`: most tests are not about them.
-function phone(box = PLAIN) {
-  const t = newTouch();
-  const asked = [];
-  const did = (kind, id, x, y, now, alone) => {
-    const sent = touch(t, { kind, id, x, y, now, box, alone });
-    asked.push(...sent.filter(([sort]) => sort === 5));
-    return sent.filter(([sort]) => sort !== 5);
-  };
-  return {
-    t,
-    asked,
-    down: (id, x, y, now, alone = false) => did("down", id, x, y, now, alone),
-    move: (id, x, y, now) => did("move", id, x, y, now),
-    up: (id, x, y, now) => did("up", id, x, y, now),
-    cancel: (id, x, y, now) => did("cancel", id, x, y, now),
-    lost: (now) => did("lost", undefined, undefined, undefined, now),
-    time: (now) => did("time", undefined, undefined, undefined, now),
-  };
-}
-
-// Everything sent while two fingers land at (150, 400) and (250, 400) in
-// the same drawn frame and then move as told: one list of moves a frame.
-function twoFingers(p, frames, first = [150, 400], second = [250, 400]) {
-  const sent = [...p.down(1, ...first, 0), ...p.down(2, ...second, 3)];
-  let now = 16;
-  for (const frame of frames) {
-    for (const [id, x, y] of frame) sent.push(...p.move(id, x, y, now - 5));
-    sent.push(...p.time(now));
-    now += 16;
-  }
-  return sent;
-}
-const buttons = (sent) => sent.filter(([kind]) => kind === 2 || kind === 3);
+const {
+  newTouch,
+  resetZoom,
+  isZoomed,
+  touch,
+  read,
+  fingers,
+  BOX,
+  PLAIN,
+  phone,
+  twoFingers,
+  buttons,
+  run,
+} = require("./common/fingers.js");
 
 const cases = {
   // Row Z2: the pointer goes to the finger at once; a tap is down and up
@@ -151,29 +114,32 @@ const cases = {
   // middle stays under it. Apart from putting the pointer under the first
   // finger, nothing is sent to the computer. It is a zoom once the
   // fingers are 10 points further apart: 8 is not enough, 18 is. What they
-  // moved before that is not made up for: from 118 apart to 236 is twice.
+  // moved before that is not made up for. Row M5: the zoom changes by
+  // more than their distance does, by its power of one and a half: from
+  // 118 apart to 265.5 is two and a quarter times the distance and 3.375
+  // times the size.
   a_pinch_zooms_about_the_middle_of_the_fingers() {
     const p = phone();
     const frames = [
       [[1, 146, 400], [2, 254, 400]],
       [[1, 141, 400], [2, 259, 400]],
-      [[1, 82, 400], [2, 318, 400]],
+      [[1, 67.25, 400], [2, 332.75, 400]],
     ];
     assert.deepEqual(twoFingers(p, frames), [[1, 3750, 5000]]);
-    assert.deepEqual(p.t.zoom, { scale: 2, x: -200, y: -112.5 });
-    p.up(1, 82, 400, 200);
-    p.up(2, 318, 400, 210);
+    assert.deepEqual(p.t.zoom, { scale: 3.375, x: -475, y: -267.1875 });
+    p.up(1, 67.25, 400, 200);
+    p.up(2, 332.75, 400, 210);
     // Up and down too: on a picture that fills the view, what was under
     // the fingers' middle a fifth of the way down stays there.
     const wide = { viewWidth: 400, viewHeight: 225, left: 0, top: 0, width: 400, height: 225 };
     const q = phone({ ...wide, border: 0 });
-    const pinch = [[[1, 141, 45], [2, 259, 45]], [[1, 82, 45], [2, 318, 45]]];
+    const pinch = [[[1, 141, 45], [2, 259, 45]], [[1, 67.25, 45], [2, 332.75, 45]]];
     twoFingers(q, pinch, [150, 45], [250, 45]);
-    assert.deepEqual(q.t.zoom, { scale: 2, x: -200, y: -45 });
+    assert.deepEqual(q.t.zoom, { scale: 3.375, x: -475, y: -106.875 });
     // The middle of the picture is still under the middle of the view,
-    // and the left edge of the view now shows a quarter of the way in.
+    // and the left edge of the view now shows 475 of its 1350 in.
     p.down(3, 200, 400, 300);
-    assert.deepEqual(p.up(3, 0, 400, 310), [[2, 5000, 5000], [3, 2500, 5000]]);
+    assert.deepEqual(p.up(3, 0, 400, 310), [[2, 5000, 5000], [3, 3519, 5000]]);
   },
 
   // Rows Z4 and S1: fingers moving together scroll: their movement as
@@ -241,60 +207,6 @@ const cases = {
     assert.deepEqual(left, []);
     p.down(4, 100, 400, 500);
     assert.deepEqual(p.up(4, 100, 400, 510), [[2, 2500, 5000], [3, 2500, 5000]]);
-  },
-
-  // Row Z5: the zoom stays between 1 and 8, and the zoomed picture can be
-  // pulled past its edges only so far: 40 percent of the view at twice
-  // the size or more, less below that, nothing when not zoomed.
-  the_zoom_has_limits_and_the_picture_stays_in_view() {
-    const p = phone();
-    twoFingers(p, [[[1, 190, 400], [2, 210, 400]], [[1, 0, 400], [2, 400, 400]]]);
-    // At the limit too, what was under the fingers' middle stays there.
-    assert.deepEqual(p.t.zoom, { scale: TOUCH.zoomMost, x: -1400, y: -787.5 });
-    p.up(1, 0, 400, 300);
-    p.up(2, 400, 400, 310);
-    // Dragged far to one side by a pinch that also moves: the picture's
-    // left and top edges stop 160 and 320 points into the view, which is
-    // 40 percent of 400 and of 800; and the same at the other two edges.
-    const far = [[[1, 111, 100]], [[1, 4111, 4100], [2, 4200, 4100]]];
-    twoFingers(p, far, [100, 100], [200, 100]);
-    assert.deepEqual(p.t.zoom, { scale: 8, x: 160, y: 320 - PLAIN.top });
-    p.up(1, 0, 0, 450);
-    p.up(2, 0, 0, 460);
-    const back = [[[1, 111, 100]], [[1, -8889, -8900], [2, -8800, -8900]]];
-    twoFingers(p, back, [100, 100], [200, 100]);
-    assert.deepEqual(p.t.zoom, { scale: 8, x: 400 - 3200 - 160, y: 800 - 1800 - 320 - PLAIN.top });
-    p.up(1, 0, 0, 470);
-    p.up(2, 0, 0, 480);
-    // At one and a half times the size there is half the room: 80 points
-    // across; and down, where the picture is smaller than the view, 160
-    // either side of the middle, which is at -56.25.
-    p.t.zoom = { scale: 1.5, x: 999, y: 999 };
-    p.time(490);
-    assert.deepEqual(p.t.zoom, { scale: 1.5, x: 80, y: 103.75 });
-    p.t.zoom = { scale: 1.5, x: -999, y: -999 };
-    p.time(500);
-    assert.deepEqual(p.t.zoom, { scale: 1.5, x: -280, y: -216.25 });
-    // The room is whole at twice the size, and no more beyond: 160 across.
-    for (const scale of [2, 3]) {
-      p.t.zoom = { scale, x: 999, y: 0 };
-      p.time(510 + scale);
-      assert.equal(p.t.zoom.x, 160);
-    }
-    p.t.zoom = { scale: 1.5, x: 0, y: 0 };
-    twoFingers(p, [[[1, 190, 400], [2, 210, 400]], [[1, 199, 400], [2, 201, 400]]]);
-    assert.deepEqual(p.t.zoom, { scale: 1, x: 0, y: 0 });
-    p.t.zoom.scale = 3;
-    resetZoom(p.t);
-    assert.deepEqual(p.t.zoom, { scale: 1, x: 0, y: 0 });
-    // Not zoomed, the picture is left exactly where the page put it, even
-    // where the page's own middle is half a point off.
-    const q = phone({ ...PLAIN, top: 287 });
-    q.time(0);
-    assert.deepEqual(q.t.zoom, { scale: 1, x: 0, y: 0 });
-    assert.equal(isZoomed(q.t), false);
-    q.t.zoom.scale = 1.5;
-    assert.equal(isZoomed(q.t), true);
   },
 
   // Row Z6: zoomed, a drag held near an edge slides the view that way at
@@ -394,85 +306,6 @@ const cases = {
     const uses = ["newTouch()", "touch(fingers,", "resetZoom(fingers)", "isZoomed(fingers)"];
     for (const one of uses) assert.ok(read("page.js").includes(one), one);
   },
-
-  // Design 04, row V6: the part of the picture in view, and a tenth of
-  // the view more each side, rounded outwards and kept inside the
-  // picture; the whole of it when not zoomed.
-  //   Zoomed twice with the picture's middle in the middle of the view,
-  //   the picture shows 800 wide from -200: the view's 400 and 40 more
-  //   each side are 240 to 760 of those 800, shares 2000 to 8000. Down, it
-  //   is 450 high and all in view: the whole height.
-  //   Zoomed 8 times at the top left corner, 440 of 3200 across is 1375,
-  //   and 880 less the 287.5 the picture starts at, 592.5 of 1800 down,
-  //   is 3291.7, rounded outwards to 3292.
-  the_part_in_view_is_what_shows_and_a_little_more() {
-    assert.deepEqual(inView({ scale: 1, x: 0, y: 0 }, PLAIN), [0, 0, 10000, 10000]);
-    assert.deepEqual(inView({ scale: 2, x: -200, y: -112.5 }, PLAIN), [2000, 0, 8000, 10000]);
-    assert.deepEqual(inView({ scale: 8, x: 0, y: 0 }, PLAIN), [0, 0, 1375, 3292]);
-    // Slid almost out of view, there is still a part to ask for; and a
-    // picture of no size is asked for whole.
-    assert.deepEqual(inView({ scale: 8, x: 439, y: 0 }, PLAIN), [0, 0, 100, 3292]);
-    assert.deepEqual(inView({ scale: 8, x: -3239, y: 0 }, PLAIN), [9900, 0, 10000, 3292]);
-    const none = { ...PLAIN, left: -40, width: 0 };
-    assert.deepEqual(inView({ scale: 2, x: 0, y: 0 }, none), [0, 0, 10000, 10000]);
-    // The near edges are rounded down as the far ones are up. Zoomed three
-    // times from the corner, with the picture pulled 100 left and up: the
-    // view and its tenth more reach from 60 to 540 of 1200 across, shares
-    // 500 to 4500; down from 20 to 980 of 675, less the 287.5 the picture
-    // starts at, which is 0 (kept inside) to 10000.
-    assert.deepEqual(inView({ scale: 3, x: -100, y: -100 }, PLAIN), [500, 0, 4500, 10000]);
-    assert.deepEqual(inView({ scale: 3, x: -101, y: -100 }, PLAIN), [508, 0, 4509, 10000]);
-  },
-
-  // Design 04, row V6: the computer is asked for the part in view when
-  // that has changed, once a drawn frame at most and not within 120 ms of
-  // the last asking; what changed meanwhile is asked for then.
-  the_part_in_view_is_asked_for_when_it_changes() {
-    const p = phone();
-    p.time(0);
-    p.time(16);
-    assert.deepEqual(p.asked, []);
-    p.t.zoom = { scale: 2, x: -200, y: -112.5 };
-    p.time(32);
-    assert.deepEqual(p.asked, [[5, 2000, 0, 8000, 10000]]);
-    p.time(48);
-    p.t.zoom = { scale: 8, x: 0, y: 0 };
-    p.time(64);
-    p.time(151);
-    assert.equal(p.asked.length, 1);
-    p.time(152);
-    assert.deepEqual(p.asked[1], [5, 0, 0, 1375, 3292]);
-    resetZoom(p.t);
-    p.time(300);
-    assert.deepEqual(p.asked[2], [5, 0, 0, 10000, 10000]);
-    p.time(500);
-    assert.equal(p.asked.length, 3);
-    // The 120 ms are counted from the last asking, whichever it was.
-    p.t.zoom = { scale: 2, x: -200, y: -112.5 };
-    p.time(419);
-    assert.equal(p.asked.length, 3);
-    p.time(420);
-    assert.equal(p.asked.length, 4);
-    // Only a drawn frame asks, never a finger moving; and the part asked
-    // for is of the picture as it is put back in bounds, not as it was
-    // pulled: zoomed twice and thrown far left, it stops 560 to the left,
-    // its right edge 160 short of the view's, and the view and its tenth
-    // more begin 520 into its 800: shares 6500 and on.
-    p.t.zoom = { scale: 2, x: -300, y: -112.5 };
-    p.down(1, 200, 400, 600);
-    p.move(1, 200, 401, 610);
-    assert.equal(p.asked.length, 4);
-    p.t.zoom = { scale: 2, x: -5000, y: -112.5 };
-    p.time(620);
-    assert.deepEqual(p.asked[4], [5, 6500, 0, 10000, 10000]);
-  },
 };
 
-// "--names" lists the cases, for the runner to check that it runs them all.
-const asked = process.argv[2];
-if (asked === "--names") {
-  console.log(Object.keys(cases).join("\n"));
-} else {
-  assert.ok(Object.hasOwn(cases, asked), "no such case: " + asked);
-  cases[asked]();
-}
+run(cases);

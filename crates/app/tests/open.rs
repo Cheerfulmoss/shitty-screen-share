@@ -54,6 +54,7 @@ fn in_open_mode_the_passphrase_lets_a_phone_in_and_nothing_else_does() {
     assert!(shown.contains("OPEN MODE"), "{shown}");
     assert!(shown.contains(&format!("https://{}/{words}\n", program.host)), "{shown}");
     assert!(shown.contains("Words: stop, quit."), "{shown}");
+    assert!(!shown.contains('\u{2588}'), "no code is drawn unless asked for: {shown}");
 
     let (host, certificate) = (&program.host, &program.certificate);
     for without in [page_request(host), channel_request(host, "/channel")] {
@@ -99,6 +100,7 @@ fn open_mode_does_not_start_without_the_screen_shared() {
         network: Net::new(Ipv4Addr::LOCALHOST, 8).unwrap(),
         port: 0,
         phrase: Some(Phrase::from_numbers([1, 1, 1, 1, 1, 1])),
+        qr: false,
         typed: Box::new(io::empty()),
         console: Box::new(io::sink()),
         clock: Box::new(|| Moment(Duration::ZERO)),
@@ -109,4 +111,28 @@ fn open_mode_does_not_start_without_the_screen_shared() {
     assert_eq!(why, "open mode needs the screen shared from the start: nobody said yes");
     assert_eq!(opens.load(Ordering::SeqCst), 1);
     assert!(!dir.join("certificate.pem").exists(), "the door was got ready all the same");
+}
+
+// Design 06, row Q1: where the console is a terminal, the address is also
+// drawn as a QR code, between the address and the words that can be
+// typed: the code of exactly the address shown, passphrase and all.
+// BREAK: the code drawn leads somewhere other than the address shown.
+#[test]
+fn the_address_is_also_drawn_as_a_code_when_asked() {
+    let phrase = Phrase::from_numbers([1, 2, 3, 4, 5, 6]);
+    let address = |program: &Program| format!("https://{}/{}", program.host, phrase.words());
+    let phrase = Some(Phrase::from_numbers([1, 2, 3, 4, 5, 6]));
+    let program = start_drawn("code", Box::new(PracticeDesktop), 1, phrase, true);
+    let code = sss_shell_console::code::code_of(&address(&program)).unwrap().join("\n");
+    let expected = format!("open  {}\n{code}\nWords: stop, quit.", address(&program));
+    let shown = program.shown.text();
+    assert!(shown.contains(&expected), "{shown}");
+    program.type_line("quit");
+
+    let program = start_drawn("code-plain", Box::new(PracticeDesktop), 1, None, true);
+    let plain = format!("https://{}", program.host);
+    let code = sss_shell_console::code::code_of(&plain).unwrap().join("\n");
+    let expected = format!("open  {plain}\n{code}\nWords: allow, deny, stop, quit.");
+    assert!(program.shown.text().contains(&expected));
+    program.type_line("quit");
 }

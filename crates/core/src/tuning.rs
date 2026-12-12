@@ -59,7 +59,8 @@ pub const SCROLL_STRENGTH_PERCENT: u32 = 100;
 pub const KDE_TURNS_VERTICAL_SCROLL: bool = true;
 
 /// Most frames sent per second. Keeps a slow phone from falling behind.
-pub const FRAMES_PER_SECOND: u32 = 15;
+/// It was 15; the owner's eye wanted more (rulings log O7).
+pub const FRAMES_PER_SECOND: u32 = 30;
 
 /// JPEG quality, 1 to 100. Size against sharpness.
 pub const JPEG_QUALITY: u8 = 70;

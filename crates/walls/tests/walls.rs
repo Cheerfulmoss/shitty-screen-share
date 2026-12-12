@@ -300,16 +300,17 @@ fn w9_only_the_desk_mints_messages_and_inputs() {
 #[test]
 fn w13_open_mode_has_one_way_in_and_the_passphrase_one_way_out() {
     let app = root().join("crates/app/src/lib.rs");
+    let greeting = root().join("crates/app/src/start.rs");
     let entry = root().join("crates/app/src/main.rs");
     let phrase = root().join("crates/core/src/phrase.rs");
     for part in SHIPPED {
         let none = Vec::<String>::new();
-        assert_eq!(holding(part, &[".words()", "Phrase::words"], |file| file == app), none);
+        assert_eq!(holding(part, &[".words()", "Phrase::words"], |file| file == greeting), none);
         assert_eq!(holding(part, &["Desk::for_open_mode("], |file| file == app), none);
         assert_eq!(holding(part, &["Phrase::from_numbers("], |file| file == entry), none);
         assert_eq!(holding(part, &["Phrase("], |file| file == phrase), none);
     }
-    let said = code_only(&read(&app)).matches(".words()").count();
+    let said = code_only(&read(&greeting)).matches(".words()").count();
     assert_eq!(said, 1, "the passphrase's words are given out more than once");
 }
 

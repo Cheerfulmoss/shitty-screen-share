@@ -102,7 +102,7 @@ owner's network before anything is said about how it feels.
 | Seconds to wait for an answer | 60 | B5 |
 | Longest request line and header block | 2,048 and 8,192 bytes | E2 |
 | Input messages per second accepted | 120 | E5 |
-| Frames per second, at most | 15 | Keeps a slow phone from falling behind |
+| Frames per second, at most | 15 (30 since design 06) | Keeps a slow phone from falling behind |
 | JPEG quality | 70 | Size against sharpness |
 | Longest side of a frame sent | 1,600 pixels | Size against sharpness |
 

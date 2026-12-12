@@ -38,6 +38,9 @@ pub struct Parts {
     /// Open mode (design 05): the passphrase that lets a phone in with
     /// nobody typing `allow`. Without one, the program is not in open mode.
     pub phrase: Option<Phrase>,
+    /// Whether the address is also drawn as a QR code: when the console
+    /// is a terminal (design 06, row Q1).
+    pub qr: bool,
     pub typed: Box<dyn BufRead + Send>,
     pub console: Box<dyn Write + Send>,
     /// The time since the program started. The program's only clock.
@@ -114,7 +117,7 @@ pub fn run(mut parts: Parts) -> io::Result<()> {
         inbox: inbox.clone(),
         console_gone: false,
     };
-    running.greet(parts.phrase.as_ref())?;
+    running.greet(parts.phrase.as_ref(), parts.qr)?;
     feed(&inbox, parts.typed, parts.tick_every);
     let desk = if parts.phrase.is_some() { Desk::for_open_mode() } else { Desk::new() };
     running.serve(desk, &inbox, &*parts.clock)
@@ -158,20 +161,10 @@ impl Running {
     }
 
     /// Says where the phone is to go, and records that the door is open.
-    /// The passphrase is shown here and nowhere else (row O2).
-    fn greet(&mut self, phrase: Option<&Phrase>) -> io::Result<()> {
+    fn greet(&mut self, phrase: Option<&Phrase>, qr: bool) -> io::Result<()> {
         let host = self.door.host().to_owned();
-        match phrase {
-            None => {
-                writeln!(self.console, "On the phone, open  https://{host}")?;
-                writeln!(self.console, "Words: allow, deny, stop, quit.")?;
-            }
-            Some(phrase) => {
-                writeln!(self.console, "OPEN MODE: nobody needs to be at this computer.")?;
-                writeln!(self.console, "Whoever opens this address on the home network gets in:")?;
-                writeln!(self.console, "On the phone, open  https://{host}/{}", phrase.words())?;
-                writeln!(self.console, "Words: stop, quit.")?;
-            }
+        for line in start::greeting(&host, phrase, qr) {
+            writeln!(self.console, "{line}")?;
         }
         self.folder.record(&Line::Listening { host, open: phrase.is_some() })
     }

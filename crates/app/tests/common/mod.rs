@@ -120,6 +120,18 @@ pub fn start_in(
     speed: u32,
     phrase: Option<Phrase>,
 ) -> Program {
+    start_drawn(name, desktop, speed, phrase, false)
+}
+
+/// The same, saying whether the address is also drawn as a QR code.
+#[allow(dead_code)]
+pub fn start_drawn(
+    name: &str,
+    desktop: Box<dyn Desktop>,
+    speed: u32,
+    phrase: Option<Phrase>,
+    qr: bool,
+) -> Program {
     let dir = std::env::temp_dir().join(format!("sss-whole-{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     let folder = OwnFolder::at(dir.clone()).unwrap();
@@ -132,6 +144,7 @@ pub fn start_in(
         network: Net::new(Ipv4Addr::LOCALHOST, 8).unwrap(),
         port: 0,
         phrase,
+        qr,
         typed: Box::new(Typed { lines, waiting: Vec::new() }),
         console: Box::new(shown.clone()),
         clock: Box::new(move || Moment(began.elapsed() * speed)),

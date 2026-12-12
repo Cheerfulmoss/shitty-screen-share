@@ -55,7 +55,14 @@ On the phone:
 | two, pinched | zooms the picture on the phone; moving them slides the zoomed view |
 | one, held near an edge while zoomed | slides the view that way |
 
-Zooming enlarges the picture the phone already has; it does not make it sharper.
+The tab "Move picture", bottom left, changes what the fingers do: one finger then
+moves the picture and two zoom it, and nothing is clicked or scrolled on the
+computer. "Use pointer" changes it back. The picture can be moved until half the
+phone's screen is empty beside it, so its edges can be brought to where they are easy
+to touch. "Whole screen" puts it back.
+
+Started in a terminal, the program also draws the address as a QR code for the
+phone's camera. In open mode the code holds the six words, like the address.
 
 Ctrl+C does the same as `quit`. If closing takes more than three seconds, or you press
 Ctrl+C again, the program is cut off at once.

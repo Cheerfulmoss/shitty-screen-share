@@ -174,3 +174,50 @@ fn a_half_made_key_is_made_again() {
     assert!(second.certificate != first.certificate, "the certificate of the lost key was kept");
     fs::remove_dir_all(dir).unwrap();
 }
+
+/// The squares of a drawn code, dark or not, without its border.
+fn squares(lines: &[String]) -> Vec<Vec<bool>> {
+    let mut rows = Vec::new();
+    for line in lines {
+        let drawn = line.trim_start_matches("\x1b[30;47m").trim_end_matches("\x1b[0m");
+        let halves = |upper: bool| {
+            let dark = move |square| match square {
+                '\u{2588}' => true,
+                '\u{2580}' => upper,
+                '\u{2584}' => !upper,
+                _ => false,
+            };
+            drawn.chars().map(dark).collect::<Vec<bool>>()
+        };
+        rows.extend([halves(true), halves(false)]);
+    }
+    let size = rows[0].len() - 8;
+    rows[4..4 + size].iter().map(|row| row[4..4 + size].to_vec()).collect()
+}
+
+// Design 06, row Q1: the address is drawn as a QR code. An address fits
+// the code 25 squares each way; three of its corners hold the marks a
+// camera finds it by, and the fourth does not; and another address is
+// another code.
+// BREAK: what is drawn is not a QR code of the address.
+#[test]
+fn an_address_is_drawn_as_a_code() {
+    use sss_shell_console::code::code_of;
+    let lines = code_of("https://192.168.1.20:8443").unwrap();
+    assert_eq!((lines.len(), lines[0].chars().count()), (17, 33 + 12));
+    let code = squares(&lines);
+    assert_eq!(code.len(), 25);
+    let mark = |left: usize, top: usize| {
+        (0..7).all(|y| {
+            (0..7).all(|x| {
+                let ring = x == 0 || y == 0 || x == 6 || y == 6;
+                let eye = (2..5).contains(&x) && (2..5).contains(&y);
+                code[top + y][left + x] == (ring || eye)
+            })
+        })
+    };
+    assert_eq!([mark(0, 0), mark(18, 0), mark(0, 18), mark(18, 18)], [true, true, true, false]);
+    assert_ne!(code_of("https://192.168.1.21:8443").unwrap(), lines);
+    let with_words = code_of("https://192.168.1.20:8443/a-b-c-d-e-f").unwrap();
+    assert!(with_words.len() > lines.len());
+}

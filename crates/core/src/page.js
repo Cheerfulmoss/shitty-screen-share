@@ -20,6 +20,7 @@ const whole = document.getElementById("whole");
 const part = document.getElementById("part");
 const fitMark = document.getElementById("fit");
 const againMark = document.getElementById("again");
+const modeMark = document.getElementById("mode");
 document.getElementById("micro").textContent = (location.host + " ").repeat(90);
 // In open mode the page's own address carries the passphrase (design 05,
 // row O8). It is kept here for the channel and taken out of the address
@@ -38,6 +39,7 @@ function say(text, ended = false) {
   pass.hidden = false;
   picture.hidden = true;
   fitMark.hidden = true;
+  modeMark.hidden = true;
   againMark.hidden = !ended;
 }
 
@@ -169,21 +171,12 @@ function box() {
   };
 }
 
+// Sends what the fingers' script says to send, while the session is live,
+// and puts the picture where that script now has it.
 let shownAs = "";
-function happened(kind, event) {
-  // The fingers are followed whatever the session's state, so that none
-  // is ever lost track of; what they mean is sent only while it is live.
+function deliver(messages) {
   const usable = live && !picture.hidden && channel.readyState === 1;
-  const what = {
-    kind,
-    id: event.pointerId,
-    x: event.clientX,
-    y: event.clientY,
-    alone: event.isPrimary,
-    now: performance.now(),
-    box: box(),
-  };
-  for (const [sort, ...numbers] of touch(fingers, what)) {
+  for (const [sort, ...numbers] of messages) {
     const message = new DataView(new ArrayBuffer(1 + 2 * numbers.length));
     message.setUint8(0, sort);
     numbers.forEach((number, nth) => message.setInt16(1 + 2 * nth, number));
@@ -194,16 +187,40 @@ function happened(kind, event) {
   if (showAs !== shownAs) picture.style.transform = showAs;
   shownAs = showAs;
   fitMark.hidden = !isZoomed(fingers) || picture.hidden;
+  modeMark.hidden = picture.hidden;
 }
 
+// The fingers are followed whatever the session's state, so that none is
+// ever lost track of; what they mean is sent only while it is live.
+function happened(kind, event) {
+  const what = {
+    kind,
+    id: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    alone: event.isPrimary,
+    now: performance.now(),
+    box: box(),
+  };
+  deliver(touch(fingers, what));
+}
+
+const MARKS = [fitMark, againMark, modeMark];
 for (const kind of ["down", "move", "up", "cancel"]) {
   document.addEventListener("pointer" + kind, (event) => {
-    // A touch that starts on the way-back mark is the mark's own.
-    if (kind === "down" && (event.target === fitMark || event.target === againMark)) return;
+    // A touch that starts on one of the page's own marks is the mark's.
+    if (kind === "down" && MARKS.includes(event.target)) return;
     event.preventDefault();
     happened(kind, event);
   });
 }
+// Design 06: the fingers either use the computer's pointer or, in the
+// mode this mark switches, only zoom and move the picture.
+modeMark.addEventListener("click", () => {
+  const now = { now: performance.now(), box: box() };
+  deliver(setViewing(fingers, !fingers.viewing, now));
+  modeMark.textContent = fingers.viewing ? "Use pointer" : "Move picture";
+});
 function everyFrame() {
   happened("time", {});
   requestAnimationFrame(everyFrame);

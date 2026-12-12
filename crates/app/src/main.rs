@@ -1,7 +1,7 @@
 //! shitty-screen-share: see and control this computer from a phone's
 //! browser, on the home network only.
 
-use std::io::{self, BufReader};
+use std::io::{self, BufReader, IsTerminal};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
@@ -57,6 +57,7 @@ fn share(practice: bool, open: bool, network: Option<Net>, port: u16) -> io::Res
         network,
         port,
         phrase,
+        qr: io::stdout().is_terminal(),
         typed: Box::new(BufReader::new(io::stdin())),
         console: Box::new(io::stdout()),
         clock: Box::new(move || Moment(started.elapsed())),

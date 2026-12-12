@@ -12,7 +12,7 @@
 function newTouch() {
   return {
     fingers: new Map(),
-    mode: "idle", // idle, waiting, pressed, two, zoom, scroll, spent
+    mode: "idle", // idle, waiting, pressed, two, zoom, scroll, moving, spent
     first: null, // the finger that moves the pointer
     start: null, // where it landed
     dragging: false, // whether it has gone far enough to be a drag
@@ -24,6 +24,7 @@ function newTouch() {
     owed: { x: 0, y: 0 }, // scroll not yet sent, in shares
     seenAt: null,
     zoom: { scale: 1, x: 0, y: 0 },
+    viewing: false, // the mode for zooming and moving, not the pointer
     asked: [0, 0, WHOLE, WHOLE], // the part of the screen last asked for
     askedAt: -Infinity,
   };
@@ -59,6 +60,7 @@ function down(t, e, out) {
   if (e.alone && t.fingers.size > 0) lost(t, e, out);
   const at = { x: e.x, y: e.y };
   t.fingers.set(e.id, at);
+  if (t.viewing) return downViewing(t, e);
   if (t.mode === "idle" && t.fingers.size === 1 && inside(at, t.zoom, e.box)) {
     t.mode = "waiting";
     t.first = e.id;
@@ -81,11 +83,29 @@ function down(t, e, out) {
   }
 }
 
+// Rows M1 and M2: in the mode for zooming and moving, the first finger
+// moves the picture and a second makes it a zoom at once. Nothing is sent.
+function downViewing(t, e) {
+  if (t.mode === "idle") {
+    t.mode = "moving";
+    t.first = e.id;
+  } else if (t.mode === "moving" && t.fingers.size === 2) {
+    t.mode = "zoom";
+    t.pair = [t.first, e.id];
+    t.last = measure(t);
+  }
+}
+
 function move(t, e, out) {
   const at = t.fingers.get(e.id);
   if (!at) return;
+  if (t.mode === "moving" && e.id === t.first) {
+    t.zoom.x += e.x - at.x;
+    t.zoom.y += e.y - at.y;
+  }
   at.x = e.x;
   at.y = e.y;
+  if (t.viewing) return;
   // Two fingers are measured once a frame, in time(), when both have
   // moved; one at a time, any scroll would look like a pinch.
   if (e.id !== t.first || TWO.includes(t.mode)) return;
@@ -138,6 +158,11 @@ function up(t, e, out) {
     owedScroll(t, out);
   }
   t.mode = t.fingers.size === 0 ? "idle" : "spent";
+  if (t.viewing && t.fingers.size === 1) {
+    // Row M2: the finger that is left goes on moving the picture.
+    t.mode = "moving";
+    t.first = t.fingers.keys().next().value;
+  }
   if (t.mode === "idle") {
     t.first = null;
     t.pair = null;
@@ -208,9 +233,20 @@ function ask(t, e, out) {
   out.push([5, ...part]);
 }
 
-// Whether the picture is zoomed enough to offer the way back.
+// Whether the picture is zoomed or moved enough to offer the way back.
 function isZoomed(t) {
-  return t.zoom.scale > TOUCH.zoomedFrom;
+  const moved = Math.max(Math.abs(t.zoom.x), Math.abs(t.zoom.y)) > TOUCH.movedFrom;
+  return t.zoom.scale > TOUCH.zoomedFrom || moved;
+}
+
+// Row M3: switches between using the pointer and zooming and moving. Every
+// finger is let go first, so none carries over from one meaning to the
+// other; gives the messages that takes, as `touch` does.
+function setViewing(t, viewing, e) {
+  const out = [];
+  lost(t, e, out);
+  t.viewing = viewing;
+  return out;
 }
 
 // Takes one event; gives the messages to send, each a kind and its numbers.

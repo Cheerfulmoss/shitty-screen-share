@@ -16,7 +16,7 @@ const SCRIPT = read("view.js") + read("touch.js") + read("page.js");
 function browser(pathname = "/") {
   const heard = {};
   const listen = (kind, heed) => (heard[kind] = heed);
-  const start = { screen: true, part: true, fit: true, again: true };
+  const start = { screen: true, part: true, fit: true, again: true, mode: true };
   const made = (id) => {
     const box = { left: 0, top: 285, width: 400, height: 229 };
     const hidden = start[id] === true;
@@ -27,7 +27,7 @@ function browser(pathname = "/") {
     const hears = (kind, heed) => (own[kind] = heed);
     return { ...looks, addEventListener: hears, getBoundingClientRect: measured };
   };
-  const names = ["pass", "says", "screen", "whole", "part", "fit", "again", "micro"];
+  const names = ["pass", "says", "screen", "whole", "part", "fit", "again", "mode", "micro"];
   const parts = Object.fromEntries(names.map((id) => [id, made(id)]));
   const b = { parts, heard, sent: [], given: [], back: [], frames: [], replaced: [], now: 0 };
   b.channels = [];
@@ -62,8 +62,9 @@ function browser(pathname = "/") {
     const edges = [left, top, right, bottom].flatMap((edge) => [edge >> 8, edge & 255]);
     b.told(1, ...edges, 0xff, 0xd8, 7);
   };
-  b.finger = (kind, x, y, id = 1) => {
-    const event = { pointerId: id, clientX: x, clientY: y, isPrimary: true, preventDefault() {} };
+  b.finger = (kind, x, y, id = 1, target = undefined) => {
+    const at = { pointerId: id, clientX: x, clientY: y, isPrimary: true };
+    const event = { ...at, target, preventDefault() {} };
     heard["pointer" + kind](event);
   };
   b.bytes = () => b.sent.splice(0).map((message) => [...new Uint8Array(message)]);
@@ -168,6 +169,47 @@ const cases = {
     b.finger("up", 101, 399.5, 2);
     b.frame(200);
     assert.deepEqual([b.bytes(), b.parts.screen.hidden], [[], true]);
+  },
+
+  // Design 06, rows M1 to M3 and M6: the mark for the mode shows with the
+  // screen and says what pressing it will do. Pressed while the pointer
+  // holds a button, it lets the button up; after that a finger moves the
+  // picture and nothing is sent; a touch on the mark itself is never
+  // taken for a touch on the screen.
+  the_mode_mark_switches_what_the_fingers_do() {
+    const b = browser();
+    assert.equal(b.parts.mode.hidden, true);
+    b.told(2, 3);
+    b.picture(0, 0, 10000, 10000);
+    b.parts.whole.onload();
+    b.frame(0);
+    assert.equal(b.parts.mode.hidden, false);
+    b.finger("down", 101, 399.5);
+    b.frame(60);
+    const at = [0x09, 0xc4, 0x13, 0x88];
+    assert.deepEqual(b.bytes(), [[2, ...at]]);
+    b.finger("down", 30, 770, 2, b.parts.mode);
+    b.parts.mode.heard.click();
+    assert.deepEqual(b.bytes(), [[3, ...at]]);
+    assert.equal(b.parts.mode.textContent, "Use pointer");
+    b.finger("up", 101, 399.5);
+    b.finger("down", 200, 400, 3);
+    b.finger("move", 240, 430, 3);
+    b.frame(100);
+    b.finger("up", 240, 430, 3);
+    b.frame(400);
+    assert.equal(b.parts.screen.style.transform, "translate(40px,30px) scale(1)");
+    assert.equal(b.parts.fit.hidden, false);
+    assert.deepEqual(b.bytes(), []);
+    b.parts.mode.heard.click();
+    assert.equal(b.parts.mode.textContent, "Move picture");
+    // With the pointer again. (This stand-in for a browser measures the
+    // picture where it first was, moved or not, so the tap is there.)
+    b.finger("down", 101, 399.5, 4);
+    b.finger("up", 101, 399.5, 4);
+    assert.deepEqual(b.bytes(), [[2, ...at], [3, ...at]]);
+    b.told(2, 12);
+    assert.equal(b.parts.mode.hidden, true);
   },
 
   // Design 04, row V7: a part is laid over the whole picture where its
