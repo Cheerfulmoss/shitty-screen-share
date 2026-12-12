@@ -21,7 +21,6 @@ use sss_core::signal::{Action, Event, Moment};
 use sss_core::tuning::LAST_WORDS_WAIT;
 use sss_shell_console::files::OwnFolder;
 use sss_shell_console::prompt::read_words;
-use sss_shell_console::signals::stop_when_asked;
 use sss_shell_console::wording::wording;
 use sss_shell_net::{Door, Opening};
 
@@ -38,7 +37,13 @@ pub struct Parts {
     pub clock: Box<dyn Fn() -> Moment + Send>,
     /// How often the desk is told that time has passed.
     pub tick_every: Duration,
+    /// Arranges for the stopper it is given to be called when the system
+    /// asks the program to stop (Ctrl+C and its kin).
+    pub when_asked_to_stop: Box<dyn FnOnce(Stopper) -> io::Result<()> + Send>,
 }
+
+/// Starts the clean way out, as typing `quit` does.
+pub type Stopper = Box<dyn FnOnce() + Send>;
 
 /// The newest picture waiting for the desk, and the session it is from.
 type Waiting = Arc<Mutex<Newest<(SessionNo, Jpeg)>>>;
@@ -67,9 +72,11 @@ struct Running {
     hands: HashMap<SessionNo, Box<dyn Hands>>,
     picture: Waiting,
     inbox: Sender<Message>,
+    console_gone: bool,
 }
 
-/// Runs until `quit` is typed. Mutates the world: this is the program.
+/// Runs until told to quit, by the keyboard or by the system. Mutates the
+/// world: this is the program.
 pub fn run(parts: Parts) -> io::Result<()> {
     let (inbox, messages) = mpsc::channel();
     let mut running = Running {
@@ -80,12 +87,14 @@ pub fn run(parts: Parts) -> io::Result<()> {
         hands: HashMap::new(),
         picture: Arc::new(Mutex::new(Newest::empty())),
         inbox: inbox.clone(),
+        console_gone: false,
     };
     running.greet()?;
     let for_words = inbox.clone();
     read_words(parts.typed, move |word| for_words.send(Message::Core(Event::Typed(word))).is_ok());
     let for_signals = inbox.clone();
-    stop_when_asked(move || drop(for_signals.send(Message::Core(Event::Typed(Word::Quit)))))?;
+    let quit = move || drop(for_signals.send(Message::Core(Event::Typed(Word::Quit))));
+    (parts.when_asked_to_stop)(Box::new(quit))?;
     let tick_every = parts.tick_every;
     thread::spawn(move || {
         while inbox.send(Message::Core(Event::Tick)).is_ok() {
@@ -133,6 +142,17 @@ impl Running {
         self.folder.record(&Line::Listening { host })
     }
 
+    /// Shows a line on the console. If the console is gone, nobody can
+    /// see or stop a session any more, so that counts as `quit` (law L3);
+    /// the rest of what is being done is still carried out.
+    fn show(&mut self, line: &str) {
+        if writeln!(self.console, "{line}").is_err()
+            && !std::mem::replace(&mut self.console_gone, true)
+        {
+            let _ = self.inbox.send(Message::Core(Event::Typed(Word::Quit)));
+        }
+    }
+
     /// Turns a message into the event the desk is told. Keeps the hands of
     /// a desktop that opened, so the desk's next word can reach them.
     fn take_in(&mut self, message: Message) -> io::Result<Option<Event>> {
@@ -144,7 +164,7 @@ impl Running {
                 Some(Event::DesktopOpened { session })
             }
             Message::Declined { session, why } => {
-                writeln!(self.console, "The screen was not shared: {why}")?;
+                self.show(&format!("The screen was not shared: {why}"));
                 Some(Event::DesktopDeclined { session })
             }
             Message::PictureWaiting => {
@@ -157,7 +177,7 @@ impl Running {
     fn carry_out(&mut self, action: Action) -> io::Result<()> {
         match action {
             Action::Record(line) => self.folder.record(&line)?,
-            Action::Show(shown) => writeln!(self.console, "{}", wording(shown))?,
+            Action::Show(shown) => self.show(&wording(shown)),
             Action::Tell { conn, message } => self.door.tell(conn, message),
             Action::HangUp { conn } => self.door.hang_up(conn),
             Action::OpenDesktop { session } => self.open_desktop(session),

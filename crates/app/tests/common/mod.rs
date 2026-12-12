@@ -122,6 +122,7 @@ pub fn start_with(name: &str, desktop: Box<dyn Desktop>, speed: u32) -> Program 
         console: Box::new(shown.clone()),
         clock: Box::new(move || Moment(began.elapsed() * speed)),
         tick_every: Duration::from_millis(1000 / u64::from(speed)),
+        when_asked_to_stop: Box::new(|_| Ok(())),
     };
     let running = thread::spawn(move || run(parts));
     let banner = shown.wait_for("Words:");

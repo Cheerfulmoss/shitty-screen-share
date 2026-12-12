@@ -2,7 +2,7 @@
 
 use std::net::Ipv4Addr;
 
-use sss_core::arguments::{Asked, NotUnderstood, read};
+use sss_core::arguments::{Asked, read};
 use sss_core::peer::Net;
 
 fn home() -> Net {
@@ -22,38 +22,61 @@ fn what_is_asked_for_is_what_is_read() {
 // BREAK: a word that is not understood is passed over.
 #[test]
 fn a_word_that_is_not_understood_is_refused() {
-    for arguments in [
-        &["--practise"][..],
-        &["--practice", "extra"],
-        &["--practice", "--practice"],
-        &["--practice", "--help"],
-        &["--network", "192.168.20.180/24"],
-        &["--port", "9000"],
-    ] {
-        assert!(read(arguments).is_err(), "{arguments:?}");
-    }
-    let said = read(&["--practise"]).unwrap_err();
-    assert_eq!(said, NotUnderstood("--practise is not understood here".into()));
+    let said = |arguments: &[&str]| read(arguments).unwrap_err().0;
+    assert_eq!(said(&["--practise"]), "--practise is not understood here");
+    assert_eq!(said(&["--practice", "extra"]), "extra is not understood here");
+    assert_eq!(said(&["--practice", "--help"]), "--help must be given alone");
+    assert!(said(&["--port", "9000"]).starts_with("--practice is needed"));
+    assert!(said(&["--network", "192.168.20.180/24"]).starts_with("--practice is needed"));
 }
 
-// Row A6, law L1.
+// Read strictly: the same word twice is a mistake, not "the last one wins".
+// BREAK: a word given twice is accepted and one of the two is used.
+#[test]
+fn a_word_given_twice_is_refused() {
+    let said = |arguments: &[&str]| read(arguments).unwrap_err().0;
+    assert_eq!(said(&["--practice", "--practice"]), "--practice is given twice");
+    assert_eq!(said(&["--practice", "--port", "9000", "--port", "9001"]), "--port is given twice");
+    let twice = ["--practice", "--network", "10.0.0.1/8", "--network", "10.0.0.2/8"];
+    assert_eq!(said(&twice), "--network is given twice");
+}
+
+// BREAK: a word that needs a value is accepted without one.
+#[test]
+fn a_word_without_its_value_is_refused() {
+    let said = |arguments: &[&str]| read(arguments).unwrap_err().0;
+    assert_eq!(said(&["--practice", "--port"]), "--port needs a value after it");
+    assert_eq!(said(&["--practice", "--network"]), "--network needs a value after it");
+}
+
+// Row A6, law L1. Numbers are digits only: "+8" and "08" style spellings
+// that a looser reading would take are refused.
 // BREAK: a network that is not a home network is taken from the command line.
 #[test]
 fn a_network_that_is_not_a_home_network_is_refused() {
-    for network in ["8.8.8.8/24", "10.0.0.1/0", "192.168.1.1", "192.168.1.1/33", "x/24", ""] {
+    let networks =
+        ["8.8.8.8/24", "10.0.0.1/0", "192.168.1.1", "192.168.1.1/33", "x/24", "", "10.0.0.1/+8"];
+    for network in networks {
         let said = read(&["--practice", "--network", network]).unwrap_err();
         assert!(said.0.ends_with("is not a home network like 192.168.1.5/24"), "{said:?}");
     }
-    assert!(read(&["--practice", "--network"]).is_err());
 }
 
 // Ports under 1024 need special rights; the program never asks for them.
 // BREAK: any number is taken as a port.
 #[test]
-fn a_port_must_be_an_ordinary_one() {
-    for port in ["0", "80", "1023", "65536", "-1", "http", ""] {
-        assert!(read(&["--practice", "--port", port]).is_err(), "{port:?}");
+fn a_port_must_be_an_ordinary_one_written_plainly() {
+    for port in ["0", "80", "1023", "65536", "-1", "http", "", "+9000", " 9000"] {
+        let said = read(&["--practice", "--port", port]).unwrap_err();
+        assert!(said.0.ends_with("is not a port from 1024 to 65535"), "{port:?}: {said:?}");
     }
     assert!(read(&["--practice", "--port", "1024"]).is_ok());
-    assert!(read(&["--practice", "--port"]).is_err());
+    assert!(read(&["--practice", "--port", "65535"]).is_ok());
+}
+
+// BREAK: the help names a port the program does not use.
+#[test]
+fn the_help_names_the_real_port() {
+    use sss_core::tuning::PORT;
+    assert!(sss_core::arguments::help().contains(&format!("Without it, {PORT}.")));
 }

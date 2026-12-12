@@ -9,6 +9,10 @@ use std::time::Duration;
 /// The port listened on. 8443 does not clash with lan-share.
 pub const PORT: u16 = 8443;
 
+/// The lowest port that may be asked for. Lower ones need special rights,
+/// which this program never asks for.
+pub const PORT_LOWEST: u16 = 1024;
+
 /// How long a request waits for `allow`, and an approval for KDE (row B5).
 pub const ANSWER_WAIT: Duration = Duration::from_secs(60);
 

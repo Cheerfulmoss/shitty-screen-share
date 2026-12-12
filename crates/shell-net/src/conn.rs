@@ -29,11 +29,14 @@ pub fn serve(stream: TcpStream, peer: LanPeer, shared: &Arc<Shared>) {
     if timeouts.is_err() {
         return;
     }
-    if first_byte(&stream).is_some_and(|byte| byte != channel::HTTPS_FIRST_BYTE) {
+    // One wait covers everything up to the end of the request's head, so
+    // no way of sending it slowly earns more time (row E8).
+    let give_up = Instant::now() + HEAD_WAIT;
+    if first_byte(&stream, give_up).is_some_and(|byte| !request::is_https_start(byte)) {
         return redirect_to_https(stream, peer, shared);
     }
     let mut tls = StreamOwned::new(session, stream);
-    let (head, rest) = match read_head(&mut tls) {
+    let (head, rest) = match read_head(&mut tls, give_up) {
         Ok(read) => read,
         Err(why) => return refuse(&mut tls, why, peer, shared),
     };
@@ -77,9 +80,9 @@ fn drain(stream: &mut TcpStream) {
 }
 
 /// Looks at the first byte the phone sends without taking it. `None` when
-/// none comes in time.
-fn first_byte(stream: &TcpStream) -> Option<u8> {
-    let give_up = Instant::now() + HEAD_WAIT;
+/// none comes in time, or the connection ends or fails first; what follows
+/// then finds that out for itself and reports it.
+fn first_byte(stream: &TcpStream, give_up: Instant) -> Option<u8> {
     let mut byte = [0u8];
     while Instant::now() < give_up {
         match stream.peek(&mut byte) {
@@ -104,15 +107,16 @@ fn refuse(tls: &mut Tls, why: Bad, peer: LanPeer, shared: &Shared) {
     (shared.report)(Event::BadRequest { peer, why });
 }
 
+/// Whether a read failed only because nothing has arrived yet, or because
+/// the system broke off to do something else; either way, try again.
 fn waiting(error: &io::Error) -> bool {
-    matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut)
+    matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted)
 }
 
 /// Reads up to the blank line that ends the request head. Gives the head
 /// and whatever came after it, or why there is no head to give: too long,
 /// too slow, or nothing this program can read.
-fn read_head(tls: &mut Tls) -> Result<(Vec<u8>, Vec<u8>), Bad> {
-    let give_up = Instant::now() + HEAD_WAIT;
+fn read_head(tls: &mut Tls, give_up: Instant) -> Result<(Vec<u8>, Vec<u8>), Bad> {
     let mut got = Vec::new();
     let mut chunk = [0u8; 2048];
     loop {

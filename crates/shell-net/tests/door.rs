@@ -103,6 +103,29 @@ fn a_silent_connection_is_let_go() {
     assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::TooSlow, .. }));
 }
 
+// Row E8: the one wait covers the whole of a request's start. A
+// connection that sends nothing at all, or its first byte only after 4
+// seconds, is let go when the 5 seconds are up, not 5 seconds after that.
+// BREAK: the wait starts afresh once the first byte has come.
+#[test]
+fn a_connection_slow_to_start_gets_no_second_wait() {
+    let fixture = open(vec![loopback()]);
+    let mut silent = fixture.tcp();
+    let mut late = fixture.tcp();
+    let began = Instant::now();
+    std::thread::sleep(Duration::from_secs(4));
+    late.write_all(&[0x16]).unwrap();
+    for stream in [&mut silent, &mut late] {
+        let _ = read_to_close(stream);
+        let took = began.elapsed();
+        assert!(took >= HEAD_WAIT - Duration::from_millis(200), "closed after only {took:?}");
+        assert!(took < HEAD_WAIT + Duration::from_secs(2), "held for {took:?}");
+    }
+    for _ in 0..2 {
+        assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::TooSlow, .. }));
+    }
+}
+
 // Row E2, "Numbers": a phone that drips its request a byte at a time gets
 // no longer than one that sends nothing.
 // BREAK: the wait starts again with every byte that arrives.

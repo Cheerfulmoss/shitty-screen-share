@@ -747,7 +747,7 @@ test: sss-walls reading what_is_not_a_function_body_is_not_measured
 # --- For the plain-HTTP redirect (row E9).
 
 file: crates/shell-net/src/conn.rs
-find: if first_byte(&stream).is_some_and(|byte| byte != channel::HTTPS_FIRST_BYTE) {
+find: if first_byte(&stream, give_up).is_some_and(|byte| !request::is_https_start(byte)) {
 put: if false {
 test: sss-shell-net door a_request_without_https_is_pointed_to_https
 
@@ -761,34 +761,80 @@ find: Err(_) => return Err(Bad::Unreadable),
 put: Err(_) => std::thread::sleep(HEAD_WAIT * 4),
 test: sss-shell-net door broken_https_is_reported
 
-# --- Ctrl+C (R10) and the command line read in the core.
-
-file: crates/app/src/lib.rs
-find: stop_when_asked(move || drop(for_signals.send(Message::Core(Event::Typed(Word::Quit)))))?;
-put: drop(for_signals);
-test: shitty-screen-share arguments ctrl_c_ends_a_live_session_the_clean_way
+# --- Ctrl+C (R10, row C7), one wait for a request's start (E8), and the
+# command line read in the core.
 
 file: crates/app/src/main.rs
-find: Err(why) => Err(io::Error::other(format!("{}\n\n{HELP}", why.0))),
-put: Err(_) => Ok(print!("{HELP}")),
-test: shitty-screen-share arguments arguments_that_are_not_understood_fail
+find: when_asked_to_stop: Box::new(stop_when_asked),
+put: when_asked_to_stop: Box::new(|_| Ok(())),
+test: shitty-screen-share real_program each_signal_ends_a_live_session_the_clean_way
+
+file: crates/app/src/main.rs
+find: Err(why) => Err(io::Error::other(format!("{}\n\n{}", why.0, help()))),
+put: Err(_) => Ok(print!("{}", help())),
+test: shitty-screen-share real_program arguments_that_are_not_understood_fail
+
+file: crates/shell-console/src/signals.rs
+find: if asked.any(|signal| signal == SIGINT) {
+put: if asked.next().is_some() {
+test: shitty-screen-share real_program a_signal_sent_twice_by_the_terminal_still_ends_cleanly
+
+file: crates/shell-console/src/signals.rs
+find: thread::sleep(CLOSING_WAIT);<NL>            cut_off(first);
+put: thread::sleep(CLOSING_WAIT * 1000);<NL>            cut_off(first);
+test: shitty-screen-share real_program a_program_that_cannot_close_is_cut_off
+
+file: crates/shell-console/src/signals.rs
+find: if asked.any(|signal| signal == SIGINT) {
+put: if asked.any(|signal| signal == SIGHUP) {
+test: shitty-screen-share real_program a_second_ctrl_c_cuts_off_at_once
+
+file: crates/app/src/lib.rs
+find: let _ = self.inbox.send(Message::Core(Event::Typed(Word::Quit)));
+put: let _ = &self.inbox;
+test: shitty-screen-share real_program a_console_that_goes_away_ends_the_session_cleanly
+
+file: crates/shell-net/src/conn.rs
+find: let (head, rest) = match read_head(&mut tls, give_up) {
+put: let (head, rest) = match read_head(&mut tls, Instant::now() + HEAD_WAIT) {
+test: sss-shell-net door a_connection_slow_to_start_gets_no_second_wait
+
+file: crates/core/src/request.rs
+find: first_byte == 0x16
+put: first_byte != b'G'
+test: sss-shell-net door a_request_without_https_is_pointed_to_https
 
 file: crates/core/src/arguments.rs
-find: "--port" => port = port_of(rest.next())?,
-put: "--port" => port = port_of(rest.next())?.min(PORT),
+find: Ok(Asked::Practice { network, port: port.unwrap_or(PORT) })
+put: Ok(Asked::Practice { network, port: port.unwrap_or(PORT).min(PORT) })
 test: sss-core arguments what_is_asked_for_is_what_is_read
 
 file: crates/core/src/arguments.rs
 find: other => return Err(NotUnderstood(format!("{other} is not understood here"))),
-put: _ => {}
+put: _ => false,
 test: sss-core arguments a_word_that_is_not_understood_is_refused
 
 file: crates/core/src/arguments.rs
-find: Net::new(addr, prefix.parse().map_err(|_| bad())?).map_err(|_| bad())
-put: Net::new(addr, prefix.parse().map_err(|_| bad())?).or(Net::new(Ipv4Addr::new(10, 0, 0, 1), 8)).map_err(|_| bad())
+find: if twice {
+put: if twice && word == "--practice" {
+test: sss-core arguments a_word_given_twice_is_refused
+
+file: crates/core/src/arguments.rs
+find: value.ok_or_else(|| NotUnderstood(format!("{word} needs a value after it")))
+put: Ok(value.unwrap_or("9000"))
+test: sss-core arguments a_word_without_its_value_is_refused
+
+file: crates/core/src/arguments.rs
+find: let plain = !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
+put: let plain = !text.is_empty();
 test: sss-core arguments a_network_that_is_not_a_home_network_is_refused
 
 file: crates/core/src/arguments.rs
-find: text.parse().ok().filter(|port| *port >= 1024).ok_or_else(bad)
-put: text.parse().ok().ok_or_else(bad)
-test: sss-core arguments a_port_must_be_an_ordinary_one
+find: number(text).filter(|port| *port >= PORT_LOWEST).ok_or_else(bad)
+put: number(text).ok_or_else(bad)
+test: sss-core arguments a_port_must_be_an_ordinary_one_written_plainly
+
+file: crates/core/src/arguments.rs
+find: Without it, {PORT}.
+put: Without it, 8080.
+test: sss-core arguments the_help_names_the_real_port

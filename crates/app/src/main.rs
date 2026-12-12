@@ -6,23 +6,24 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use shitty_screen_share::{Parts, run};
-use sss_core::arguments::{self, Asked, HELP};
+use sss_core::arguments::{self, Asked, help};
 use sss_core::peer::Net;
 use sss_core::signal::Moment;
 use sss_practice::PracticeDesktop;
 use sss_shell_console::files::OwnFolder;
 use sss_shell_console::networks::networks;
+use sss_shell_console::signals::stop_when_asked;
 
 fn main() -> ExitCode {
     let given: Vec<String> = std::env::args().skip(1).collect();
     let given: Vec<&str> = given.iter().map(String::as_str).collect();
     let started = match arguments::read(&given) {
         Ok(Asked::Help) => {
-            print!("{HELP}");
+            print!("{}", help());
             return ExitCode::SUCCESS;
         }
         Ok(Asked::Practice { network, port }) => practice(network, port),
-        Err(why) => Err(io::Error::other(format!("{}\n\n{HELP}", why.0))),
+        Err(why) => Err(io::Error::other(format!("{}\n\n{}", why.0, help()))),
     };
     match started {
         Ok(()) => ExitCode::SUCCESS,
@@ -52,6 +53,7 @@ fn practice(network: Option<Net>, port: u16) -> io::Result<()> {
         console: Box::new(io::stdout()),
         clock: Box::new(move || Moment(started.elapsed())),
         tick_every: Duration::from_secs(1),
+        when_asked_to_stop: Box::new(stop_when_asked),
     })
 }
 

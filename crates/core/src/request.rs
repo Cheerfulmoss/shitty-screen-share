@@ -175,6 +175,13 @@ pub fn refusal(bad: Bad) -> Vec<u8> {
     format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").into_bytes()
 }
 
+/// Whether a connection that starts with this byte can be HTTPS. Every
+/// HTTPS connection starts with a TLS handshake record, whose first byte
+/// is 0x16; anything else is taken for plain HTTP.
+pub fn is_https_start(first_byte: u8) -> bool {
+    first_byte == 0x16
+}
+
 /// The answer to a request made in plain HTTP: go to the same place over
 /// HTTPS. The address is this program's own, never one the request named.
 pub fn https_redirect(host: &str) -> Vec<u8> {
