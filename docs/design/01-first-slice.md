@@ -145,6 +145,7 @@ Rows added or sharpened. Each has its test and its break.
 | E8 | The whole request head must arrive within 5 seconds, however it is sent: a byte at a time earns no extra time. |
 | G4 | Every refusal at the door is recorded, including a connection that sent nothing, too slowly, or not HTTPS. |
 | G5 | Record lines that anyone on the network can cause without approval are rationed to 60 a minute; the rest are counted in one line at the start of the next minute. A session's own lines (allowed, live, ended) are never rationed. |
+| E9 | A request made in plain HTTP is answered with a redirect to the same address over HTTPS, and nothing else. The redirect names this program's own address, never one the request gave. Added after the owner's first run on the phone (rulings log O1). |
 | N1 | One address may hold 3 connections at once, within the 8 in all. A place is given back however its connection ends. |
 
 Known limits, accepted for now:

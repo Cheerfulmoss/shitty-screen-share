@@ -122,15 +122,31 @@ fn a_dripped_request_gets_no_extra_time() {
     assert!(took < HEAD_WAIT + Duration::from_secs(2), "held for {took:?}");
 }
 
-// "How it is put together": HTTPS only. Row G3: the refusal is reported.
-// BREAK: a request sent without HTTPS is answered, or leaves no trace.
+// Row E9: a request in plain HTTP gets no page, only a pointer to the same
+// address over HTTPS, built from the door's own address and not from
+// anything the request said. Row G4: it is reported.
+// BREAK: plain HTTP is answered with something a browser cannot read.
 #[test]
-fn a_request_without_https_gets_no_page() {
+fn a_request_without_https_is_pointed_to_https() {
     let fixture = open(vec![loopback()]);
     let mut stream = fixture.tcp();
-    let _ = stream.write_all(fixture.page_request().as_bytes());
+    let _ = stream.write_all(b"GET /x HTTP/1.1\r\nHost: evil.example\r\n\r\n");
     let answer = read_to_close(&mut stream);
-    assert!(!answer.contains("HTTP/1.1"), "{answer}");
+    let wanted = format!("Location: https://{}/\r\n", fixture.door.host());
+    assert!(answer.starts_with("HTTP/1.1 301 "), "{answer}");
+    assert!(answer.contains(&wanted), "{answer}");
+    assert!(answer.ends_with("\r\n\r\n") && !answer.contains("evil"), "{answer}");
+    assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::NotHttps, .. }));
+}
+
+// Row G4: HTTPS that breaks off is reported.
+// BREAK: a connection that starts as HTTPS and sends rubbish leaves no trace.
+#[test]
+fn broken_https_is_reported() {
+    let fixture = open(vec![loopback()]);
+    let mut stream = fixture.tcp();
+    let _ = stream.write_all(&[0x16, 0x03, 0x01, 0xFF, 0xFF, 0x00, 0x00, 0x00]);
+    assert!(!read_to_close(&mut stream).contains("HTTP/1.1"));
     assert!(matches!(fixture.next_event(), Event::BadRequest { why: Bad::Unreadable, .. }));
 }
 

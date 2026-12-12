@@ -17,7 +17,8 @@ On the computer, in a terminal:
 ```
 
 It prints an address such as `https://192.168.20.180:8443`. Open that on the phone, on
-the same Wi-Fi. The browser warns about the self-made certificate the first time; choose
+the same Wi-Fi. Type the whole of it, port included. (Without the `https://` the phone
+is sent on to it.) The browser warns about the self-made certificate the first time; choose
 to continue. The terminal then asks whether to let the phone in:
 
 | Type | To |

@@ -29,6 +29,10 @@ pub fn base64(bytes: &[u8]) -> String {
     out
 }
 
+/// The first byte of every HTTPS connection: a TLS handshake record.
+/// Anything else at the start of a connection is not HTTPS.
+pub const HTTPS_FIRST_BYTE: u8 = 0x16;
+
 /// One frame from the phone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FromPhone {

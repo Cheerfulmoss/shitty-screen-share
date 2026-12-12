@@ -45,8 +45,10 @@ pub enum Bad {
     Key,
     /// The whole head did not arrive in time.
     TooSlow,
-    /// Nothing readable arrived: not HTTPS, or closed before a request.
+    /// Nothing readable arrived: broken HTTPS, or closed before a request.
     Unreadable,
+    /// A request in plain HTTP, sent to this HTTPS-only door.
+    NotHttps,
 }
 
 enum Target {
@@ -171,6 +173,16 @@ pub fn refusal(bad: Bad) -> Vec<u8> {
         _ => "400 Bad Request",
     };
     format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").into_bytes()
+}
+
+/// The answer to a request made in plain HTTP: go to the same place over
+/// HTTPS. The address is this program's own, never one the request named.
+pub fn https_redirect(host: &str) -> Vec<u8> {
+    format!(
+        "HTTP/1.1 301 Moved Permanently\r\nLocation: https://{host}/\r\n\
+         Content-Length: 0\r\nConnection: close\r\n\r\n"
+    )
+    .into_bytes()
 }
 
 /// The answer that opens the message channel.

@@ -202,3 +202,19 @@ picture's border; the page gave up after one try at the channel.
 
 Fixed in this step: see design 01, "Changes after the code review". Carried forward to
 the next step, with reasons: the same section.
+
+## O1. First run on the owner's phone
+When: 2026-12-12 14:02.
+
+> I can connect on my laptop though, I think this is the really specific header stuff
+> again for https, unsure
+
+With a screenshot of Safari on the iPhone at 192.168.100.136: "Safari can't open the
+page. The error was: 'cannot parse response'."
+
+Reading (lead): the program runs on the owner's computer and serves the laptop. On the
+iPhone the most likely cause is that the address was opened without `https://`: Safari
+then speaks plain HTTP to a port that only speaks HTTPS, gets an HTTPS error back, and
+cannot read it, while laptop browsers switch to HTTPS by themselves. Not confirmed: the
+lead has no iPhone. Change made: a plain-HTTP request is now answered with a redirect
+to the same address over HTTPS (design 01, row E9).

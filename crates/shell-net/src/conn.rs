@@ -29,6 +29,9 @@ pub fn serve(stream: TcpStream, peer: LanPeer, shared: &Arc<Shared>) {
     if timeouts.is_err() {
         return;
     }
+    if first_byte(&stream).is_some_and(|byte| byte != channel::HTTPS_FIRST_BYTE) {
+        return redirect_to_https(stream, peer, shared);
+    }
     let mut tls = StreamOwned::new(session, stream);
     let (head, rest) = match read_head(&mut tls) {
         Ok(read) => read,
@@ -54,17 +57,46 @@ pub fn serve(stream: TcpStream, peer: LanPeer, shared: &Arc<Shared>) {
 fn close_gently(tls: &mut Tls) {
     tls.conn.send_close_notify();
     let _ = tls.flush();
-    let _ = tls.sock.shutdown(Shutdown::Write);
+    drain(&mut tls.sock);
+}
+
+/// Stops sending, then reads and throws away what still arrives, for a
+/// moment, until the other side has closed too.
+fn drain(stream: &mut TcpStream) {
+    let _ = stream.shutdown(Shutdown::Write);
     let give_up = Instant::now() + LAST_WORDS_WAIT;
     let mut thrown_away = [0u8; 2048];
     while Instant::now() < give_up {
-        match tls.sock.read(&mut thrown_away) {
+        match stream.read(&mut thrown_away) {
             Ok(0) => return,
             Ok(_) => {}
             Err(e) if waiting(&e) => {}
             Err(_) => return,
         }
     }
+}
+
+/// Looks at the first byte the phone sends without taking it. `None` when
+/// none comes in time.
+fn first_byte(stream: &TcpStream) -> Option<u8> {
+    let give_up = Instant::now() + HEAD_WAIT;
+    let mut byte = [0u8];
+    while Instant::now() < give_up {
+        match stream.peek(&mut byte) {
+            Ok(1) => return Some(byte[0]),
+            Err(e) if waiting(&e) => {}
+            _ => return None,
+        }
+    }
+    None
+}
+
+/// Answers a request made in plain HTTP by pointing at the same address
+/// over HTTPS. The request itself is not read, only thrown away.
+fn redirect_to_https(mut stream: TcpStream, peer: LanPeer, shared: &Shared) {
+    let _ = stream.write_all(&request::https_redirect(&shared.host));
+    (shared.report)(Event::BadRequest { peer, why: Bad::NotHttps });
+    drain(&mut stream);
 }
 
 fn refuse(tls: &mut Tls, why: Bad, peer: LanPeer, shared: &Shared) {

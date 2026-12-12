@@ -467,11 +467,6 @@ find: if Instant::now() >= give_up {
 put: if false {
 test: sss-shell-net door a_silent_connection_is_let_go
 
-file: crates/shell-net/src/lib.rs
-find: Ok(peer) => start(stream, peer, shared),
-put: Ok(peer) => {<NL>                use std::io::Write;<NL>                let _ = (&stream).write_all(b"HTTP/1.1 200 OK\r\n\r\n");<NL>                start(stream, peer, shared)<NL>            }
-test: sss-shell-net door a_request_without_https_gets_no_page
-
 file: crates/shell-net/src/conn.rs
 find: let hanging_up = phone.hang_up.load(Ordering::SeqCst);<NL>        send_waiting(tls, &phone.mailbox)?;
 put: send_waiting(tls, &phone.mailbox)?;<NL>        std::thread::sleep(std::time::Duration::from_millis(40));<NL>        let hanging_up = phone.hang_up.load(Ordering::SeqCst);
@@ -758,3 +753,20 @@ file: crates/walls/src/lib.rs
 find:                     ';' if !opened && inside == 0 => depth = -1,
 put:                     ';' if false => depth = -1,
 test: sss-walls reading what_is_not_a_function_body_is_not_measured
+
+# --- For the plain-HTTP redirect (row E9).
+
+file: crates/shell-net/src/conn.rs
+find: if first_byte(&stream).is_some_and(|byte| byte != channel::HTTPS_FIRST_BYTE) {
+put: if false {
+test: sss-shell-net door a_request_without_https_is_pointed_to_https
+
+file: crates/core/src/request.rs
+find: Location: https://{host}/
+put: Location: http://{host}/
+test: sss-shell-net door a_request_without_https_is_pointed_to_https
+
+file: crates/shell-net/src/conn.rs
+find: Err(_) => return Err(Bad::Unreadable),
+put: Err(_) => std::thread::sleep(HEAD_WAIT * 4),
+test: sss-shell-net door broken_https_is_reported
