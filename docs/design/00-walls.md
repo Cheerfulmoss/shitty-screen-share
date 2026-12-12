@@ -2,6 +2,15 @@
 
 State: **Ruled** (R7, 2026-12-12), with the leans under Open questions taken.
 
+**Since then** (this page is kept as it was ruled; what differs now):
+- R16: only W5 to W8 have tests. The compiler and the manifests hold W1, W2 and W10;
+  W3, W4, W9 and W11 to W13 are held by whoever reads a change. What this page says of
+  those rows' tests describes tests that were removed.
+- `shell-console` also uses `qrcodegen` and `signal-hook`; the list of what each part
+  may use is `docs/DEPENDENCIES.md`.
+- W7 looks through the `.rs` files, not the whole tree.
+- The real screen has since been run by the owner (rulings O4 onward).
+
 Slice 0 builds no feature. It sets up the parts, the walls between them, and the tests
 that keep the walls standing, so that the laws are shapes in the code before any
 behaviour exists.

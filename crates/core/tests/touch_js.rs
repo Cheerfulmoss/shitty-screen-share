@@ -230,3 +230,21 @@ fn figures_nobody_answers_are_taken_down_after_a_minute() {
 fn back_from_the_background_a_dead_channel_is_noticed() {
     page("back_from_the_background_a_dead_channel_is_noticed");
 }
+
+// Twenty thousand random runs of fingers, checked after every event:
+// each press has its one release, nothing but the part in view is sent in
+// the mode for moving, no number is out of its range, the zoom and the
+// picture's place stay within their bounds, and nothing is thrown.
+// BREAK: some order of fingers nobody thought of leaves a button held.
+#[test]
+fn random_fingers_break_no_rule() {
+    let script = format!("{}/tests/fuzz.js", env!("CARGO_MANIFEST_DIR"));
+    match Command::new("node").args([&script, "20000", "20261213"]).output() {
+        Ok(ran) => {
+            let said = String::from_utf8_lossy(&ran.stdout);
+            assert!(ran.status.success(), "{said}");
+        }
+        Err(why) if std::env::var_os("SSS_NEED_NODE").is_none() => eprintln!("NOT RUN: {why}"),
+        Err(why) => panic!("Node is needed and could not be run: {why}"),
+    }
+}

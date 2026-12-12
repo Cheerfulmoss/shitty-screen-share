@@ -3,6 +3,10 @@
 State: asked for by the owner (O5: "Increase the resolution on zoom would be good").
 Built on the lead's design without a further ruling; the owner may change any of it.
 
+**Since then**: at most 30 pictures a second, not 15 (design 06). Smoother shrinking,
+listed below as not built, is built: shrunk to half or less, each pixel is the mean of
+four.
+
 ## What the owner will see
 
 Zoomed in, the picture sharpens a moment after the fingers stop: the computer sends

@@ -1,9 +1,10 @@
 # Rules for shitty-screen-share
 
-This is the one rules document. Part 1 is this project's own part. Part 2 is the base
-rules, copied whole and unchanged from "Coding and testing practices: a base for any
-project" as it stood on 2026-12-12 (doc revision 15, pending suggestions left out).
-Where Part 1 and Part 2 differ, Part 1 wins and says so.
+This is the one rules document. Part 1 is this project's own part. It rests on the
+owner's base rules, "Coding and testing practices: a base for any project", as they
+stood on 2026-12-12 (doc revision 15). Where Part 1 names "Part 2" it means those base
+rules, whose copy was taken out of this file under R16 (see the end). Where the two
+differ, Part 1 wins and says so.
 
 The one-page summary is `CARD.md`. It never replaces this document.
 Rulings are in `RULINGS.md`; `R4` below means ruling R4 there.
@@ -15,9 +16,10 @@ Rulings are in `RULINGS.md`; `R4` below means ruling R4 there.
 - **Owner:** Alex. Decides what the tool should do.
 - **Lead:** Claude, in the owner's conversation. Plans, briefs, checks, merges, and is
   the only writer of the protected documents.
-- **Auditor:** an agent the lead starts, one per step (R7).
-- **Code reviewer:** an agent the lead starts, one per step, that reads the code for
-  correctness, structure and cleanliness (R9).
+- **Reviewer:** an agent the lead starts, one per feature since R16, that reads the
+  code for correctness, structure and cleanliness and attacks the running program
+  (before R16: an auditor and a code reviewer per step, R7 and R9). The owner may ask
+  for more, as for the big reviews of 2026-12-13.
 - **Worker:** an agent the lead starts only when the owner has said so.
 
 ## What is being built
@@ -43,7 +45,7 @@ Following principle 1, each law is first a shape in the code, and only then a te
 | Law | The shape that makes it impossible |
 | --- | --- |
 | L1 | Request handling takes a `LanPeer`. The only way to make one is the address check. No shipped part names anything that opens an outgoing connection. |
-| L2 | A picture reaches the phone only as an `Outgoing`, and an input reaches the pointer only as a `PassedInput`. Only the desk can make either, and it makes them only for a live session, which exists only after `allow` is typed and the desktop has said yes. In open mode the desk approves at once a phone that asks, and a phone can ask only if its request carried the passphrase: the door reads no request further without it. |
+| L2 | A picture reaches the phone only as an `Outgoing`, and an input reaches the pointer only as a `PassedInput`. Only the desk can make either, and it makes them only for a live session, which exists only after `allow` is typed with the four figures shown on the asking phone (R17) and the desktop has said yes. In open mode the desk approves at once a phone that asks, and a phone can ask only if its request carried the passphrase: the door reads no request further without it. |
 | L3 | Every change of a session's stage comes out of the desk together with the line that shows it on the console. When the keyboard goes away, the session is ended. This law is kept by tests more than by shape. |
 | L4 | File access exists in one module, which can name only the program's own three files. No other part may name the file system. |
 | L5 | A frame is a type with no way to turn into bytes on disk; the file module takes only record lines. |

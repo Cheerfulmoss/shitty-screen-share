@@ -20,7 +20,7 @@ versions, licences and dates; `cargo tree` in an empty project for counts; a fre
 clone of `rustsec/advisory-db` for advisories. Not done: reading the source of any of
 them, and building any of them.
 
-## Proposed, as first checked (two of these are now in use, one was replaced)
+## Proposed, as first checked (all four are now in use; `ring` was replaced by `aws-lc-rs`)
 
 | Library | For | Version | Crates | Licence | Newest release | Advisories |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ them, and building any of them.
 | `rustls` (with `ring`) | HTTPS | 0.23.49 | 14 | Apache-2.0 / ISC / MIT | 2026-12-11 | 7 on record, all fixed by 0.23.46 |
 | `jpeg-encoder` | Turning a frame into a JPEG picture | 0.7.1 | 1 | MIT or Apache-2.0, and IJG | 2026-07-27 | none on record |
 
-Counts overlap, so the total is smaller than the sum. The total is not measured yet.
+Counts overlap, so the total is smaller than the sum. The measured total is further down.
 
 Why each cannot be written here:
 
@@ -65,7 +65,7 @@ Notes:
 | Library | Used by | For | Version |
 | --- | --- | --- | --- |
 | `rustls` | `shell-net` | HTTPS, TLS 1.3 only | 0.23.49 |
-| `aws-lc-rs` | `shell-net` | The arithmetic under `rustls`; also the two fingerprints the door needs (SHA-256 of the page's script, SHA-1 for the channel's handshake) | 1.20 |
+| `aws-lc-rs` | `shell-net` | The arithmetic under `rustls`; also the two fingerprints the door needs (SHA-256 of the page's script, SHA-1 for the channel's handshake) and the system's random numbers, for the passphrase and for where the figures for `allow` start | 1.20 |
 | `jpeg-encoder` | `shell-jpeg` | Turning a frame into a JPEG picture | 0.7.1 |
 | `qrcodegen` | `shell-console` | Working out the squares of the QR code of the address (design 06). Nothing under it; MIT; 1.8.0 of 2022, its author's reference library. Not written here: the error-correcting sums and masks are some hundreds of lines that a phone's camera does not forgive. Checked 2026-12-13: one crate, no advisory found by name; its source not read. | 1.8.0 |
 | `signal-hook` | `shell-console` | Hearing Ctrl+C, so a session can be ended the clean way (R10) | 0.4.6 |
@@ -94,7 +94,8 @@ crates. It is kept for its timer, which is what lets a withdrawn question stop w
 crates they add is in the line below, measured, not recalled.
 
 Measured 2026-12-12 with `cargo tree` (normal and build edges, unique, the program
-itself not counted): `shitty-screen-share` is built from 27 crates; `sss-probe` from 47
+itself not counted): `shitty-screen-share` is built from 27 crates (28 since
+`qrcodegen` was added, measured 2026-12-13); `sss-probe` from 47
 without the frames half and 85 with it. The frames half is the heavy one: `pipewire`
 brings a C-header reader (`bindgen`) that is used while building and is not part of the
 program that runs.

@@ -89,7 +89,10 @@ fn in_open_mode_the_passphrase_lets_a_phone_in_and_nothing_else_does() {
     assert!(record.contains("in OPEN MODE"), "{record}");
     assert!(record.contains("(open mode: by its passphrase)"), "{record}");
     assert!(record.contains("(NoPhrase)"), "{record}");
-    assert!(!record.contains(&words) && !shown.matches(&words).nth(1).is_some(), "{record}");
+    // Looked at now, after the sessions: the words were shown once, at the
+    // start, and are nowhere in the record.
+    let shown = program.shown.text();
+    assert!(!record.contains(&words) && shown.matches(&words).count() == 1, "{shown}");
     program.quit();
 }
 

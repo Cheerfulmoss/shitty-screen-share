@@ -2,6 +2,19 @@
 
 State: **Ruled** (R7, 2026-12-12), with the leans under Open questions taken.
 
+**Since then** (this page is kept as it was ruled; what differs now):
+- R17: `allow` counts only with the four figures shown on the asking phone; the
+  console's question says so. Askings are taken twelve a minute.
+- A message from the phone is one of five kinds, of two lengths (`input.rs`), not "a
+  kind and a position" only: scroll came with design 03, "show this part" with 04.
+- At most 30 pictures a second (design 06), not 15.
+- R16: only the code that holds the laws is proved with breaks, so "each row has its
+  test and break" no longer holds for every row. The page's script is tested
+  (`crates/core/tests/*.test.js`), which this page says it is not.
+- The audit logs A1 to A9 this page cites were taken out of the rulings log (R16); they
+  are in its history.
+- The real screen has since been run by the owner (rulings O4 onward).
+
 One thin path through every part: the phone asks, the computer approves, the phone sees
 the screen and can move and click the pointer, the computer ends it. Everything else
 waits.

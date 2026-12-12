@@ -51,6 +51,8 @@ check)
     fi
     ;;
 test)
+    # The core on its own as well, as in `check`: see there.
+    cargo test -p sss-core --locked
     cargo test --workspace --locked
     node_left_out
     ;;

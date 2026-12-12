@@ -2,7 +2,13 @@
 
 State: **Ruled** (R11, 2026-12-12), with the leans under Open questions taken. Step 2a
 (the probe) is built and was run by the owner: 8 of 8 (rulings log O3). Step 2b is built
-and **has not been run on a desktop**.
+and has been run by the owner since (O4 onward): the share, the pointer, scrolling and
+a second session in one run all work on the owner's desktop.
+
+**Since then**: the desktop is asked for no more than 30 frames a second, only the
+newest waiting frame is taken, and it is copied before the lock is taken, not under it
+(second big review, 2026-12-13; not yet tried on the desktop). Where the page below
+says this part has not been run, that was true when it was written.
 
 This is the part that turns practice mode into the real thing: the phone sees the real
 screen and moves the real pointer. It is also the one part the lead cannot run: the

@@ -650,8 +650,8 @@ put: if false {<NL>            actions.extend(self.approve(now));
 test: sss-core open at_an_open_desk_a_phone_is_approved_at_once
 
 file: crates/core/src/desk.rs
-find: Desk { open: true, ..Desk::default() }
-put: Desk { open: false, ..Desk::default() }
+find: Desk { open: true, ..Desk::new(seed) }
+put: Desk { open: false, ..Desk::new(seed) }
 test: sss-core open at_an_open_desk_a_phone_is_approved_at_once
 
 file: crates/core/src/desk.rs
@@ -705,13 +705,13 @@ put: Ok(std::array::from_fn(|n| u16::from_be_bytes([0, bytes[2 * n + 1]])))
 test: sss-shell-net door the_numbers_for_a_passphrase_are_random
 
 file: crates/shell-net/src/talk.rs
-find: let free = unanswered.is_none_or(|sent| sent.elapsed() >= PICTURE_UNANSWERED_MAX);
-put: let free = unanswered.is_none_or(|sent| sent.elapsed() >= PICTURE_UNANSWERED_MAX) || true;
+find: self.since.is_none_or(|sent| sent.elapsed() >= PICTURE_UNANSWERED_MAX)
+put: self.since.is_none_or(|sent| sent.elapsed() >= PICTURE_UNANSWERED_MAX) || true
 test: shitty-screen-share endings a_phone_that_has_not_answered_is_sent_no_further_picture
 
 file: crates/shell-net/src/talk.rs
-find: FromPhone::Pong => *unanswered = None,
-put: FromPhone::Pong => {}
+find: FromPhone::Pong(payload) => unanswered.answered(&payload),
+put: FromPhone::Pong(_) => {}
 test: shitty-screen-share endings pictures_come_no_faster_than_the_limit
 
 file: crates/shell-net/src/mailbox.rs
@@ -745,7 +745,32 @@ put: (Word::Stop, _) if !self.open => {
 test: sss-core open stop_in_open_mode_keeps_phones_out_until_open_is_typed
 
 file: crates/core/src/desk.rs
-find: if self.shut {<NL>            let mut actions = self.note(Line::Shut { peer }, now);
-put: if self.shut && now < Moment(std::time::Duration::ZERO) {<NL>            let mut actions = self.note(Line::Shut { peer }, now);
+find: } else if self.shut {
+put: } else if self.shut && now < Moment(std::time::Duration::ZERO) {
 test: shitty-screen-share open in_open_mode_the_passphrase_lets_a_phone_in_and_nothing_else_does
+
+file: crates/shell-net/src/talk.rs
+find: if payload == self.number.to_be_bytes() {
+put: if payload.len() < 9 {
+test: shitty-screen-share endings an_answer_that_is_not_for_the_last_picture_frees_nothing
+
+file: crates/core/src/desk.rs
+find: } else if !self.open && !self.askings.may(now) {
+put: } else if !self.open && !self.askings.may(now) && self.open {
+test: sss-core desk_limits asking_and_leaving_over_and_over_is_rationed
+
+file: crates/core/src/ration.rs
+find: self.taken <= ASKINGS_PER_MINUTE
+put: self.taken <= ASKINGS_PER_MINUTE * 9
+test: sss-core desk_limits asking_and_leaving_over_and_over_is_rationed
+
+file: crates/core/src/desk.rs
+find: actions.extend(self.ration.last().map(Action::Record));
+put: actions.extend(self.ration.roll(now).map(Action::Record));
+test: sss-core desk_limits asking_and_leaving_over_and_over_is_rationed
+
+file: crates/core/src/desk.rs
+find: actions.extend([Action::Record(Line::DoorShut), Action::Show(Shown::Shut)]);
+put: actions.extend([Action::Show(Shown::Shut)]);
+test: sss-core open stop_in_open_mode_keeps_phones_out_until_open_is_typed
 

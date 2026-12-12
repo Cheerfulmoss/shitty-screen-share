@@ -94,7 +94,9 @@ fn desktop(practice: bool, open: bool) -> io::Result<Box<dyn Desktop>> {
 fn first_network() -> io::Result<Net> {
     let all = networks()?;
     let Some(&first) = all.first() else {
-        return Err(io::Error::other("this computer is on no home network"));
+        let none = "this computer has no address on a home network (10.x, 172.16 to \
+                    172.31.x, 192.168.x): name one with --network ADDRESS/PREFIX";
+        return Err(io::Error::other(none));
     };
     for other in &all[1..] {
         println!("Also on {}: pass --network to serve that one instead.", other.addr());

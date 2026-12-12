@@ -1,8 +1,9 @@
 //! The one home for every tunable, each with its reason.
 //!
-//! [ASSUMED] Every value here is a starting value from design 01, "Numbers".
-//! None is measured yet. What would change one: a measurement on the owner's
-//! network.
+//! [ASSUMED] Most values here are starting values from design 01, "Numbers",
+//! and are not measured. A few were changed after the owner tried the
+//! program (the scroll strength, the pictures a second): those say so. What
+//! would change one: a trial or a measurement on the owner's network.
 
 use std::time::Duration;
 

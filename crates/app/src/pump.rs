@@ -34,9 +34,9 @@ pub fn start(
                     break;
                 }
             };
-            // The screens cut their frames to size themselves; shrinking
-            // here, which then does nothing, is the one place that makes
-            // sure whatever the screen.
+            // The screens cut their frames to size themselves, so this
+            // shrinking does nothing then. It is done here all the same,
+            // so that no screen can send a picture too large.
             let Some(jpeg) = encode(&frame.shrunk_to(FRAME_LONGEST_SIDE), JPEG_QUALITY) else {
                 inbox.ahead(Message::Trouble("a picture could not be made of the screen".into()));
                 break;

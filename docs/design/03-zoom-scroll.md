@@ -2,8 +2,17 @@
 
 State: **Ruled** (R12, 2026-12-12). Built. The page was driven once in a desktop
 browser with made-up fingers against the practice desktop: tap, scroll, pinch, a tap
-while zoomed and the way back all did what the rows say. **Not tried on an iPhone, and
-scrolling not tried on KDE.**
+while zoomed and the way back all did what the rows say. The owner has since used all
+of it on the iPhone and on KDE (O5, O7).
+
+**Since then** (what differs from the rows below):
+- Z5: the room past the picture's edges is half the view at any zoom (design 06, row
+  M4), not 40 percent growing with the zoom.
+- The way back is called "Whole screen" on the page, not "Fit".
+- The scroll strength is 100, not 30 (O5).
+- A pinch counts for a little more than the fingers move (design 06, row M5); a tap
+  whose finger only rolls is let up where it went down; a quick flick is a scroll.
+- The page's script is tested (`crates/core/tests`), with a run of random fingers.
 
 ## What the owner will see
 

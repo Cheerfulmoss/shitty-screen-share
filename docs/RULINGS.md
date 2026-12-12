@@ -435,6 +435,18 @@ full chain with failures at each point, so you're not idle for 10 minutes when i
 failed within 1". The lead now asks GitHub every 20 seconds and stops at the first
 answer.
 
+## R18. A second big review
+When: 2026-12-13, 08:31.
+
+The owner, in their words: "Another big review please, let's get a solid foundation".
+
+Reading (lead): seven readers with overlapping briefs, one of them on whether the tests
+and the documents are true, one on the KDE half against its documentation. What they
+found is fixed where it can be here; what needs the owner's desktop or phone, or a
+ruling, is told to the owner. Chief among the fixes: a device that had taken a phone's
+address could ask until it was dealt that phone's figures (found by attack, in 85
+seconds), so askings are now taken twelve a minute and the figures shown one minute.
+
 ## A note on the audit reports
 The reports A1 to A9, of what each review and audit found and what was done about it,
 stood between the entries above. They were taken out under R16 to keep this log to the

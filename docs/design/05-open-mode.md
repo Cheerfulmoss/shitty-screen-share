@@ -4,6 +4,11 @@ State: **Ruled** (R13, 2026-12-12). The first version of this page asked four
 questions; the owner's answers are in the rulings log, and this page is rewritten on
 them.
 
+**Since then** (R17): `stop` ends the session and also keeps every phone out, the
+passphrase or not, until `open` is typed at the computer; the words in open mode are
+`stop`, `open` and `quit`. That a second session in one run works on KDE, tagged
+[ASSUMED] below, was confirmed by the owner (O7).
+
 ## What it is
 
 For when the owner is at home but not at the computer. Started with `--open`, the

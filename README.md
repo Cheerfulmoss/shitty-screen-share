@@ -3,10 +3,11 @@
 See and control this computer from a phone's browser, on the home network only.
 For KDE Plasma on Bazzite.
 
-**State: the real screen is built in, and has not been tried yet.** Run without
-`--practice`, the program shares the real screen and pointer through KDE. That path has
-passed its tests and two reviews, but nobody has run it on a desktop. `--practice`
-shares a drawn test card instead, and is known to work on an iPhone.
+**State: it works on the owner's desktop and iPhone** (KDE Plasma on Bazzite, Safari):
+seeing the screen, the pointer, scrolling, zooming and open mode have all been used
+there. The parts that talk to KDE cannot be run by the tests or by GitHub's build, so
+each change to them is tried by the owner. `--practice` shares a drawn test card
+instead of the real screen.
 
 ## Try it
 
@@ -78,7 +79,12 @@ If the computer is on more than one home network, name the one to serve:
 
 The program keeps three files of its own in `~/.config/shitty-screen-share/`: its
 certificate, the key for it, and `record.log`, one line for everything that was asked,
-refused, approved, started and ended. It touches no other file.
+refused, approved, started and ended. It touches no other file. (While a new
+certificate is being made, the new pair stands there for a moment under names ending
+in `.new`.)
+
+A phone gets twelve askings a minute, and its four figures are good for one minute.
+After that the page says so and offers to connect again.
 
 ## The KDE probe
 
@@ -91,8 +97,8 @@ back. It talks to nothing on the network, keeps nothing and clicks nothing.
 ./sss-probe
 ```
 
-It asks you three things along the way (pick a screen in KDE's dialog; did the pointer
-trace a square; did the second dialog go away by itself) and prints eight lines, P1 to
+It asks you four things along the way (pick a screen in KDE's dialog; did the pointer
+jump to the four corners of a square; did scrolling move the page; did the second dialog go away by itself) and prints eight lines, P1 to
 P8, each PASS or FAIL. Paste all of its output back.
 
 ## Getting the program
@@ -110,7 +116,7 @@ go in a container. The program that comes out runs on the computer itself.
 distrobox create --name sss-build --image fedora:latest
 distrobox enter sss-build
 sudo dnf install -y git rust cargo clippy rustfmt clang cmake openssl util-linux \
-    pkgconf-pkg-config pipewire-devel
+    pkgconf-pkg-config pipewire-devel nodejs
 
 # each time (inside the container)
 git clone https://github.com/Cheerfulmoss/shitty-screen-share
@@ -128,7 +134,8 @@ exit
 
 What each tool is for: `rust`, `cargo`, `clippy` and `rustfmt` build and check the
 program; `clang` and `cmake` build the HTTPS library's arithmetic; `pipewire-devel` is
-for the KDE part to come; `openssl` makes the certificate the first time the program
+for the part that receives the screen from KDE; `nodejs` runs the tests of the page's
+script (without it they are skipped, and `./x` says so); `openssl` makes the certificate the first time the program
 runs, and the computer itself needs it too, along with the `ip` command.
 
 ## Where things are
