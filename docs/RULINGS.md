@@ -188,3 +188,17 @@ When: 2026-12-12 12:40.
 Reading (lead): every step is reviewed by at least one agent whose whole job is reading
 the code itself and judging whether it is correct, well structured and clean. This is
 beside the auditor who attacks from outside and checks the tests, not instead of it.
+
+## A2. Code review of the first slice
+When: 2026-12-12, after the audit fixes.
+
+A second agent, which wrote none of the code, read every shipped source file for
+correctness, structure and cleanliness (R9). It changed nothing. Outcome: twelve bugs,
+thirteen structure points, a list of numbers kept outside the tuning place, and four
+ways ordinary Rust could fool the wall tests' reading of the source. The worst for a
+real phone: a release could be dropped by the input limit, leaving the button held; the
+page leaked a picture whenever one overtook another; touches were mapped against the
+picture's border; the page gave up after one try at the channel.
+
+Fixed in this step: see design 01, "Changes after the code review". Carried forward to
+the next step, with reasons: the same section.

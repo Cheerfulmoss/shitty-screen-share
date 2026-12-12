@@ -1,6 +1,7 @@
 //! The screen as it passes through (law L5, rows F1 to F3). Nothing here
 //! can be written to disk: the file module takes none of these types.
 
+use std::borrow::Cow;
 use std::fmt;
 
 /// The order of the four bytes of each pixel. The fourth is always ignored.
@@ -70,10 +71,10 @@ impl Frame {
     /// Pure. Never enlarges. Takes the nearest pixel, which is fast and
     /// rough. [ASSUMED] Good enough for the first slice; a smoother method
     /// is chosen by looking at real screens.
-    pub fn shrunk_to(&self, longest: u32) -> Frame {
+    pub fn shrunk_to(&self, longest: u32) -> Cow<'_, Frame> {
         let (width, height) = fit_within(self.width, self.height, longest);
         if (width, height) == (self.width, self.height) {
-            return self.clone();
+            return Cow::Borrowed(self);
         }
         let mut pixels = Vec::with_capacity(width as usize * height as usize * 4);
         for y in 0..height {
@@ -84,7 +85,7 @@ impl Frame {
                 pixels.extend_from_slice(&self.pixels[at..at + 4]);
             }
         }
-        Frame { width, height, layout: self.layout, pixels }
+        Cow::Owned(Frame { width, height, layout: self.layout, pixels })
     }
 }
 

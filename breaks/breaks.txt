@@ -173,8 +173,8 @@ put: word if word.contains("allow") => Word::Allow,
 test: sss-core small only_the_exact_words_are_understood
 
 file: crates/core/src/outgoing.rs
-find: Ending::Denied => 10,
-put: Ending::Denied => 19,
+find: Status::Ended(Ending::Denied) => 10,
+put: Status::Ended(Ending::Denied) => 19,
 test: sss-core small the_page_has_words_for_every_status_the_desk_sends
 
 file: crates/core/src/request.rs
@@ -348,8 +348,8 @@ put: vec![Action::Apply(PassedInput { event, session: SessionNo(0) })]
 test: sss-core desk_stages a_good_input_in_a_live_session_is_applied
 
 file: crates/core/src/desk.rs
-find: if recent.len() >= INPUTS_PER_SECOND as usize {
-put: if false {
+find: let fits = recent.len() < INPUTS_PER_SECOND as usize;
+put: let fits = true;
 test: sss-core desk_limits inputs_over_the_limit_are_dropped_not_queued
 
 file: crates/core/src/desk.rs
@@ -706,3 +706,55 @@ file: crates/app/src/lib.rs
 find: running.door.see_out_and_shut(LAST_WORDS_WAIT);
 put: running.door.see_out_and_shut(std::time::Duration::ZERO);
 test: shitty-screen-share endings quit_tells_the_phone_before_the_program_goes
+
+# --- For the tests added after the code review.
+
+file: crates/core/src/desk.rs
+find: if matches!(event, InputEvent::MoveTo(_)) && !sitting.move_fits(now) {
+put: if !sitting.move_fits(now) {
+test: sss-core desk_limits a_press_or_release_is_never_dropped_by_the_limit
+
+file: crates/core/src/frame.rs
+find: return Cow::Borrowed(self);
+put: return Cow::Owned(self.clone());
+test: sss-core small a_frame_that_fits_is_not_copied
+
+file: crates/shell-console/src/files.rs
+find: let key_is_whole = fs::metadata(&key).is_ok_and(|key| key.len() > 0);
+put: let key_is_whole = key.exists();
+test: sss-shell-console console a_half_made_key_is_made_again
+
+file: crates/app/src/main.rs
+find: [] | ["--help"] => {
+put: [] | ["--help"] | ["--practise"] | [_, "--network"] | ["--network", _] => {
+test: shitty-screen-share arguments arguments_that_are_not_understood_fail
+
+file: crates/core/src/peer.rs
+find: if !(8..=32).contains(&prefix) {
+put: if prefix > 32 {
+test: shitty-screen-share arguments a_network_that_is_not_a_home_network_is_refused
+
+file: crates/walls/src/lib.rs
+find:         let skip = if rest.starts_with(&['/', '/']) {
+put:         let skip = if rest.starts_with(&['/', '/', '/', '/']) {
+test: sss-walls reading comments_and_strings_are_blanked_and_code_is_kept
+
+file: crates/walls/src/lib.rs
+find:             ('*', '/') if depth == 1 => return i + 2,
+put:             ('*', '/') => return i + 2,
+test: sss-walls reading nested_block_comments_end_where_they_really_end
+
+file: crates/walls/src/lib.rs
+find:             let end = after.iter().position(|&c| c == '\'')?;<NL>            Some(end + 4)
+put:             let end = rest.iter().skip(2).position(|&c| c == '\'')?;<NL>            Some(end + 3)
+test: sss-walls reading characters_and_lifetimes_are_told_apart
+
+file: crates/walls/src/lib.rs
+find:                     ';' if !opened && inside == 0 => depth = -1,
+put:                     ';' if !opened => depth = -1,
+test: sss-walls reading a_function_is_measured_whatever_its_signature
+
+file: crates/walls/src/lib.rs
+find:                     ';' if !opened && inside == 0 => depth = -1,
+put:                     ';' if false => depth = -1,
+test: sss-walls reading what_is_not_a_function_body_is_not_measured

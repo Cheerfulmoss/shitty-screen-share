@@ -154,3 +154,19 @@ fn a_key_others_can_read_is_refused() {
     assert!(refused.to_string().contains("can be read by others"), "{refused}");
     fs::remove_dir_all(dir).unwrap();
 }
+
+// "Certificate": if making the key once failed half way and left it empty,
+// the next run makes both again rather than tripping over it for ever.
+// BREAK: an empty key is taken for a good one.
+#[test]
+fn a_half_made_key_is_made_again() {
+    let dir = scratch("half-key");
+    let folder = OwnFolder::at(dir.clone()).unwrap();
+    let addr = Ipv4Addr::new(192, 168, 20, 180);
+    let first = folder.certificate(addr).unwrap();
+    fs::write(dir.join("key.pem"), b"").unwrap();
+    let second = folder.certificate(addr).unwrap();
+    assert!(second.key.starts_with(b"-----BEGIN PRIVATE KEY-----"));
+    assert!(second.certificate != first.certificate, "the certificate of the lost key was kept");
+    fs::remove_dir_all(dir).unwrap();
+}

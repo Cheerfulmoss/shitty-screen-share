@@ -14,28 +14,39 @@ pub struct Outgoing {
 pub const KIND_PICTURE: u8 = 1;
 pub const KIND_STATUS: u8 = 2;
 
-/// Status codes, mirrored in `page.js`.
-pub const STATUS_ASKED: u8 = 1;
-pub const STATUS_APPROVED: u8 = 2;
-pub const STATUS_LIVE: u8 = 3;
-pub const STATUS_BUSY: u8 = 15;
+/// What the phone is told about its session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Status {
+    Asked,
+    Approved,
+    Live,
+    Busy,
+    Ended(Ending),
+}
 
-/// The status code that tells the phone how its session ended. Pure.
-pub fn status_of(ending: Ending) -> u8 {
-    match ending {
-        Ending::Denied => 10,
-        Ending::NoAnswer => 11,
-        Ending::StoppedOnComputer => 12,
-        Ending::DesktopDeclined => 13,
-        Ending::DesktopEnded | Ending::PhoneLeft => 14,
-        Ending::BadMessage => 16,
-        Ending::Quit => 17,
+impl Status {
+    /// The number sent to the phone, mirrored in `page.js`. Pure. Every
+    /// code of 10 or more means the session is over.
+    pub fn code(self) -> u8 {
+        match self {
+            Status::Asked => 1,
+            Status::Approved => 2,
+            Status::Live => 3,
+            Status::Ended(Ending::Denied) => 10,
+            Status::Ended(Ending::NoAnswer) => 11,
+            Status::Ended(Ending::StoppedOnComputer) => 12,
+            Status::Ended(Ending::DesktopDeclined) => 13,
+            Status::Ended(Ending::DesktopEnded | Ending::PhoneLeft) => 14,
+            Status::Busy => 15,
+            Status::Ended(Ending::BadMessage) => 16,
+            Status::Ended(Ending::Quit) => 17,
+        }
     }
 }
 
 impl Outgoing {
-    pub(crate) fn status(code: u8) -> Outgoing {
-        Outgoing { bytes: vec![KIND_STATUS, code] }
+    pub(crate) fn status(status: Status) -> Outgoing {
+        Outgoing { bytes: vec![KIND_STATUS, status.code()] }
     }
 
     pub(crate) fn picture(jpeg: &Jpeg) -> Outgoing {

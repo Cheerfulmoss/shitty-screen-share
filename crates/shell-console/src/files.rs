@@ -57,7 +57,10 @@ impl OwnFolder {
     /// another address or about to run out.
     pub fn certificate(&self, addr: Ipv4Addr) -> io::Result<Certificate> {
         let (certificate, key) = (self.dir.join(CERTIFICATE), self.dir.join(KEY));
-        if !key.exists() || !still_good(&certificate, addr) {
+        // A key that is missing or empty (a making that failed half way)
+        // is made again, like a certificate for another address.
+        let key_is_whole = fs::metadata(&key).is_ok_and(|key| key.len() > 0);
+        if !key_is_whole || !still_good(&certificate, addr) {
             make_certificate(&certificate, &key, addr)?;
         }
         let mode = fs::metadata(&key)?.permissions().mode();

@@ -37,7 +37,8 @@ fn a_frame_is_fitted_within_the_longest_side() {
 #[test]
 fn a_shrunk_frame_takes_the_nearest_pixels() {
     let pixels: Vec<u8> = (0..8u8).flat_map(|n| [n, n, n, 255]).collect();
-    let small = Frame::new(4, 2, Layout::Bgrx, pixels).unwrap().shrunk_to(2);
+    let whole = Frame::new(4, 2, Layout::Bgrx, pixels).unwrap();
+    let small = whole.shrunk_to(2);
     assert_eq!((small.width(), small.height(), small.layout()), (2, 1, Layout::Bgrx));
     assert_eq!(small.pixels(), [0, 0, 0, 255, 2, 2, 2, 255]);
 }
@@ -115,11 +116,22 @@ fn only_the_exact_words_are_understood() {
     }
 }
 
+// A frame that already fits is handed on as it is, not copied: on a real
+// screen a copy would be megabytes, fifteen times a second.
+// BREAK: a frame that needs no shrinking is copied anyway.
+#[test]
+fn a_frame_that_fits_is_not_copied() {
+    use std::borrow::Cow;
+    let whole = Frame::new(4, 2, Layout::Bgrx, vec![7; 32]).unwrap();
+    assert!(matches!(whole.shrunk_to(4), Cow::Borrowed(_)));
+    assert!(matches!(whole.shrunk_to(2), Cow::Owned(_)));
+}
+
 // "Page": the page's table of status codes mirrors the desk's.
 // BREAK: the desk sends a status code the page has no words for.
 #[test]
 fn the_page_has_words_for_every_status_the_desk_sends() {
-    use sss_core::outgoing::{STATUS_APPROVED, STATUS_ASKED, STATUS_BUSY, STATUS_LIVE, status_of};
+    use sss_core::outgoing::Status;
     let endings = [
         Ending::Denied,
         Ending::NoAnswer,
@@ -130,13 +142,16 @@ fn the_page_has_words_for_every_status_the_desk_sends() {
         Ending::BadMessage,
         Ending::Quit,
     ];
-    let mut codes = vec![STATUS_ASKED, STATUS_APPROVED, STATUS_LIVE, STATUS_BUSY];
-    codes.extend(endings.map(status_of));
-    for code in codes {
+    let mut all = vec![Status::Asked, Status::Approved, Status::Live, Status::Busy];
+    all.extend(endings.map(Status::Ended));
+    for status in all {
+        let code = status.code();
         let entry = format!("\n  {code}: \"");
         assert!(sss_core::page::SCRIPT.contains(&entry), "the page has no words for {code}");
-        // Every ending is 10 or more: that is how the page knows it is over.
-        assert!(code <= 3 || code >= 10);
+        // Every ending, and only an ending or "busy", is 10 or more: that
+        // is how the page knows the session is over.
+        let is_over = matches!(status, Status::Ended(_) | Status::Busy);
+        assert_eq!(code >= 10, is_over, "{status:?} has code {code}");
     }
 }
 

@@ -40,10 +40,11 @@ fn start(args: Vec<String>) -> io::Result<()> {
     let network = match args.as_slice() {
         ["--practice"] => first_network()?,
         ["--practice", "--network", text] | ["--network", text, "--practice"] => named(text)?,
-        _ => {
+        [] | ["--help"] => {
             print!("{HELP}");
             return Ok(());
         }
+        _ => return Err(io::Error::other(format!("cannot read those arguments.\n\n{HELP}"))),
     };
     if cfg!(feature = "test-peers") {
         println!("TEST BUILD: this program also answers this computer itself.");

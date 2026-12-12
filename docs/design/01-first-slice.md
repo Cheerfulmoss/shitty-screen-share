@@ -159,6 +159,46 @@ Known limits, accepted for now:
 - The record is rationed, not capped: under a constant attack it grows by about
   10 KB a minute.
 
+## Changes after the code review (2026-12-12, rulings log A2)
+
+Fixed, each with its test and break unless marked:
+
+- E5 sharpened again: only pointer moves are rationed. A press or a release always
+  passes, because a dropped release would leave the button held on the computer.
+- The page (not tested: no browser test exists yet, see below): gives back every
+  picture it is sent, so a slow phone no longer fills up; a press or release throws
+  away the move still waiting, so an older position cannot land after it; only the
+  first finger counts; touches are measured inside the picture's border; the picture
+  fits the visible screen on iPhones; the channel is tried again up to three times if
+  it closes before the computer has said anything.
+- The door reads and throws away what the phone is still sending before it closes, so
+  the last status is not cut off (not testable on one machine; from reading).
+- A key file left empty by a failed making is made again.
+- Arguments that are not understood fail instead of printing help as if all were well.
+- A status is a type of its own; its number is written in one place.
+- A frame that needs no shrinking is no longer copied.
+- The wall tests' own reading of Rust source now handles nested comments, escaped
+  quotes and array types in signatures, and has tests of its own.
+- `./x prove` fails when no break matches, and gives up on a test that hangs.
+
+Carried forward to the next step, on purpose:
+
+- **The desktop cannot be un-asked.** If KDE's question is left unanswered past the 60
+  seconds, the thread asking stays blocked, and later approvals queue behind it. Safe
+  (a late yes is closed at once) but stale questions would pile up. The KDE part needs
+  a way to withdraw the question; it is designed with that part.
+- **Decisions still in `app`:** reading the arguments and choosing the first network.
+  They move into the core, as pure functions with tests, with the next step.
+- **The frame rate is kept by a pause in `app`,** not decided by the desk.
+- **Two names for a session's stages** (`Step` inside the desk, `Stage` on the console)
+  and "frame" used for both a picture and a piece of the channel's framing.
+- **Numbers still outside the tuning place:** the certificate's 820 days and one-day
+  check, file modes, the test card's size and colours, the page's own numbers.
+- **The record's ration counts minutes from fixed marks,** so two minutes' share can
+  land in one second across a mark. The limit over any longer stretch still holds.
+- **No test runs the page's script.** A browser test is the first thing to add once the
+  page does more.
+
 ## What cannot be tested in the workspace
 
 Everything in `shell-desktop`: that KDE's dialog appears, that frames arrive, that the

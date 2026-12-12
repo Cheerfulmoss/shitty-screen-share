@@ -15,6 +15,8 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 KEYS = ("file", "find", "put", "test")
+# The longest one test may take with its break in, in seconds.
+LONGEST = 180
 
 
 def read_breaks():
@@ -37,8 +39,7 @@ def read_breaks():
 
 def clean():
     changed = subprocess.run(
-        ["git", "status", "--porcelain", "--", "crates", "docs", "x", "README.md", ".github",
-         "Cargo.lock"],
+        ["git", "status", "--porcelain"],
         cwd=ROOT, capture_output=True, text=True, check=True,
     ).stdout
     return not changed.strip()
@@ -62,7 +63,9 @@ def outcome(entry):
             built = subprocess.run(check, cwd=ROOT, capture_output=True, text=True)
         if built is not None and built.returncode != 0:
             return "BROKEN", "did not compile"
-        run = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        run = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=LONGEST)
+    except subprocess.TimeoutExpired:
+        return "BROKEN", f"the test did not finish in {LONGEST} seconds"
     finally:
         path.write_text(before)
         (ROOT / "Cargo.lock").write_text(lock)
@@ -81,6 +84,8 @@ def main():
     if not clean():
         sys.exit("prove: there are uncommitted changes. Commit first, so nothing can be lost.")
     breaks = [b for b in read_breaks() if all(w in b["test"] + b["file"] for w in words)]
+    if not breaks:
+        sys.exit(f"prove: no break matches {' '.join(words)!r}")
     counts = {"RED": 0, "SURVIVED": 0, "BROKEN": 0}
     for number, entry in enumerate(breaks, 1):
         result, note = outcome(entry)
@@ -88,7 +93,7 @@ def main():
         name = entry["test"].split(" ")[2]
         print(f"{number:3}/{len(breaks)} {result:8} {name}  [{entry['find'][:40]}] {note}", flush=True)
     if not clean():
-        sys.exit("prove: a file was not put back. Run: git checkout -- crates")
+        sys.exit("prove: a file was not put back. Run: git checkout -- .")
     print(f"\n{counts['RED']} red, {counts['SURVIVED']} survived, {counts['BROKEN']} broken")
     sys.exit(0 if counts["RED"] == len(breaks) else 1)
 

@@ -38,7 +38,8 @@ pub const RECORD_NOISE_PER_MINUTE: u32 = 60;
 /// broken the channel, for the last message to that phone to leave.
 pub const LAST_WORDS_WAIT: Duration = Duration::from_millis(500);
 
-/// Input messages accepted in any one second; the rest are dropped (row E5).
+/// Pointer moves accepted in any one second; the rest are dropped (row E5).
+/// Presses and releases are never dropped.
 pub const INPUTS_PER_SECOND: u32 = 120;
 
 /// Most frames sent per second. Keeps a slow phone from falling behind.
@@ -49,6 +50,15 @@ pub const JPEG_QUALITY: u8 = 70;
 
 /// Longest side of a frame sent, in pixels. Size against sharpness.
 pub const FRAME_LONGEST_SIDE: u32 = 1_600;
+
+/// How long one wait for bytes from the phone lasts before the door looks
+/// at that phone's mailbox again. It is the most a message to the phone
+/// waits to leave.
+pub const LOOK_AGAIN: Duration = Duration::from_millis(5);
+
+/// How long the door waits before asking the system again, after the
+/// system would not hand over a connection.
+pub const ACCEPT_PAUSE: Duration = Duration::from_millis(50);
 
 /// How long one write to the phone may stall before the phone counts as gone.
 pub const WRITE_WAIT: Duration = Duration::from_secs(5);

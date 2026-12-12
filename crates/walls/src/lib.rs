@@ -73,9 +73,19 @@ pub fn code_only(source: &str) -> String {
     out
 }
 
+/// The length of the block comment at the start of `rest`. Block comments
+/// nest in Rust, so the end is where the nesting comes back to nothing.
 fn block_comment(rest: &[char]) -> usize {
-    let end = rest.windows(2).skip(2).position(|w| w == ['*', '/']);
-    end.map_or(rest.len(), |at| at + 4)
+    let (mut depth, mut i) = (0usize, 0usize);
+    while i + 1 < rest.len() {
+        match (rest[i], rest[i + 1]) {
+            ('/', '*') => (depth, i) = (depth + 1, i + 2),
+            ('*', '/') if depth == 1 => return i + 2,
+            ('*', '/') => (depth, i) = (depth - 1, i + 2),
+            _ => i += 1,
+        }
+    }
+    rest.len()
 }
 
 /// The length of a string literal at the start of `rest`, raw or not.
@@ -107,9 +117,11 @@ fn string_literal(rest: &[char]) -> Option<usize> {
 /// such as `'a` is not one.
 fn char_literal(rest: &[char]) -> Option<usize> {
     match rest {
-        ['\'', '\\', ..] => {
-            let end = rest.iter().skip(2).position(|&c| c == '\'')?;
-            Some(end + 3)
+        // The character after the backslash is part of the escape, even
+        // when it is itself a quote; the literal ends at the next quote.
+        ['\'', '\\', _, after @ ..] => {
+            let end = after.iter().position(|&c| c == '\'')?;
+            Some(end + 4)
         }
         ['\'', _, '\'', ..] => Some(3),
         _ => None,
@@ -145,12 +157,17 @@ pub fn functions(code: &str) -> Vec<(usize, usize)> {
         }
         let mut depth = 0i32;
         let mut opened = false;
+        // How deep inside ( ) and [ ] the signature is: a `;` in there,
+        // as in `[u8; 4]`, does not end a function that has no body.
+        let mut inside = 0i32;
         for (offset, body_line) in lines[start..].iter().enumerate() {
             for c in body_line.chars() {
                 match c {
+                    '(' | '[' => inside += 1,
+                    ')' | ']' => inside -= 1,
                     '{' => (depth, opened) = (depth + 1, true),
                     '}' => depth -= 1,
-                    ';' if !opened && depth == 0 => depth = -1,
+                    ';' if !opened && inside == 0 => depth = -1,
                     _ => {}
                 }
             }

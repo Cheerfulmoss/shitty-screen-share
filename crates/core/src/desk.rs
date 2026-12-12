@@ -8,9 +8,7 @@ use std::time::Duration;
 use crate::console::Word;
 use crate::frame::Jpeg;
 use crate::input::{self, InputEvent};
-use crate::outgoing::{
-    Outgoing, STATUS_APPROVED, STATUS_ASKED, STATUS_BUSY, STATUS_LIVE, status_of,
-};
+use crate::outgoing::{Outgoing, Status};
 use crate::peer::LanPeer;
 use crate::ration::Ration;
 use crate::record::{Ending, Line};
@@ -58,8 +56,24 @@ struct Sitting {
     since: Moment,
     early_inputs: u32,
     dropped_inputs: u32,
-    /// When each input let through in the last second arrived.
+    /// When each move let through in the last second arrived.
     recent_inputs: VecDeque<Moment>,
+}
+
+impl Sitting {
+    /// Mutates. Whether one more move fits in the second ending now; if it
+    /// does, it is counted.
+    fn move_fits(&mut self, now: Moment) -> bool {
+        let recent = &mut self.recent_inputs;
+        while recent.front().is_some_and(|then| now.0.saturating_sub(then.0) >= ONE_SECOND) {
+            recent.pop_front();
+        }
+        let fits = recent.len() < INPUTS_PER_SECOND as usize;
+        if fits {
+            recent.push_back(now);
+        }
+        fits
+    }
 }
 
 /// Holds the one session there may be (row B6).
@@ -102,7 +116,7 @@ impl Desk {
     fn ask(&mut self, conn: ConnId, peer: LanPeer, now: Moment) -> Vec<Action> {
         if self.sitting.is_some() {
             let mut actions = self.note(Line::Busy { peer }, now);
-            let message = Outgoing::status(STATUS_BUSY);
+            let message = Outgoing::status(Status::Busy);
             actions.extend([Action::Tell { conn, message }, Action::HangUp { conn }]);
             return actions;
         }
@@ -119,7 +133,7 @@ impl Desk {
         });
         let mut actions = self.note(Line::Asked { peer }, now);
         actions.extend([
-            Action::Tell { conn, message: Outgoing::status(STATUS_ASKED) },
+            Action::Tell { conn, message: Outgoing::status(Status::Asked) },
             Action::Show(Shown::Question(peer)),
         ]);
         actions
@@ -156,7 +170,7 @@ impl Desk {
         let (conn, peer, session) = (sitting.conn, sitting.peer, sitting.session);
         vec![
             Action::Record(Line::Allowed { peer }),
-            Action::Tell { conn, message: Outgoing::status(STATUS_APPROVED) },
+            Action::Tell { conn, message: Outgoing::status(Status::Approved) },
             Action::OpenDesktop { session },
             Action::Show(Shown::Stage { peer, stage: Stage::Approved }),
         ]
@@ -169,7 +183,7 @@ impl Desk {
                 let (conn, peer) = (s.conn, s.peer);
                 vec![
                     Action::Record(Line::Live { peer }),
-                    Action::Tell { conn, message: Outgoing::status(STATUS_LIVE) },
+                    Action::Tell { conn, message: Outgoing::status(Status::Live) },
                     Action::Show(Shown::Stage { peer, stage: Stage::Live }),
                 ]
             }
@@ -198,15 +212,12 @@ impl Desk {
         let Ok(event) = input::read(bytes) else {
             return self.end(Ending::BadMessage, now);
         };
-        let recent = &mut sitting.recent_inputs;
-        while recent.front().is_some_and(|then| now.0.saturating_sub(then.0) >= ONE_SECOND) {
-            recent.pop_front();
-        }
-        if recent.len() >= INPUTS_PER_SECOND as usize {
+        // Only moves are rationed. A press or a release always passes: a
+        // dropped release would leave the button held down.
+        if matches!(event, InputEvent::MoveTo(_)) && !sitting.move_fits(now) {
             sitting.dropped_inputs = sitting.dropped_inputs.saturating_add(1);
             return Vec::new();
         }
-        recent.push_back(now);
         vec![Action::Apply(PassedInput { event, session: sitting.session })]
     }
 
@@ -247,7 +258,7 @@ impl Desk {
             actions.push(Action::CloseDesktop { session: s.session });
         }
         actions.extend([
-            Action::Tell { conn: s.conn, message: Outgoing::status(status_of(why)) },
+            Action::Tell { conn: s.conn, message: Outgoing::status(Status::Ended(why)) },
             Action::HangUp { conn: s.conn },
         ]);
         let (early_inputs, dropped_inputs) = (s.early_inputs, s.dropped_inputs);

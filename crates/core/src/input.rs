@@ -46,9 +46,6 @@ pub enum BadInput {
     OutsideScreen,
 }
 
-/// The one length an input message may have: kind, x, y.
-pub const INPUT_LENGTH: usize = 5;
-
 /// Reads one input message. Pure. The shape is fixed: one byte of kind
 /// (1 move, 2 press, 3 release), then x and y as big-endian ten-thousandths.
 pub fn read(bytes: &[u8]) -> Result<InputEvent, BadInput> {

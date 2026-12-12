@@ -55,6 +55,24 @@ fn the_input_limit_holds_across_any_one_second() {
     assert_eq!(passed_at_1050, 1);
 }
 
+// Row E5: only moves are rationed. With the second already full of moves,
+// a press and a release still pass: a dropped release would leave the
+// button held down on the computer.
+// BREAK: presses and releases are dropped by the limit like moves.
+#[test]
+fn a_press_or_release_is_never_dropped_by_the_limit() {
+    let (mut desk, _) = live();
+    let passed: usize = (0..200).map(|_| send(&mut desk, 500)).sum();
+    assert_eq!(passed, 120);
+    let now = Moment(Duration::from_millis(600));
+    for kind in [2, 3] {
+        let bytes = vec![kind, 0x13, 0x88, 0x09, 0xC4];
+        let actions = desk.handle(Event::FromPhone { conn: PHONE, bytes }, now);
+        assert!(matches!(actions.as_slice(), [Action::Apply(_)]), "kind {kind}: {actions:?}");
+    }
+    assert_eq!(send(&mut desk, 600), 0, "a move is still over the limit");
+}
+
 fn send(desk: &mut Desk, millis: u64) -> usize {
     let now = Moment(Duration::from_millis(millis));
     desk.handle(Event::FromPhone { conn: PHONE, bytes: MOVE.to_vec() }, now).len()

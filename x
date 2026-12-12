@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The one way to build, test and prove this project. One run at a time:
-# a second run waits for the first (RULES.md, "Shared machine").
+# a second run waits for the first (RULES.md, "Shared machine, shared manners").
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p target

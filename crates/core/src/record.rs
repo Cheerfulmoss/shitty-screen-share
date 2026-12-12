@@ -81,7 +81,7 @@ impl fmt::Display for Line {
                 peer.addr()
             ),
             Line::HeldBack { count } => {
-                write!(f, "HELD-BACK {count} more lines like the above in the last minute")
+                write!(f, "HELD-BACK {count} lines left out of the last minute")
             }
             Line::Stopping => write!(f, "STOPPING"),
         }

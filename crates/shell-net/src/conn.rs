@@ -1,26 +1,22 @@
 //! One connection, from its first byte to its last.
 
 use std::io::{self, ErrorKind, Read, Write};
-use std::net::TcpStream;
+use std::net::{Shutdown, TcpStream};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use rustls::{ServerConnection, StreamOwned};
 use sss_core::channel::{self, FromPhone};
 use sss_core::peer::LanPeer;
 use sss_core::request::{self, Bad, ChannelKey, Request};
 use sss_core::signal::{ConnId, Event};
-use sss_core::tuning::{HEAD_MAX, HEAD_WAIT, LAST_WORDS_WAIT, WRITE_WAIT};
+use sss_core::tuning::{HEAD_MAX, HEAD_WAIT, LAST_WORDS_WAIT, LOOK_AGAIN, WRITE_WAIT};
 
 use crate::mailbox::Mailbox;
 use crate::{Phone, Shared, lock};
 
 type Tls = StreamOwned<ServerConnection, TcpStream>;
-
-/// How long one wait for bytes from the phone lasts before the mailbox is
-/// looked at again. It is the most a message to the phone waits to leave.
-const LOOK_AGAIN: Duration = Duration::from_millis(5);
 
 pub fn serve(stream: TcpStream, peer: LanPeer, shared: &Arc<Shared>) {
     let Ok(session) = ServerConnection::new(shared.tls.clone()) else {
@@ -48,8 +44,27 @@ pub fn serve(stream: TcpStream, peer: LanPeer, shared: &Arc<Shared>) {
         Ok(Request::Channel(key)) => run_channel(&mut tls, rest, &key, peer, shared),
         Err(why) => refuse(&mut tls, why, peer, shared),
     }
+    close_gently(&mut tls);
+}
+
+/// Ends the connection so that what was last written still arrives. Says
+/// goodbye, then reads and throws away whatever the phone is still
+/// sending: closing with unread bytes waiting would make the system cut
+/// the connection short, and the phone could lose the last message.
+fn close_gently(tls: &mut Tls) {
     tls.conn.send_close_notify();
     let _ = tls.flush();
+    let _ = tls.sock.shutdown(Shutdown::Write);
+    let give_up = Instant::now() + LAST_WORDS_WAIT;
+    let mut thrown_away = [0u8; 2048];
+    while Instant::now() < give_up {
+        match tls.sock.read(&mut thrown_away) {
+            Ok(0) => return,
+            Ok(_) => {}
+            Err(e) if waiting(&e) => {}
+            Err(_) => return,
+        }
+    }
 }
 
 fn refuse(tls: &mut Tls, why: Bad, peer: LanPeer, shared: &Shared) {

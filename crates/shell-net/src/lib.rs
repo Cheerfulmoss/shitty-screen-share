@@ -21,6 +21,7 @@ use sss_core::page;
 use sss_core::peer::{LanPeer, Net, TurnedAway};
 use sss_core::seats::Seats;
 use sss_core::signal::{ConnId, Event};
+use sss_core::tuning::{ACCEPT_PAUSE, LOOK_AGAIN};
 
 use crate::mailbox::Mailbox;
 
@@ -28,7 +29,7 @@ use crate::mailbox::Mailbox;
 pub struct Opening {
     /// The network whose address is listened on.
     pub listen_on: Net,
-    /// Every home network; a peer must be inside one of them.
+    /// The networks a peer may come from; it must be inside one of them.
     pub nets: Vec<Net>,
     pub port: u16,
     pub certificate: Vec<u8>,
@@ -108,12 +109,13 @@ impl Door {
     }
 
     /// Waits, for at most `wait`, until every channel has closed, so that
-    /// the last messages have left; then shuts the door for good. Nothing
-    /// is sent or answered after this returns.
+    /// the last messages have left; then shuts the door for good: no
+    /// channel carries anything more and no new connection is taken. A
+    /// request that was already being read may still get its answer.
     pub fn see_out_and_shut(&self, wait: Duration) {
         let give_up = Instant::now() + wait;
         while Instant::now() < give_up && !lock(&self.shared.phones).is_empty() {
-            thread::sleep(Duration::from_millis(5));
+            thread::sleep(LOOK_AGAIN);
         }
         self.shared.shut.store(true, Ordering::SeqCst);
     }
@@ -133,7 +135,12 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 fn accept_all(listener: &TcpListener, shared: &Arc<Shared>) {
     for stream in listener.incoming() {
-        let Ok(stream) = stream else { continue };
+        let Ok(stream) = stream else {
+            // The system would not hand over a connection. Wait a moment
+            // rather than ask again at once, over and over.
+            thread::sleep(ACCEPT_PAUSE);
+            continue;
+        };
         let Ok(addr) = stream.peer_addr() else {
             continue;
         };
@@ -171,7 +178,10 @@ fn start(stream: TcpStream, peer: LanPeer, shared: &Arc<Shared>) {
     let seat = Seat { peer, shared: shared.clone() };
     // If the thread cannot start, the closure is dropped and the place
     // with it.
-    let _ = thread::Builder::new()
-        .name("connection".into())
-        .spawn(move || conn::serve(stream, seat.peer, &seat.shared));
+    let _ = thread::Builder::new().name("connection".into()).spawn(move || {
+        // The whole place moves into the thread and is given back
+        // when the thread ends.
+        let seat = seat;
+        conn::serve(stream, seat.peer, &seat.shared);
+    });
 }

@@ -80,7 +80,8 @@ something.
   tests.
 - Kept from Part 2: a crashed or uncompiled run is never reported as caught; nothing
   ships from a tree with a break applied (`./x prove` refuses to start on a tree with
-  uncommitted changes, and restores from git).
+  uncommitted changes, puts each file back as it was, and checks at the end that the
+  tree is unchanged).
 
 ## Size limits (R4: the lead sets them, within reason)
 
