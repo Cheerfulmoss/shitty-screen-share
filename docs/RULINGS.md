@@ -373,3 +373,17 @@ W12. The auditor's flood was not rerun as it ran it; a test with a slow desktop 
 2,000 presses stands in for it. Left as known limits: design 02, "Known and left".
 The fixes have not been read by a third reviewer, and nothing of the KDE part has
 run on a desktop.
+
+## O4. The owner tried the real screen share (step 2b)
+When: 2026-12-12, 20:16.
+
+The owner, in their words: "Everyhing works! It's a tiny bit laggy but it's not
+problematically slow. The issue that I notice immedaitely is the tiny phone screen vs
+the big laptop screen, I really need to be able to zoom in on the phone. Additionally
+there is no way to scroll, I find myself instinctually 2 finger dragging to scroll the
+screen"
+
+So: the KDE part has now run on the owner's desktop and works. Asked for next: zooming
+the picture on the phone, and scrolling the computer with a two-finger drag. The
+owner did not say which of the things listed to watch for (tray stop, phone locked,
+sluggish computer) were tried.
