@@ -49,15 +49,18 @@ impl Hands for Watched {
     }
 }
 
-/// Reads frames until a status comes, and gives its code.
+/// Reads frames until a status comes, and gives its code. Gives up after a
+/// while, so that a status that never comes fails the test.
 fn next_status(phone: &mut Phone) -> u8 {
-    loop {
+    let give_up = Instant::now() + Duration::from_secs(8);
+    while Instant::now() < give_up {
         let (kind, payload) = read_frame(phone);
         assert_eq!(kind, 2, "expected a message, got frame kind {kind}");
         if payload[0] == 2 {
             return payload[1];
         }
     }
+    panic!("no status came");
 }
 
 fn go_live(program: &common::Program) -> Phone {
@@ -114,13 +117,14 @@ fn a_request_nobody_answers_runs_out_in_the_running_program() {
     program.quit();
 }
 
-// "Numbers": at most 15 pictures a second. The practice screen has a frame
-// ready at once, every time, so without the limit there would be hundreds.
+// "Numbers": at most 15 pictures a second. The watched screen has a tiny
+// frame ready at once, every time, so without the limit there would be
+// hundreds a second.
 // BREAK: the app sends pictures as fast as the screen gives them.
 #[test]
 fn pictures_come_no_faster_than_the_limit() {
     assert_eq!(FRAMES_PER_SECOND, 15);
-    let program = start("rate");
+    let program = start_with("rate", Box::new(Watched(Arc::default())), 1);
     let mut phone = go_live(&program);
     next_picture(&mut phone);
     let began = Instant::now();

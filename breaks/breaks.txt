@@ -333,8 +333,8 @@ put: let mut actions = vec![Action::HangUp { conn: s.conn }];
 test: sss-core desk_stages ending_closes_the_desktop_first
 
 file: crates/core/src/desk.rs
-find: let Some(s) = self.sitting.take() else {
-put: let Some(s) = self.sitting.as_ref() else {
+find: actions.push(Action::Show(Shown::Stage { peer: s.peer, stage: Stage::Ended(why) }));
+put: actions.push(Action::Show(Shown::Stage { peer: s.peer, stage: Stage::Ended(why) }));<NL>        self.sitting = Some(s);
 test: sss-core desk_stages after_the_end_nothing_is_sent_or_applied
 
 file: crates/core/src/desk.rs
