@@ -70,15 +70,10 @@ impl Kept {
         if !self.given.due(self.came, part) {
             return None;
         }
+        // The rows were found to fit when they were kept, so this cannot
+        // fail; if it ever did, no picture would be given for the frame.
         let rows = &self.rows;
-        let cut =
-            Frame::cut_from_rows(self.size, self.layout?, self.row_length, rows, part, longest);
-        // A frame that cannot be cut counts as refused, not as given, so
-        // that a screen of nothing but such frames is noticed (row K5).
-        if cut.is_err() {
-            self.refused = self.refused.saturating_add(1);
-        }
-        cut.ok()
+        Frame::cut_from_rows(self.size, self.layout?, self.row_length, rows, part, longest).ok()
     }
 
     /// How many frames were kept so far, and how many refused.

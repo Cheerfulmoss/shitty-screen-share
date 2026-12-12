@@ -161,12 +161,7 @@ fn receive(
     let _listener = stream
         .add_local_listener_with_user_data(seen)
         .state_changed(move |_, seen, was, now| {
-            let mut place = seen.shared.place();
-            place.state = format!("{now:?}");
-            if let pw::stream::StreamState::Error(why) = &now {
-                place.failed = Some(why.clone());
-            }
-            drop(place);
+            note_state(seen, &now);
             if is_over(&was, &now) {
                 for_end.quit();
             }
@@ -183,6 +178,15 @@ fn receive(
         .map_err(failed)?;
     mainloop.run();
     shared.place().failed.take().map_or(Ok(()), Err)
+}
+
+/// Remembers the stream's state, and what it said was wrong if it failed.
+fn note_state(seen: &Seen, now: &pw::stream::StreamState) {
+    let mut place = seen.shared.place();
+    place.state = format!("{now:?}");
+    if let pw::stream::StreamState::Error(why) = now {
+        place.failed = Some(why.clone());
+    }
 }
 
 /// Whether a change of the stream's state means there will be no more

@@ -13,6 +13,37 @@ use crate::conn::{Tls, waiting};
 use crate::mailbox::Mailbox;
 use crate::{Phone, Shared, lock};
 
+/// The picture the phone has not yet said it has: its number and when it
+/// went. Only the answer that carries that number counts. An answer to an
+/// earlier picture, or to the question whether the phone is still there,
+/// frees nothing, or pictures would pile up after one slow moment.
+#[derive(Default)]
+struct Unanswered {
+    number: u32,
+    since: Option<Instant>,
+}
+
+impl Unanswered {
+    /// Whether another picture may go: the last was answered for, or the
+    /// phone has had long enough to.
+    fn free(&self) -> bool {
+        self.since.is_none_or(|sent| sent.elapsed() >= PICTURE_UNANSWERED_MAX)
+    }
+
+    /// Mutates: a picture is going now. Gives the number to ask with.
+    fn sent(&mut self) -> u32 {
+        self.number = self.number.wrapping_add(1);
+        self.since = Some(Instant::now());
+        self.number
+    }
+
+    fn answered(&mut self, payload: &[u8]) {
+        if payload == self.number.to_be_bytes() {
+            self.since = None;
+        }
+    }
+}
+
 /// Carries messages both ways until either side ends it.
 pub fn talk(
     tls: &mut Tls,
@@ -22,8 +53,7 @@ pub fn talk(
     shared: &Shared,
 ) -> io::Result<()> {
     let (mut heard, mut asked) = (Instant::now(), Instant::now());
-    // When the last picture went, until the phone has said it has it.
-    let mut unanswered: Option<Instant> = None;
+    let mut unanswered = Unanswered::default();
     loop {
         if shared.shut.load(Ordering::SeqCst) {
             return Ok(());
@@ -93,7 +123,7 @@ fn hear(
     got: &mut Vec<u8>,
     conn: ConnId,
     shared: &Shared,
-    unanswered: &mut Option<Instant>,
+    unanswered: &mut Unanswered,
 ) -> io::Result<Heard> {
     loop {
         let (frame, used) = match channel::take(got) {
@@ -108,7 +138,7 @@ fn hear(
         match frame {
             FromPhone::Message(bytes) => (shared.report)(Event::FromPhone { conn, bytes }),
             FromPhone::Ping(payload) => tls.write_all(&channel::pong(&payload))?,
-            FromPhone::Pong => *unanswered = None,
+            FromPhone::Pong(payload) => unanswered.answered(&payload),
             FromPhone::Close => return Ok(Heard::Closed),
         }
     }
@@ -121,18 +151,16 @@ fn send_waiting(
     tls: &mut Tls,
     mailbox: &std::sync::Mutex<Mailbox>,
     whatever: bool,
-    unanswered: &mut Option<Instant>,
+    unanswered: &mut Unanswered,
 ) -> io::Result<()> {
-    let free = unanswered.is_none_or(|sent| sent.elapsed() >= PICTURE_UNANSWERED_MAX);
-    let waiting = lock(mailbox).take(free || whatever);
+    let waiting = lock(mailbox).take(unanswered.free() || whatever);
     let mut pictured = false;
     for message in &waiting {
         tls.write_all(&channel::message(message.bytes()))?;
         pictured |= message.is_picture();
     }
     if pictured {
-        tls.write_all(&channel::ping())?;
-        *unanswered = Some(Instant::now());
+        tls.write_all(&channel::ping_numbered(unanswered.sent()))?;
     }
     if waiting.is_empty() { Ok(()) } else { tls.flush() }
 }
@@ -145,6 +173,6 @@ fn last_words(tls: &mut Tls, phone: &Phone) -> io::Result<()> {
     while !phone.hang_up.load(Ordering::SeqCst) && Instant::now() < give_up {
         std::thread::sleep(LOOK_AGAIN);
     }
-    send_waiting(tls, &phone.mailbox, true, &mut None)?;
+    send_waiting(tls, &phone.mailbox, true, &mut Unanswered::default())?;
     tls.write_all(&channel::close())
 }

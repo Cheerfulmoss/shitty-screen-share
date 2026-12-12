@@ -111,7 +111,11 @@ pub fn read_frame(phone: &mut Phone) -> (u8, Vec<u8>) {
         if kind != 0x9 {
             return (kind, payload);
         }
-        phone.write_all(&[0x8A, 0x80, 1, 2, 3, 4]).unwrap();
+        // The answer carries what the ping carried, behind a mask of
+        // noughts, which leaves it as it is.
+        let mut pong = vec![0x8A, 0x80 | payload.len() as u8, 0, 0, 0, 0];
+        pong.extend_from_slice(&payload);
+        phone.write_all(&pong).unwrap();
     }
     panic!("no frame came but pings");
 }

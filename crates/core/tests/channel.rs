@@ -4,8 +4,8 @@
 use std::time::Duration;
 
 use sss_core::channel::{
-    FromPhone, Pulse, Violation, accept_source, accept_value, base64, close, message, ping, pong,
-    pulse, take,
+    FromPhone, Pulse, Violation, accept_source, accept_value, base64, close, message, ping,
+    ping_numbered, pong, pulse, take,
 };
 use sss_core::request::ChannelKey;
 
@@ -86,7 +86,9 @@ fn frames_of_any_other_shape_are_refused() {
 #[test]
 fn close_and_pong_are_told_apart_from_messages() {
     assert_eq!(take(&[0x88, 0x80, 0, 0, 0, 0]), Ok(Some((FromPhone::Close, 6))));
-    assert_eq!(take(&[0x8A, 0x80, 0, 0, 0, 0]), Ok(Some((FromPhone::Pong, 6))));
+    assert_eq!(take(&[0x8A, 0x80, 0, 0, 0, 0]), Ok(Some((FromPhone::Pong(vec![]), 6))));
+    let numbered = take(&[0x8A, 0x82, 1, 1, 1, 1, 6, 8]);
+    assert_eq!(numbered, Ok(Some((FromPhone::Pong(vec![7, 9]), 8))));
 }
 
 // RFC 6455, section 5.2: lengths up to 125 fit in one byte; up to 65535 take
@@ -104,6 +106,7 @@ fn frames_to_the_phone_carry_their_length_in_the_right_form() {
     assert_eq!(close(), [0x88, 2, 0x03, 0xE8]);
     assert_eq!(pong(b"p"), [0x8A, 1, b'p']);
     assert_eq!(ping(), [0x89, 0]);
+    assert_eq!(ping_numbered(258), [0x89, 4, 0, 0, 1, 2]);
 }
 
 // "Numbers": the phone is asked every 2 seconds whether it is still

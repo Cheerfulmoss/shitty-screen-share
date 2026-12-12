@@ -37,7 +37,8 @@ pub fn base64(bytes: &[u8]) -> String {
 pub enum FromPhone {
     Message(Vec<u8>),
     Ping(Vec<u8>),
-    Pong,
+    /// The answer to a ping, carrying what the ping carried.
+    Pong(Vec<u8>),
     Close,
 }
 
@@ -85,7 +86,7 @@ pub fn take(buf: &[u8]) -> Result<Option<(FromPhone, usize)>, Violation> {
         0x2 => FromPhone::Message(payload),
         0x8 => FromPhone::Close,
         0x9 => FromPhone::Ping(payload),
-        0xA => FromPhone::Pong,
+        0xA => FromPhone::Pong(payload),
         _ => return Err(Violation::UnknownKind),
     };
     Ok(Some((frame, 6 + length)))
@@ -105,6 +106,12 @@ pub fn message(payload: &[u8]) -> Vec<u8> {
 /// by itself.
 pub fn ping() -> Vec<u8> {
     frame(PING, &[])
+}
+
+/// The question whether the phone has the picture just sent, numbered so
+/// that its answer can be told from the answer to any other ping.
+pub fn ping_numbered(number: u32) -> Vec<u8> {
+    frame(PING, &number.to_be_bytes())
 }
 
 /// What to do about a phone that may have gone without a word.

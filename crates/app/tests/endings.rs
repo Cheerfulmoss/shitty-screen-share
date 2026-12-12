@@ -2,6 +2,7 @@
 //! program: the things only the app can get wrong, watched from outside
 //! with a desktop that tells the test what was done to it.
 
+use std::io::Write;
 mod common;
 
 use std::sync::Arc;
@@ -183,6 +184,28 @@ fn a_phone_that_has_not_answered_is_sent_no_further_picture() {
     while began.elapsed() < Duration::from_millis(1200) {
         let (kind, payload) = read_any_frame(&mut phone);
         count += usize::from(kind == 2 && payload[0] == 1);
+    }
+    assert!((2..=4).contains(&count), "{count} pictures in 1.2 seconds");
+    program.quit();
+}
+
+// Only the answer to the picture just sent frees the next one. A phone
+// that answers every question with a bare answer, as it would the
+// question whether it is still there, or late for an earlier picture, is
+// sent no more than one that answers nothing.
+// BREAK: any answer at all frees the next picture, so that after one slow
+// moment pictures pile up again.
+#[test]
+fn an_answer_that_is_not_for_the_last_picture_frees_nothing() {
+    let program = start_with("other-pong", Box::new(Watched(Arc::default())), 1);
+    let mut phone = go_live(&program);
+    let (began, mut count) = (Instant::now(), 0);
+    while began.elapsed() < Duration::from_millis(1200) {
+        let (kind, payload) = read_any_frame(&mut phone);
+        count += usize::from(kind == 2 && payload[0] == 1);
+        if kind == 9 {
+            phone.write_all(&[0x8A, 0x80, 0, 0, 0, 0]).unwrap();
+        }
     }
     assert!((2..=4).contains(&count), "{count} pictures in 1.2 seconds");
     program.quit();
