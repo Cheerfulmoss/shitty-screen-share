@@ -197,8 +197,8 @@ fn squares(lines: &[String]) -> Vec<Vec<bool>> {
 
 // Design 06, row Q1: the address is drawn as a QR code. An address fits
 // the code 25 squares each way; three of its corners hold the marks a
-// camera finds it by, and the fourth does not; and another address is
-// another code.
+// camera finds it by, and the fourth does not; another address is
+// another code; and a short address gives the squares a reader has read.
 // BREAK: what is drawn is not a QR code of the address.
 #[test]
 fn an_address_is_drawn_as_a_code() {
@@ -218,6 +218,28 @@ fn an_address_is_drawn_as_a_code() {
     };
     assert_eq!([mark(0, 0), mark(18, 0), mark(0, 18), mark(18, 18)], [true, true, true, false]);
     assert_ne!(code_of("https://192.168.1.21:8443").unwrap(), lines);
+    // The squares themselves, for a short address: this very drawing was
+    // read back as "https://a" by a QR reader when the test was written.
+    let known = [
+        "                             ",
+        "                             ",
+        "    █▀▀▀▀▀█ ▀▀█▄▀ █▀▀▀▀▀█    ",
+        "    █ ███ █ █ ▀█▀ █ ███ █    ",
+        "    █ ▀▀▀ █ ▄ ██  █ ▀▀▀ █    ",
+        "    ▀▀▀▀▀▀▀ █▄█▄█ ▀▀▀▀▀▀▀    ",
+        "     ▀▄▀▄█▀▀██▄▄▀▀██▄▀▀ █    ",
+        "     ▀▄▄█▀▀▀▀█▀▀▀ ▄ ▄▄▀▄█    ",
+        "     ▀ ▀  ▀▀▄▀  ▀  █ ▀  ▄    ",
+        "    █▀▀▀▀▀█ █▄█▀▄█ ▄█▀▀▀     ",
+        "    █ ███ █ ▄ ▀█▀▀▀ █▀ █▄    ",
+        "    █ ▀▀▀ █ ▄▀▄ ▀▄▄ ▀ ▀ ▀    ",
+        "    ▀▀▀▀▀▀▀  ▀▀▀▀   ▀  ▀     ",
+        "                             ",
+        "                             ",
+    ];
+    let drawn = code_of("https://a").unwrap();
+    let inner = |line: &String| line[8..line.len() - 4].to_owned();
+    assert_eq!(drawn.iter().map(inner).collect::<Vec<_>>(), known);
     let with_words = code_of("https://192.168.1.20:8443/a-b-c-d-e-f").unwrap();
     assert!(with_words.len() > lines.len());
 }

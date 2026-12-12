@@ -1,7 +1,7 @@
 //! The real program, started as the owner starts it: the command line, and
 //! being asked by the system to stop (ruling R10, row C7).
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::path::PathBuf;
 use std::process::{Child, ChildStdout, Command, Stdio};
@@ -232,4 +232,18 @@ fn a_build_without_the_kde_part_says_so() {
         assert!(said.contains("this build has no KDE part: only --practice works"), "{said}");
         assert_eq!(String::from_utf8_lossy(&run.stdout), "", "{arguments:?}");
     }
+}
+
+// Design 06, row Q1: the address is drawn as a QR code only on a terminal.
+// Here the program's output is a pipe, and no code is drawn into it.
+// BREAK: escape codes and block characters go into a file or a pipe.
+#[test]
+fn no_code_is_drawn_where_the_console_is_not_a_terminal() {
+    let mut real = start("no-code", false);
+    real.type_line("quit");
+    assert_eq!(real.ended().0, Some(0));
+    let mut rest = String::new();
+    real.unread.take().unwrap().read_to_string(&mut rest).unwrap();
+    assert!(rest.contains("Words: allow, deny, stop, quit."), "{rest}");
+    assert!(!rest.contains('\x1b') && !rest.contains('\u{2588}'), "{rest}");
 }

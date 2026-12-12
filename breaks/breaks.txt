@@ -1838,3 +1838,120 @@ file: crates/shell-net/src/conn.rs
 find: let give_up = Instant::now() + HEAD_WAIT;
 put: let give_up = Instant::now() + HEAD_WAIT;<NL>    let _ = sss_core::desk::Desk::for_open_mode();
 test: sss-walls walls w13_open_mode_has_one_way_in_and_the_passphrase_one_way_out
+
+# --- Design 06: the mode for moving the picture, room, pinch, rate, QR code.
+
+file: crates/core/src/touch.js
+find:   if (t.viewing) return;<NL>  // Two fingers are measured once a frame
+put:   // Two fingers are measured once a frame
+test: sss-core touch_js in_the_mode_for_moving_fingers_move_the_picture_and_send_nothing
+
+file: crates/core/src/touch.js
+find:     t.zoom.x += e.x - at.x;
+put:     t.zoom.x += 0;
+test: sss-core touch_js in_the_mode_for_moving_fingers_move_the_picture_and_send_nothing
+
+file: crates/core/src/touch.js
+find:   } else if (t.mode === "moving" && t.fingers.size === 2) {
+put:   } else if (t.mode === "moving" && t.fingers.size === 3) {
+test: sss-core touch_js in_the_mode_for_moving_fingers_move_the_picture_and_send_nothing
+
+file: crates/core/src/touch.js
+find:   const out = [];<NL>  lost(t, e, out);<NL>  t.viewing = viewing;
+put:   const out = [];<NL>  t.viewing = viewing;
+test: sss-core touch_js switching_the_mode_lets_every_finger_go
+
+file: crates/core/src/touch.js
+find:   return t.zoom.scale > TOUCH.zoomedFrom || moved;
+put:   return t.zoom.scale > TOUCH.zoomedFrom;
+test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
+
+file: crates/core/src/view.js
+find:   room: 0.5,
+put:   room: 0.4,
+test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
+
+file: crates/core/src/view.js
+find:   zoomGain: 1.5,
+put:   zoomGain: 1,
+test: sss-core touch_js a_pinch_zooms_about_the_middle_of_the_fingers
+
+file: crates/core/src/view.js
+find:   if (scale === 1 && zoom.scale > 1) Object.assign(zoom, { x: 0, y: 0 });
+put:   if (scale === 1 && zoom.scale > 9) Object.assign(zoom, { x: 0, y: 0 });
+test: sss-core touch_js the_zoom_has_limits_and_the_picture_stays_in_view
+
+file: crates/core/src/view.js
+find:   if (scale === 1 && zoom.scale > 1) Object.assign(zoom, { x: 0, y: 0 });
+put:   if (scale === 1) Object.assign(zoom, { x: 0, y: 0 });
+test: sss-core touch_js in_the_mode_for_moving_fingers_move_the_picture_and_send_nothing
+
+file: crates/core/src/page.js
+find: const MARKS = [fitMark, againMark, modeMark];
+put: const MARKS = [fitMark, againMark];
+test: sss-core touch_js the_mode_mark_switches_what_the_fingers_do
+
+file: crates/core/src/page.js
+find:   modeMark.hidden = picture.hidden;
+put:   modeMark.hidden = true;
+test: sss-core touch_js the_mode_mark_switches_what_the_fingers_do
+
+file: crates/core/src/page.js
+find:   fitMark.hidden = true;<NL>  modeMark.hidden = true;
+put:   fitMark.hidden = true;
+test: sss-core touch_js the_mode_mark_switches_what_the_fingers_do
+
+file: crates/core/src/page.js
+find:   deliver(setViewing(fingers, !fingers.viewing, now));
+put:   deliver(setViewing(fingers, true, now));
+test: sss-core touch_js the_mode_mark_switches_what_the_fingers_do
+
+file: crates/core/src/page.js
+find:   modeMark.ariaPressed = String(fingers.viewing);
+put:   modeMark.ariaPressed = "true";
+test: sss-core touch_js the_mode_mark_switches_what_the_fingers_do
+
+file: crates/core/src/tuning.rs
+find: pub const FRAMES_PER_SECOND: u32 = 30;
+put: pub const FRAMES_PER_SECOND: u32 = 15;
+test: shitty-screen-share endings pictures_come_no_faster_than_the_limit
+
+file: crates/core/src/qr.rs
+find: const QUIET: usize = 4;
+put: const QUIET: usize = 2;
+test: sss-core small a_code_is_drawn_dark_on_light_with_its_border
+
+file: crates/core/src/qr.rs
+find:             (true, false) => '\u{2580}',
+put:             (true, false) => '\u{2584}',
+test: sss-core small a_code_is_drawn_dark_on_light_with_its_border
+
+file: crates/core/src/qr.rs
+find: const DARK_ON_LIGHT: &str = "\x1b[30;47m";
+put: const DARK_ON_LIGHT: &str = "\x1b[37;40m";
+test: sss-core small a_code_is_drawn_dark_on_light_with_its_border
+
+file: crates/shell-console/src/code.rs
+find: code.get_module(x as i32, y as i32)
+put: code.get_module(y as i32, x as i32)
+test: sss-shell-console console an_address_is_drawn_as_a_code
+
+file: crates/app/src/start.rs
+find:     if qr {
+put:     if !qr {
+test: shitty-screen-share open the_address_is_also_drawn_as_a_code_when_asked
+
+file: crates/app/src/start.rs
+find:         lines.extend(code_of(&address).unwrap_or_default());
+put:         lines.extend(code_of(host).unwrap_or_default());
+test: shitty-screen-share open the_address_is_also_drawn_as_a_code_when_asked
+
+file: crates/app/src/start.rs
+find:     if qr {
+put:     if true {
+test: shitty-screen-share open in_open_mode_the_passphrase_lets_a_phone_in_and_nothing_else_does
+
+file: crates/app/src/main.rs
+find: qr: io::stdout().is_terminal(),
+put: qr: true,
+test: shitty-screen-share real_program no_code_is_drawn_where_the_console_is_not_a_terminal

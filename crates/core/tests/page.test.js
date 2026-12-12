@@ -172,7 +172,7 @@ const cases = {
   },
 
   // Design 06, rows M1 to M3 and M6: the mark for the mode shows with the
-  // screen and says what pressing it will do. Pressed while the pointer
+  // screen and shows which mode is on. Pressed while the pointer
   // holds a button, it lets the button up; after that a finger moves the
   // picture and nothing is sent; a touch on the mark itself is never
   // taken for a touch on the screen.
@@ -191,7 +191,7 @@ const cases = {
     b.finger("down", 30, 770, 2, b.parts.mode);
     b.parts.mode.heard.click();
     assert.deepEqual(b.bytes(), [[3, ...at]]);
-    assert.equal(b.parts.mode.textContent, "Use pointer");
+    assert.equal(b.parts.mode.ariaPressed, "true");
     b.finger("up", 101, 399.5);
     b.finger("down", 200, 400, 3);
     b.finger("move", 240, 430, 3);
@@ -202,7 +202,7 @@ const cases = {
     assert.equal(b.parts.fit.hidden, false);
     assert.deepEqual(b.bytes(), []);
     b.parts.mode.heard.click();
-    assert.equal(b.parts.mode.textContent, "Move picture");
+    assert.equal(b.parts.mode.ariaPressed, "false");
     // With the pointer again. (This stand-in for a browser measures the
     // picture where it first was, moved or not, so the tap is there.)
     b.finger("down", 101, 399.5, 4);

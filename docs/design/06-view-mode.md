@@ -5,10 +5,12 @@ in O7 and is built on the lead's design.
 
 ## What the owner will see
 
-- **A second tab on the page**, bottom left: "Move picture". Touching it switches
+- **A second tab on the page**, bottom left, with two pictures: the pointer's arrow
+  and the four arrows of moving, the one in use lit (the owner asked for pictures
+  in place of words, 2026-12-13 00:33). Touching it switches
   the fingers from the computer's pointer to the picture itself: one finger moves
   the picture, two zoom it and move it. Nothing is clicked, dragged or scrolled on
-  the computer while it is on. The tab then reads "Use pointer", and touching it
+  the computer while it is on. Touching it again
   switches back; the picture stays where it was put.
 - **The picture can be moved half the view past its edges**, at any zoom, so that
   whatever is at its edge can be brought to the middle of the phone.

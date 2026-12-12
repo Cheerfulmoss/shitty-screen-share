@@ -67,7 +67,15 @@
       calc(100% - .6rem) 100%, 0 100%); }
   #fit, #mode { position: fixed; bottom: calc(1.4rem + env(safe-area-inset-bottom)); }
   #fit { right: 1.4rem; }
-  #mode { left: 1.4rem; }
+  /* What the fingers do, as a switch of two pictures: the pointer's arrow
+     and the four arrows of moving. The one in use is cut out dark. */
+  #mode { left: 1.4rem; display: flex; gap: .3rem; padding: .35rem .6rem .35rem .4rem; }
+  #mode svg { width: 1.5rem; height: 1.5rem; padding: .45rem; fill: currentColor;
+    opacity: .5; pointer-events: none; }
+  #mode[aria-pressed="false"] .points, #mode[aria-pressed="true"] .moves {
+    opacity: 1; color: #fff; background: var(--ink);
+    clip-path: polygon(0 .4rem, .4rem 0, 100% 0, 100% calc(100% - .4rem),
+      calc(100% - .4rem) 100%, 0 100%); }
   #fit:focus-visible, #mode:focus-visible, #again:focus-visible {
     outline: 2px solid #fff; outline-offset: 2px; }
   /* On the pass once a session has ended, in the flow. */
@@ -86,5 +94,13 @@
   <img id="whole" alt="The computer's screen" draggable="false">
   <img id="part" alt="" draggable="false" hidden>
 </div>
-<button id="mode" type="button" hidden>Move picture</button>
+<button id="mode" type="button" aria-pressed="false" aria-label="Move the picture" hidden>
+  <svg class="points" viewBox="0 0 24 24">
+    <path d="M5 2v17l4.6-4.3 2.9 6.6 2.7-1.2-2.9-6.5H19z"/>
+  </svg>
+  <svg class="moves" viewBox="0 0 24 24">
+    <path d="M12 1L16 5.5H13V11H18.5V8L23 12L18.5 16V13H13V18.5H16L12 23L8 18.5H11V13
+      H5.5V16L1 12L5.5 8V11H11V5.5H8Z"/>
+  </svg>
+</button>
 <button id="fit" type="button" hidden>Whole screen</button>

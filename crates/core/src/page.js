@@ -219,7 +219,7 @@ for (const kind of ["down", "move", "up", "cancel"]) {
 modeMark.addEventListener("click", () => {
   const now = { now: performance.now(), box: box() };
   deliver(setViewing(fingers, !fingers.viewing, now));
-  modeMark.textContent = fingers.viewing ? "Use pointer" : "Move picture";
+  modeMark.ariaPressed = String(fingers.viewing);
 });
 function everyFrame() {
   happened("time", {});

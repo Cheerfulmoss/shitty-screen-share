@@ -587,3 +587,12 @@ Reading (lead): the trouble zooming out (O7, R14) may not need a strong cure. Ro
 M5 of design 06 is made milder before it is first tried: the zoom changes by the
 fingers' distance to the power of one and a half, not its square. It is one number
 (`zoomGain` in view.js); 1 is a plain pinch again.
+
+## R15. Pictures on the mode's tab
+When: 2026-12-13, 00:33.
+
+The owner, in their words: "Surely using the icons for pan (4 way arrow or hand) vs
+pointer would make it clear what mode it is?"
+
+Reading (lead): the tab for the mode shows two pictures, a pointer and four arrows,
+with the one in use lit, in place of words that said what pressing it would do.
