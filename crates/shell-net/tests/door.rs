@@ -307,6 +307,7 @@ fn in_open_mode_nothing_is_said_without_the_passphrase() {
         page_request(&host),
         format!("GET /{} HTTP/1.1\r\nHost: {host}\r\n\r\n", wrong.words()),
         format!("GET /{words}x HTTP/1.1\r\nHost: {host}\r\n\r\n"),
+        format!("GET /{} HTTP/1.1\r\nHost: {host}\r\n\r\n", words.replacen('a', "b", 1)),
         format!("POST /{words} HTTP/1.1\r\nHost: {host}\r\n\r\n"),
         channel_request(&host, "/channel"),
         channel_request(&host, &format!("/{}/channel", wrong.words())),

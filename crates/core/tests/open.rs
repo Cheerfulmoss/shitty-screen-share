@@ -70,6 +70,10 @@ fn in_open_mode_every_request_carries_the_passphrase() {
     for without in ["GET / HTTP/1.1", "GET /channel HTTP/1.1", "GET /abandon HTTP/1.1"] {
         assert_eq!(open(without), Err(Bad::NoPhrase), "{without}");
     }
+    // A wrong passphrase as long as the right one, one letter out.
+    let near = "abandon-ability-zoo-about-able-abilitz";
+    assert_eq!(open(&format!("GET /{near} HTTP/1.1")), Err(Bad::NoPhrase));
+    assert_eq!(open(&format!("GET /{near}/channel HTTP/1.1")), Err(Bad::NoPhrase));
     assert_eq!(open(&format!("GET /{words}x HTTP/1.1")), Err(Bad::NoPhrase));
     assert_eq!(open(&format!("GET /{words}")), Err(Bad::NoPhrase));
     assert_eq!(open(&format!("GET //{words} HTTP/1.1")), Err(Bad::NoPhrase));
